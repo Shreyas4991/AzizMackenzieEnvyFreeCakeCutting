@@ -16,6 +16,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Cut-and-choose | [choose and cutAndChoose](Envyfreecakecutting/CutAndChoose/Program.lean) | [Protocol](Envyfreecakecutting/CutAndChoose/Protocol.lean) |
 | Disconnected residue | [initCache, splitPrefix and refreshCache](Envyfreecakecutting/Residue/Program.lean) | [SplitPrefix](Envyfreecakecutting/Residue/SplitPrefix.lean), [Cache](Envyfreecakecutting/Residue/Cache.lean) |
 | Equal division | [equalPieces and equalPiecesFromScratch](Envyfreecakecutting/EqualPieces/Program.lean) | [Verification](Envyfreecakecutting/EqualPieces/Verification.lean) |
+| One-agent SubCore | [oneAgent](Envyfreecakecutting/SubCore/Program.lean) | [Verification](Envyfreecakecutting/SubCore/Verification.lean) |
 
 ## Target theorem
 
@@ -46,8 +47,10 @@ disjointness is a separate obligation, including at the endpoints.
    case is verified in [CutAndChoose/Protocol.lean](Envyfreecakecutting/CutAndChoose/Protocol.lean).
    The shares partition the input interval and satisfy `EF` even on ties or zero-valued inputs.
    The protocol uses three evaluations and at most one mark.
-3. **SubCore and Core (§3.1).** Implement benchmark-preserving trims and the persistent symbolic
-   tie history. Prove SubCore's neat allocation contract, including an available untrimmed piece.
+3. **SubCore and Core (§3.1).** One-agent SubCore selects an available label from the agent's
+   cache without queries. Its selected suffix meets every attainable physical or symbolic benchmark.
+   Inherited rational coordinates resolve physical ties, then the least label resolves a remaining tie.
+   Recursive SubCore still needs benchmark-preserving trims and the persistent symbolic tie history. Prove SubCore's neat allocation contract, including an available untrimmed piece.
    Derive Core's envy-freeness, whole shares, residue invariant and recurrence for primitive
    queries. Use repeated Core and ConnectedPieces to prove the two partial-allocation theorems
    with the published `n³ (n²)ⁿ` bound.

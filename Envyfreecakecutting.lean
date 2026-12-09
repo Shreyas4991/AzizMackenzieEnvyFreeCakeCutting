@@ -3,3 +3,4 @@ module
 public import Envyfreecakecutting.CutAndChoose.Protocol
 public import Envyfreecakecutting.Residue.Cache
 public import Envyfreecakecutting.EqualPieces.Verification
+public import Envyfreecakecutting.SubCore.Verification
