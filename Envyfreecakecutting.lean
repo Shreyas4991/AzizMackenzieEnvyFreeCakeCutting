@@ -1,1 +1,3 @@
-import Envyfreecakecutting.Basic
+module
+
+public import Envyfreecakecutting.CutAndChoose.Protocol
