@@ -5,6 +5,17 @@ The mathematical specification follows [version 13 of the paper](https://arxiv.o
 The [authors' Lean development](https://github.com/SimonWMackenzie/aziz-mackenzie-bounded-lean)
 provides theorem statements and boundary cases for comparison.
 
+## Where to read the protocols
+
+Each `Program.lean` groups the Robertson–Webb programs for one topic. The companion
+modules prove correctness and query costs. Import `Envyfreecakecutting` for the full public API.
+
+| Topic | Programs | Verification |
+| --- | --- | --- |
+| Interval cut | [cutWithin](Envyfreecakecutting/IntervalCut/Program.lean) | [IntervalCut](Envyfreecakecutting/IntervalCut.lean) |
+| Cut-and-choose | [choose and cutAndChoose](Envyfreecakecutting/CutAndChoose/Program.lean) | [Protocol](Envyfreecakecutting/CutAndChoose/Protocol.lean) |
+| Disconnected residue | [initCache, splitPrefix and refreshCache](Envyfreecakecutting/Residue/Program.lean) | [SplitPrefix](Envyfreecakecutting/Residue/SplitPrefix.lean), [Cache](Envyfreecakecutting/Residue/Cache.lean) |
+
 ## Target theorem
 
 For each positive `n`, construct a single `Prog (RobertsonWebbQuery (Fin n))` returning shares.
@@ -20,11 +31,16 @@ disjointness is a separate obligation, including at the endpoints.
 1. **One interval.** Implemented in [Basic.lean](Envyfreecakecutting/Basic.lean) and
    [IntervalCut.lean](Envyfreecakecutting/IntervalCut.lean). Prove adjacent-interval additivity,
    continuity and divisibility. Implement a bounded cut and prove its value and exact query cost.
-2. **Pieces, replies and small protocols.** Encode a finite subdivision of the physical cake with
-   an explicit owner for each boundary point. Interpret holdings and residue as disjoint sets.
-   Compile evaluation and cutting on an ordered, disconnected residue to raw interval queries.
-   Maintain the paper's table of agent values on elementary intervals, charging its initialization
-   and updates. Give `Prog` a relational interpretation allowing any legal reply at each query and
+2. **Pieces, replies and small protocols.** An ordered residue is a finite list of physical
+   intervals with explicit endpoint ownership. A split returns two ordered lists whose sets
+   partition the input. Summing a valid cache evaluates the residue. Cutting at a cumulative
+   component value uses no queries, and cutting inside a component uses one mark.
+   [Residue/SplitPrefix.lean](Envyfreecakecutting/Residue/SplitPrefix.lean)
+   Initializing an agent's row costs one evaluation per component. Refreshing the row after
+   a split costs one evaluation for a subdivided component and zero for a boundary cut.
+   Both resulting lists can use the refreshed row. [Residue/Cache.lean](Envyfreecakecutting/Residue/Cache.lean)
+   Next, use prefix cuts for Core's equal division, including length-based division on a
+   zero-valued residue. Give `Prog` a relational interpretation allowing any legal reply and
    recover `Prog.eval` and `Prog.time` for the supplied interpreter. The two-agent interval
    case is verified in [CutAndChoose/Protocol.lean](Envyfreecakecutting/CutAndChoose/Protocol.lean).
    The shares partition the input interval and satisfy `EF` even on ties or zero-valued inputs.

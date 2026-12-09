@@ -1,14 +1,13 @@
 module
 
 public import Envyfreecakecutting.IntervalCut
+public import Envyfreecakecutting.CutAndChoose.Program
+import all Envyfreecakecutting.CutAndChoose.Program
 public import Mathlib.Topology.UnitInterval
 import Mathlib.Tactic.FinCases
 
 /-!
-# Two-agent cut-and-choose
-
-The cutter bisects the interval by value. The designated agent chooses the more valuable share,
-taking the left share on a tie. The left share owns the cut point, even on a degenerate interval.
+# Correctness and query cost of cut-and-choose
 -/
 
 namespace EnvyFreeCake
@@ -16,20 +15,6 @@ namespace EnvyFreeCake
 open Algolean.Algorithms MeasureTheory Set
 
 namespace CutAndChoose
-
-private def allocation (x z y : UnitI) (leftOwner : Fin 2) : Alloc (Fin 2) UnitI where
-  alloc i := if i = leftOwner then Icc x z else Ioc z y
-  allocMeasurable i := by
-    split
-    · exact measurableSet_Icc
-    · exact measurableSet_Ioc
-
-/-- At the given cut, `agent` compares the two shares. The cut point belongs to the left. -/
-public noncomputable def choose (x z y : UnitI) (agent : Fin 2 := 1) :
-    Prog (RobertsonWebbQuery (Fin 2)) (Alloc (Fin 2) UnitI) := do
-  let left : ℝ ← RobertsonWebbQuery.eval agent x z
-  let right : ℝ ← RobertsonWebbQuery.eval agent z y
-  return allocation x z y (if right ≤ left then agent else agent.rev)
 
 variable (a : AllocInstance (Fin 2) UnitI) {x z y : UnitI}
 
@@ -88,20 +73,6 @@ public theorem ef_choose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure
   fin_cases agent <;> split <;> rename_i hchoice <;> fin_cases i <;> fin_cases j <;>
     simp_all [allocation, coe_value_Ioc, ← intervalValue_eq]
   all_goals exact hchoice.le
-
-end CutAndChoose
-
-/-- Cut-and-choose on `[x,y]` with `agent` choosing and the other agent cutting. -/
-public noncomputable def cutAndChoose (x y : UnitI) (agent : Fin 2 := 1) :
-    Prog (RobertsonWebbQuery (Fin 2)) (Alloc (Fin 2) UnitI) := do
-  let cutter := agent.rev
-  let total ← RobertsonWebbQuery.eval cutter x y
-  let z ← cutWithin cutter x y (total / 2)
-  CutAndChoose.choose x z y agent
-
-namespace CutAndChoose
-
-variable (a : AllocInstance (Fin 2) UnitI) {x y : UnitI}
 
 private noncomputable def cutPoint (x y : UnitI) (agent : Fin 2) : UnitI :=
   (cutWithin agent.rev x y (intervalValue (a.valFuns agent.rev) x y / 2)).eval

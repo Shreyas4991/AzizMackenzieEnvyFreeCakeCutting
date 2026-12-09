@@ -1,0 +1,53 @@
+module
+
+public import Envyfreecakecutting.Residue.Basic
+public import Envyfreecakecutting.IntervalCut.Program
+import Mathlib.Order.Interval.Set.ProjIcc
+
+/-!
+# Robertson–Webb programs on a residue
+
+Initialize an agent's cached values, split off a prefix, and refresh the row after the cut.
+-/
+
+namespace EnvyFreeCake.Residue
+
+open Algolean.Algorithms Set Classical
+
+variable {α : Type}
+
+/-- Populate an agent's row with one evaluation per input component. -/
+public noncomputable def initCache (agent : α) :
+    List Component → Prog (RobertsonWebbQuery α) (Component → ℝ)
+  | [] => pure (fun _ ↦ 0)
+  | c :: cs => do
+    let value : ℝ ← RobertsonWebbQuery.eval agent c.left c.right
+    let row ← initCache agent cs
+    return Function.update row c value
+
+/-- Cut a left-to-right prefix of the residue with the requested value for `agent`. -/
+public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) :
+    (cs : List Component) → ℝ → Prog (RobertsonWebbQuery α) (PrefixCut cs)
+  | [], _ => pure .start
+  | c :: cs, target => do
+    if target ≤ 0 then return .start
+    if target < cache c then
+      let z ← cutWithin agent c.left c.right target
+      return .split c cs (projIcc c.left c.right c.le z)
+    if target = cache c then return .skip c .start
+    let tail ← splitPrefix agent cache cs (target - cache c)
+    return .skip c tail
+
+namespace PrefixCut
+
+/-- Refresh an agent's row after subdivision. Entries outside the two children are retained. -/
+public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {cs} :
+    PrefixCut cs → Prog (RobertsonWebbQuery α) (Component → ℝ)
+  | .start => pure cache
+  | .skip _ k => k.refreshCache agent cache
+  | .split c _ z => do
+    let left : ℝ ← RobertsonWebbQuery.eval agent c.left z
+    return Function.update (Function.update cache (c.drop z) (cache c - left)) (c.take z) left
+
+end PrefixCut
+end EnvyFreeCake.Residue

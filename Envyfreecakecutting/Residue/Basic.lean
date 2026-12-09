@@ -1,0 +1,195 @@
+module
+
+public import Envyfreecakecutting.Basic
+
+/-!
+# Ordered residues and their prefix cuts
+
+A residue is a finite list of physical intervals in left-to-right order. A component owns
+its right endpoint and can own its left endpoint. Thus the whole cake can start closed and
+a cut can give the new boundary point to the prefix. A prefix cut records exactly which
+components move intact and which single component, if any, is subdivided.
+-/
+
+namespace EnvyFreeCake.Residue
+
+open Algolean.Algorithms MeasureTheory Set
+
+/-- A physical interval. The flag distinguishes a closed interval from a left-open one. -/
+public structure Component where
+  left : UnitI
+  right : UnitI
+  le : left ≤ right
+  closedLeft : Bool
+
+/-- The points owned by a component. -/
+public def Component.carrier (c : Component) : Set UnitI :=
+  if c.closedLeft then Icc c.left c.right else Ioc c.left c.right
+
+@[simp] public theorem Component.mem_carrier {c : Component} {p : UnitI} :
+    p ∈ c.carrier ↔ (if c.closedLeft then c.left ≤ p else c.left < p) ∧ p ≤ c.right := by
+  cases h : c.closedLeft <;> simp [Component.carrier, h, mem_Icc, mem_Ioc]
+
+/-- The points of all components of a residue. -/
+public def carrier : List Component → Set UnitI
+  | [] => ∅
+  | c :: cs => c.carrier ∪ carrier cs
+
+@[simp] public theorem carrier_nil : carrier [] = ∅ := by rfl
+@[simp] public theorem carrier_cons (c : Component) (cs : List Component) :
+    carrier (c :: cs) = c.carrier ∪ carrier cs := by rfl
+
+public theorem Component.measurableSet_carrier (c : Component) : MeasurableSet c.carrier := by
+  unfold Component.carrier
+  split <;> first | exact measurableSet_Icc | exact measurableSet_Ioc
+
+public theorem measurableSet_carrier (cs : List Component) : MeasurableSet (carrier cs) := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih => exact c.measurableSet_carrier.union ih
+
+/-- The physical value agrees with an interval query for valuations that vanish at endpoints. -/
+public theorem Component.measureReal_carrier (c : Component) (v : ValFunction UnitI)
+    [NullSingletonClass (v.val : Measure UnitI)] :
+    (v.val : Measure UnitI).real c.carrier = intervalValue v c.left c.right := by
+  unfold Component.carrier
+  split
+  · exact (intervalValue_eq _ _ _).symm
+  · rw [measureReal_congr Ioc_ae_eq_Icc, intervalValue_eq, FiniteMeasure.measureReal_eq_coe_coeFn]
+
+/-- Every point of the first set is strictly to the left of every point of the second. -/
+public def Before (s t : Set UnitI) : Prop := ∀ x ∈ s, ∀ y ∈ t, x < y
+
+public theorem before_iff {s t : Set UnitI} : Before s t ↔ ∀ x ∈ s, ∀ y ∈ t, x < y := by rfl
+
+public theorem Before.disjoint {s t : Set UnitI} (h : Before s t) : Disjoint s t :=
+  Set.disjoint_left.mpr fun x hx hy ↦ (h x hx x hy).false
+
+/-- Components occur in physical order and have disjoint ownership of endpoints. -/
+public def Ordered : List Component → Prop
+  | [] => True
+  | c :: cs => Before c.carrier (carrier cs) ∧ Ordered cs
+
+@[simp] public theorem ordered_nil : Ordered [] := trivial
+@[simp] public theorem ordered_cons {c : Component} {cs : List Component} :
+    Ordered (c :: cs) ↔ Before c.carrier (carrier cs) ∧ Ordered cs := by rfl
+
+/-- A cut before the residue, after a whole component and part of its tail, or inside a component. -/
+public inductive PrefixCut : List Component → Type where
+  | start {cs} : PrefixCut cs
+  | skip (c : Component) {cs} (tail : PrefixCut cs) : PrefixCut (c :: cs)
+  | split (c : Component) (cs : List Component) (point : Icc c.left c.right) : PrefixCut (c :: cs)
+
+namespace Component
+
+/-- Left child, inheriting ownership of the original left endpoint. -/
+public def take (c : Component) (z : Icc c.left c.right) : Component :=
+  ⟨c.left, z, z.property.1, c.closedLeft⟩
+
+/-- Right child, open at the cut. -/
+public def drop (c : Component) (z : Icc c.left c.right) : Component :=
+  ⟨z, c.right, z.property.2, false⟩
+
+@[simp] public theorem take_left (c : Component) (z : Icc c.left c.right) :
+    (c.take z).left = c.left := by rfl
+@[simp] public theorem take_right (c : Component) (z : Icc c.left c.right) :
+    (c.take z).right = z := by rfl
+@[simp] public theorem drop_left (c : Component) (z : Icc c.left c.right) :
+    (c.drop z).left = z := by rfl
+@[simp] public theorem drop_right (c : Component) (z : Icc c.left c.right) :
+    (c.drop z).right = c.right := by rfl
+
+@[simp] public theorem take_union_drop (c : Component) (z : Icc c.left c.right) :
+    (c.take z).carrier ∪ (c.drop z).carrier = c.carrier := by
+  cases h : c.closedLeft <;>
+    simp [Component.carrier, take, drop, h, Icc_union_Ioc_eq_Icc z.property.1 z.property.2,
+      Ioc_union_Ioc_eq_Ioc z.property.1 z.property.2]
+
+public theorem before_take_drop (c : Component) (z : Icc c.left c.right) :
+    Before (c.take z).carrier (c.drop z).carrier := by
+  intro x hx y hy
+  have hr : (z : UnitI) < y := hy.1
+  cases h : c.closedLeft <;> simp [Component.carrier, take, h] at hx <;> exact hx.2.trans_lt hr
+
+end Component
+
+namespace PrefixCut
+
+/-- Components assigned to the prefix. -/
+public def «prefix» {cs} : PrefixCut cs → List Component
+  | .start => []
+  | .skip c k => c :: k.prefix
+  | .split c _ z => [c.take z]
+
+/-- Components left in the residue. -/
+public def suffix {cs} : PrefixCut cs → List Component
+  | .start => cs
+  | .skip _ k => k.suffix
+  | .split c tail z => c.drop z :: tail
+
+@[simp] public theorem prefix_start (cs) : (start (cs := cs)).prefix = [] := by rfl
+@[simp] public theorem prefix_skip (c) {cs} (k : PrefixCut cs) :
+    (skip c k).prefix = c :: k.prefix := by rfl
+@[simp] public theorem prefix_split (c cs z) : (split c cs z).prefix = [c.take z] := by rfl
+@[simp] public theorem suffix_start (cs) : (start (cs := cs)).suffix = cs := by rfl
+@[simp] public theorem suffix_skip (c) {cs} (k : PrefixCut cs) :
+    (skip c k).suffix = k.suffix := by rfl
+@[simp] public theorem suffix_split (c cs z) : (split c cs z).suffix = c.drop z :: cs := by rfl
+
+@[simp] public theorem carrier_prefix_union_suffix {cs} (k : PrefixCut cs) :
+    carrier k.prefix ∪ carrier k.suffix = carrier cs := by
+  induction k with
+  | start => simp [PrefixCut.prefix, suffix]
+  | skip c k ih => simpa [PrefixCut.prefix, suffix, union_assoc] using congrArg (c.carrier ∪ ·) ih
+  | split c cs z => simp [PrefixCut.prefix, suffix, ← union_assoc]
+
+private theorem carrier_append (cs ds : List Component) :
+    carrier (cs ++ ds) = carrier cs ∪ carrier ds := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih => simp [ih, union_assoc]
+
+/-- Subdivision preserves order, including across the boundary between the two outputs. -/
+public theorem ordered_append {cs} (k : PrefixCut cs) (hs : Ordered cs) :
+    Ordered (k.prefix ++ k.suffix) := by
+  induction k with
+  | start => exact hs
+  | skip c k ih =>
+    refine ⟨?_, ih hs.2⟩
+    change Before c.carrier (carrier (k.prefix ++ k.suffix))
+    simpa [carrier_append] using hs.1
+  | split c cs z =>
+    have hu := c.take_union_drop z
+    refine ⟨?_, ?_, hs.2⟩
+    · intro x hx y hy
+      rcases hy with hy | hy
+      · exact c.before_take_drop z x hx y hy
+      · exact hs.1 x (hu ▸ Or.inl hx) y hy
+    · intro x hx
+      exact hs.1 x (hu ▸ Or.inr hx)
+
+private theorem ordered_parts {xs ys : List Component} (h : Ordered (xs ++ ys)) :
+    Ordered xs ∧ Ordered ys ∧ Before (carrier xs) (carrier ys) := by
+  induction xs with
+  | nil => exact ⟨trivial, h, fun _ hx ↦ hx.elim⟩
+  | cons c cs ih =>
+    obtain ⟨hl, hr, hb⟩ := ih h.2
+    have hc : Before c.carrier (carrier (cs ++ ys)) := h.1
+    rw [carrier_append] at hc
+    exact ⟨⟨fun x hx y hy ↦ hc x hx y (Or.inl hy), hl⟩, hr,
+      fun x hx y hy ↦ hx.elim (fun h ↦ hc x h y (Or.inr hy)) (fun h ↦ hb x h y hy)⟩
+
+public theorem ordered_prefix {cs} (k : PrefixCut cs) (hs : Ordered cs) : Ordered k.prefix :=
+  (ordered_parts (k.ordered_append hs)).1
+
+public theorem ordered_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) : Ordered k.suffix :=
+  (ordered_parts (k.ordered_append hs)).2.1
+
+public theorem before_prefix_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) :
+    Before (carrier k.prefix) (carrier k.suffix) := (ordered_parts (k.ordered_append hs)).2.2
+
+public theorem disjoint_prefix_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) :
+    Disjoint (carrier k.prefix) (carrier k.suffix) := (k.before_prefix_suffix hs).disjoint
+
+end PrefixCut
+end EnvyFreeCake.Residue
