@@ -1,6 +1,6 @@
 module
 
-public import Envyfreecakecutting.IntervalCut
+public import Envyfreecakecutting.IntervalCut.Verification
 public import Envyfreecakecutting.CutAndChoose.Program
 import all Envyfreecakecutting.CutAndChoose.Program
 public import Mathlib.Topology.UnitInterval

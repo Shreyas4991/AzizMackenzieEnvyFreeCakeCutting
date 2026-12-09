@@ -12,9 +12,10 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 
 | Topic | Programs | Verification |
 | --- | --- | --- |
-| Interval cut | [cutWithin](Envyfreecakecutting/IntervalCut/Program.lean) | [IntervalCut](Envyfreecakecutting/IntervalCut.lean) |
+| Interval cut | [cutWithin](Envyfreecakecutting/IntervalCut/Program.lean) | [Verification](Envyfreecakecutting/IntervalCut/Verification.lean) |
 | Cut-and-choose | [choose and cutAndChoose](Envyfreecakecutting/CutAndChoose/Program.lean) | [Protocol](Envyfreecakecutting/CutAndChoose/Protocol.lean) |
 | Disconnected residue | [initCache, splitPrefix and refreshCache](Envyfreecakecutting/Residue/Program.lean) | [SplitPrefix](Envyfreecakecutting/Residue/SplitPrefix.lean), [Cache](Envyfreecakecutting/Residue/Cache.lean) |
+| Equal division | [equalPieces and equalPiecesFromScratch](Envyfreecakecutting/EqualPieces/Program.lean) | [Verification](Envyfreecakecutting/EqualPieces/Verification.lean) |
 
 ## Target theorem
 
@@ -29,7 +30,7 @@ disjointness is a separate obligation, including at the endpoints.
 ## Milestones
 
 1. **One interval.** Implemented in [Basic.lean](Envyfreecakecutting/Basic.lean) and
-   [IntervalCut.lean](Envyfreecakecutting/IntervalCut.lean). Prove adjacent-interval additivity,
+   [IntervalCut/Verification.lean](Envyfreecakecutting/IntervalCut/Verification.lean). Prove adjacent-interval additivity,
    continuity and divisibility. Implement a bounded cut and prove its value and exact query cost.
 2. **Pieces, replies and small protocols.** An ordered residue is a finite list of physical
    intervals with explicit endpoint ownership. A split returns two ordered lists whose sets
@@ -39,9 +40,9 @@ disjointness is a separate obligation, including at the endpoints.
    Initializing an agent's row costs one evaluation per component. Refreshing the row after
    a split costs one evaluation for a subdivided component and zero for a boundary cut.
    Both resulting lists can use the refreshed row. [Residue/Cache.lean](Envyfreecakecutting/Residue/Cache.lean)
-   Next, use prefix cuts for Core's equal division, including length-based division on a
-   zero-valued residue. Give `Prog` a relational interpretation allowing any legal reply and
-   recover `Prog.eval` and `Prog.time` for the supplied interpreter. The two-agent interval
+   Core's equal-division step now produces a verified partition on `Fin n` for every positive
+   `n`. Zero-value inputs are partitioned by physical length. Give `Prog` a relational
+   interpretation allowing any legal reply and recover `Prog.eval` and `Prog.time` for the supplied interpreter. The two-agent interval
    case is verified in [CutAndChoose/Protocol.lean](Envyfreecakecutting/CutAndChoose/Protocol.lean).
    The shares partition the input interval and satisfy `EF` even on ties or zero-valued inputs.
    The protocol uses three evaluations and at most one mark.

@@ -1,0 +1,91 @@
+module
+
+public import Envyfreecakecutting.Residue.Program
+public import Mathlib.Data.Fin.Tuple.Basic
+
+/-!
+# Equal pieces for a designated cutter
+
+The input cache is the cutter's row. Every iteration removes one prefix of the original
+target value. If the total value is zero, use physical lengths and endpoint arithmetic.
+The final label receives the entire remainder, including any zero-length components.
+-/
+
+namespace EnvyFreeCake
+
+open Algolean.Algorithms Residue Set
+
+namespace Residue
+
+/-- Total physical length of the components, omitting the gaps between them. -/
+public noncomputable def physicalLength (cs : List Component) : ℝ :=
+  (cs.map fun c ↦ (c.right : ℝ) - c.left).sum
+
+end Residue
+
+namespace EqualPieces
+
+private def pointAt (c : Component) (t : ℝ) (ht : 0 ≤ t) (hle : t ≤ (c.right : ℝ) - c.left) :
+    Icc c.left c.right :=
+  let p := (c.left : ℝ) + t
+  have hl : (c.left : ℝ) ≤ p := le_add_of_nonneg_right ht
+  have hr : p ≤ (c.right : ℝ) := (le_sub_iff_add_le'.mp hle)
+  ⟨⟨p, c.left.property.1.trans hl, hr.trans c.right.property.2⟩, hl, hr⟩
+
+/-- Locate a physical length in the ordered components without consulting an agent. -/
+private noncomputable def lengthCut : (cs : List Component) → ℝ → PrefixCut cs
+  | [], _ => .start
+  | c :: cs, t =>
+    if hzero : t ≤ 0 then .start
+    else if hlt : t < (c.right : ℝ) - c.left then
+      .split c cs (pointAt c t (le_of_not_ge hzero) hlt.le)
+    else if t = (c.right : ℝ) - c.left then .skip c .start
+    else .skip c (lengthCut cs (t - ((c.right : ℝ) - c.left)))
+
+variable {α : Type}
+
+private abbrev Step (α : Type) := (cs : List Component) → (Component → ℝ) →
+  Prog (RobertsonWebbQuery α) (PrefixCut cs × (Component → ℝ))
+
+private noncomputable def valueStep (agent : α) (share : ℝ) : Step α := fun cs cache ↦ do
+  let cut ← splitPrefix agent cache cs share
+  let updated ← cut.refreshCache agent cache
+  return (cut, updated)
+
+private noncomputable def lengthStep (share : ℝ) : Step α := fun cs cache ↦
+  pure (lengthCut cs share, cache)
+
+/-- With `k` cuts remaining, produce `k + 1` labelled pieces. -/
+private noncomputable def divide (step : Step α) : (k : ℕ) → List Component → (Component → ℝ) →
+    Prog (RobertsonWebbQuery α) (Fin (k + 1) → List Component)
+  | 0, cs, _ => pure (fun _ ↦ cs)
+  | k + 1, cs, cache => do
+    let (cut, updated) ← step cs cache
+    let tail ← divide step k cut.suffix updated
+    return Fin.cons cut.prefix tail
+
+end EqualPieces
+
+open EqualPieces in
+/-- Divide an ordered residue into `n` pieces of equal value using the designated agent's cache. -/
+public noncomputable def equalPieces {α : Type} (agent : α) (cache : Component → ℝ)
+    (cs : List Component) : (n : ℕ) → 0 < n →
+    Prog (RobertsonWebbQuery α) (Fin n → List Component)
+  | k + 1, _ => do
+    let total := (cs.map cache).sum
+    let n : ℝ := k + 1
+    if total = 0 then
+      divide (lengthStep (physicalLength cs / n)) k cs cache
+    else
+      divide (valueStep agent (total / n)) k cs cache
+
+/-- Standalone equal division. One label needs no queries. Otherwise initialize the cutter's row. -/
+public noncomputable def equalPiecesFromScratch {α : Type} (agent : α)
+    (cs : List Component) : (n : ℕ) → 0 < n →
+    Prog (RobertsonWebbQuery α) (Fin n → List Component)
+  | 1, _ => pure (fun _ ↦ cs)
+  | k + 2, _ => do
+    let cache ← initCache agent cs
+    equalPieces agent cache cs (k + 2) (by omega)
+
+end EnvyFreeCake

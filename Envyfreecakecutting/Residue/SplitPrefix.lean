@@ -2,7 +2,7 @@ module
 
 public import Envyfreecakecutting.Residue.Program
 import all Envyfreecakecutting.Residue.Program
-public import Envyfreecakecutting.IntervalCut
+public import Envyfreecakecutting.IntervalCut.Verification
 import Mathlib.Order.Interval.Set.ProjIcc
 
 /-!
