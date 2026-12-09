@@ -31,7 +31,8 @@ public def Component.carrier (c : Component) : Set UnitI :=
   cases h : c.closedLeft <;> simp [Component.carrier, h, mem_Icc, mem_Ioc]
 
 /-- The points of all components of a residue. -/
-public def carrier : List Component → Set UnitI
+public def carrier (cs : List Component) : Set UnitI :=
+  match cs with
   | [] => ∅
   | c :: cs => c.carrier ∪ carrier cs
 
@@ -66,7 +67,8 @@ public theorem Before.disjoint {s t : Set UnitI} (h : Before s t) : Disjoint s t
   Set.disjoint_left.mpr fun x hx hy ↦ (h x hx x hy).false
 
 /-- Components occur in physical order and have disjoint ownership of endpoints. -/
-public def Ordered : List Component → Prop
+public def Ordered (cs : List Component) : Prop :=
+  match cs with
   | [] => True
   | c :: cs => Before c.carrier (carrier cs) ∧ Ordered cs
 
@@ -116,13 +118,15 @@ end Component
 namespace PrefixCut
 
 /-- Components assigned to the prefix. -/
-public def «prefix» {cs} : PrefixCut cs → List Component
+public def «prefix» {cs} (cut : PrefixCut cs) : List Component :=
+  match cut with
   | .start => []
   | .skip c k => c :: k.prefix
   | .split c _ z => [c.take z]
 
 /-- Components left in the residue. -/
-public def suffix {cs} : PrefixCut cs → List Component
+public def suffix {cs} (cut : PrefixCut cs) : List Component :=
+  match cut with
   | .start => cs
   | .skip _ k => k.suffix
   | .split c tail z => c.drop z :: tail

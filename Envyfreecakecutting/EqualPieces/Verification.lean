@@ -82,8 +82,8 @@ variable {α : Type} (a : AllocInstance α UnitI)
 private theorem eval_divide_succ (step : Step α) (k : ℕ) (cs : List Component)
     (cache : Component → ℝ) :
     (divide step (k + 1) cs cache).eval (RobertsonWebbModel a) =
-      let (cut, row) := (step cs cache).eval (RobertsonWebbModel a)
-      Fin.cons cut.prefix ((divide step k cut.suffix row).eval (RobertsonWebbModel a)) := by
+      match (step cs cache).eval (RobertsonWebbModel a) with
+      | (cut, row) => Fin.cons cut.prefix ((divide step k cut.suffix row).eval (RobertsonWebbModel a)) := by
   simp [divide, Prog.eval_bind]
 
 private theorem partition_divide (step : Step α) (k : ℕ) {cs : List Component}
@@ -101,8 +101,9 @@ private theorem partition_divide (step : Step α) (k : ℕ) {cs : List Component
 private theorem mass_divide (step : Step α) (mass : List Component → ℝ)
     (valid : List Component → (Component → ℝ) → Prop) (share : ℝ) (hn : 0 ≤ share)
     (hstep : ∀ cs row, valid cs row → share ≤ mass cs →
-      let (cut, updated) := (step cs row).eval (RobertsonWebbModel a)
-      mass cut.prefix = share ∧ mass cut.suffix = mass cs - share ∧ valid cut.suffix updated)
+      match (step cs row).eval (RobertsonWebbModel a) with
+      | (cut, updated) =>
+        mass cut.prefix = share ∧ mass cut.suffix = mass cs - share ∧ valid cut.suffix updated)
     (k : ℕ) (cs : List Component) (row : Component → ℝ) (hv : valid cs row)
     (ht : mass cs = (k + 1 : ℕ) * share) :
     ∀ i, mass (((divide step k cs row).eval (RobertsonWebbModel a)) i) = share := by

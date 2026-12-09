@@ -33,9 +33,10 @@ private def pointAt (c : Component) (t : ℝ) (ht : 0 ≤ t) (hle : t ≤ (c.rig
   ⟨⟨p, c.left.property.1.trans hl, hr.trans c.right.property.2⟩, hl, hr⟩
 
 /-- Locate a physical length in the ordered components without consulting an agent. -/
-private noncomputable def lengthCut : (cs : List Component) → ℝ → PrefixCut cs
-  | [], _ => .start
-  | c :: cs, t =>
+private noncomputable def lengthCut (cs : List Component) (t : ℝ) : PrefixCut cs :=
+  match cs with
+  | [] => .start
+  | c :: cs =>
     if hzero : t ≤ 0 then .start
     else if hlt : t < (c.right : ℝ) - c.left then
       .split c cs (pointAt c t (le_of_not_ge hzero) hlt.le)
@@ -56,21 +57,24 @@ private noncomputable def lengthStep (share : ℝ) : Step α := fun cs cache ↦
   pure (lengthCut cs share, cache)
 
 /-- With `k` cuts remaining, produce `k + 1` labelled pieces. -/
-private noncomputable def divide (step : Step α) : (k : ℕ) → List Component → (Component → ℝ) →
-    Prog (RobertsonWebbQuery α) (Fin (k + 1) → List Component)
-  | 0, cs, _ => pure (fun _ ↦ cs)
-  | k + 1, cs, cache => do
-    let (cut, updated) ← step cs cache
-    let tail ← divide step k cut.suffix updated
-    return Fin.cons cut.prefix tail
+private noncomputable def divide (step : Step α) (k : ℕ) (cs : List Component)
+    (cache : Component → ℝ) : Prog (RobertsonWebbQuery α) (Fin (k + 1) → List Component) :=
+  match k with
+  | 0 => pure (fun _ ↦ cs)
+  | k + 1 => do
+    match ← step cs cache with
+    | (cut, updated) =>
+      let tail ← divide step k cut.suffix updated
+      return Fin.cons cut.prefix tail
 
 end EqualPieces
 
 open EqualPieces in
 /-- Divide an ordered residue into `n` pieces of equal value using the designated agent's cache. -/
 public noncomputable def equalPieces {α : Type} (agent : α) (cache : Component → ℝ)
-    (cs : List Component) : (n : ℕ) → 0 < n →
-    Prog (RobertsonWebbQuery α) (Fin n → List Component)
+    (cs : List Component) (n : ℕ) (hn : 0 < n) :
+    Prog (RobertsonWebbQuery α) (Fin n → List Component) :=
+  match n, hn with
   | k + 1, _ => do
     let total := (cs.map cache).sum
     let n : ℝ := k + 1
@@ -81,8 +85,9 @@ public noncomputable def equalPieces {α : Type} (agent : α) (cache : Component
 
 /-- Standalone equal division. One label needs no queries. Otherwise initialize the cutter's row. -/
 public noncomputable def equalPiecesFromScratch {α : Type} (agent : α)
-    (cs : List Component) : (n : ℕ) → 0 < n →
-    Prog (RobertsonWebbQuery α) (Fin n → List Component)
+    (cs : List Component) (n : ℕ) (hn : 0 < n) :
+    Prog (RobertsonWebbQuery α) (Fin n → List Component) :=
+  match n, hn with
   | 1, _ => pure (fun _ ↦ cs)
   | k + 2, _ => do
     let cache ← initCache agent cs

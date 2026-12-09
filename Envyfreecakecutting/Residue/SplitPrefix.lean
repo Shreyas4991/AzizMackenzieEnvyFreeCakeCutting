@@ -119,7 +119,8 @@ public theorem measureReal_suffix_splitPrefix
 namespace PrefixCut
 
 /-- Whether this cut creates a new component boundary. -/
-public def hasSplit {cs} : PrefixCut cs → Bool
+public def hasSplit {cs} (cut : PrefixCut cs) : Bool :=
+  match cut with
   | .start => false
   | .skip _ k => k.hasSplit
   | .split .. => true

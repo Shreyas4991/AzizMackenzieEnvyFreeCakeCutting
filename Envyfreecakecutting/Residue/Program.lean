@@ -17,8 +17,9 @@ open Algolean.Algorithms Set Classical
 variable {α : Type}
 
 /-- Populate an agent's row with one evaluation per input component. -/
-public noncomputable def initCache (agent : α) :
-    List Component → Prog (RobertsonWebbQuery α) (Component → ℝ)
+public noncomputable def initCache (agent : α) (cs : List Component) :
+    Prog (RobertsonWebbQuery α) (Component → ℝ) :=
+  match cs with
   | [] => pure (fun _ ↦ 0)
   | c :: cs => do
     let value : ℝ ← RobertsonWebbQuery.eval agent c.left c.right
@@ -26,10 +27,11 @@ public noncomputable def initCache (agent : α) :
     return Function.update row c value
 
 /-- Cut a left-to-right prefix of the residue with the requested value for `agent`. -/
-public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) :
-    (cs : List Component) → ℝ → Prog (RobertsonWebbQuery α) (PrefixCut cs)
-  | [], _ => pure .start
-  | c :: cs, target => do
+public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) (cs : List Component)
+    (target : ℝ) : Prog (RobertsonWebbQuery α) (PrefixCut cs) :=
+  match cs with
+  | [] => pure .start
+  | c :: cs => do
     if target ≤ 0 then return .start
     if target < cache c then
       let z ← cutWithin agent c.left c.right target
@@ -41,8 +43,9 @@ public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) :
 namespace PrefixCut
 
 /-- Refresh an agent's row after subdivision. Entries outside the two children are retained. -/
-public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {cs} :
-    PrefixCut cs → Prog (RobertsonWebbQuery α) (Component → ℝ)
+public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {cs} (cut : PrefixCut cs) :
+    Prog (RobertsonWebbQuery α) (Component → ℝ) :=
+  match cut with
   | .start => pure cache
   | .skip _ k => k.refreshCache agent cache
   | .split c _ z => do
