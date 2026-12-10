@@ -1,13 +1,11 @@
 module
 
-public import Envyfreecakecutting.Residue.Basic
-public import Mathlib.Data.List.Lex
-public import Mathlib.Order.Prod.Lex.Basic
+public import Envyfreecakecutting.SubCore.Allocation
 import Mathlib.Data.Finset.Max
 import Mathlib.Data.Finset.Lattice.Fold
 
 /-!
-# One-agent SubCore
+# SubCore selection and uncontested insertion
 
 A label names its currently available suffix, which may be physically empty. Compare the
 agent's cached physical values first, then the inherited rational coordinates. The fixed
@@ -19,9 +17,6 @@ namespace EnvyFreeCake.SubCore
 open Algolean.Algorithms Residue
 
 variable {α ι : Type} [LinearOrder ι]
-
-/-- Symbolic values are ordered lexicographically, starting with the physical value. -/
-public abbrev SymbolicValue := ℝ ×ₗ List ℚ
 
 private noncomputable def cachedScore (row : Component → ℝ) (piece : List Component)
     (secondary : List ℚ) : SymbolicValue :=
@@ -43,5 +38,22 @@ public noncomputable def oneAgent (agent : α) (cache : α → Component → ℝ
     (secondary : ι → List ℚ := fun _ ↦ [1]) : Prog (RobertsonWebbQuery α) ι := do
   let score label := cachedScore (cache agent) (pieces label) (secondary label)
   return favorite score available h
+
+/-- Outcome of trying to assign the incoming agent's favorite whole piece. -/
+public inductive Insertion (α : Type) {ι : Type} (pieces : ι → List Component) where
+  | contested (label : ι)
+  | assigned (assign : α → Share α pieces)
+
+/-- Choose among all input labels. A free favorite extends the assignment, and an occupied
+favorite identifies the label that triggered a contested insertion. The caller supplies the
+current holders in `agents` and an incoming `agent` outside that set. -/
+public noncomputable def insertIfFree [DecidableEq α] (agent : α) (cache : α → Component → ℝ)
+    (pieces : ι → List Component) (available : Finset ι) (h : available.Nonempty)
+    (secondary : α → ι → List ℚ) (agents : Finset α) (assign : α → Share α pieces) :
+    Prog (RobertsonWebbQuery α) (Insertion α pieces) := do
+  let chosen ← oneAgent agent cache pieces available h (secondary agent)
+  match decide (chosen ∈ occupied agents assign) with
+  | true => return .contested chosen
+  | false => return .assigned (Function.update assign agent (Share.whole pieces secondary chosen))
 
 end EnvyFreeCake.SubCore

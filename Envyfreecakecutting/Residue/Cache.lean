@@ -20,7 +20,7 @@ variable {α : Type}
 variable (a : AllocInstance α UnitI) (agent : α)
 
 public theorem cacheCorrect_initCache (cs : List Component) :
-    CacheCorrect (a.valFuns agent) ((initCache agent cs).eval (RobertsonWebbModel a)) cs := by
+    CacheCorrect (a.valFuns agent) Value[a, initCache agent cs] cs := by
   induction cs with
   | nil => simp [cacheCorrect_iff]
   | cons c cs ih =>
@@ -33,7 +33,7 @@ public theorem cacheCorrect_initCache (cs : List Component) :
       exact cacheCorrect_iff.mp ih d (List.mem_cons.mp hd |>.resolve_left h)
 
 @[simp] public theorem time_initCache (cs : List Component) :
-    (initCache agent cs).time (RobertsonWebbModel a) = ⟨cs.length, 0⟩ := by
+    Complexity[a, initCache agent cs] = ⟨cs.length, 0⟩ := by
   induction cs with
   | nil => rfl
   | cons c cs ih =>
@@ -47,7 +47,7 @@ variable {cs : List Component} (k : PrefixCut cs) (cache : Component → ℝ)
 private theorem refreshCache_correct_at [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns agent) cache cs) (d : Component)
     (hd : cache d = intervalValue (a.valFuns agent) d.left d.right ∨ d ∈ k.prefix ++ k.suffix) :
-    (k.refreshCache agent cache).eval (RobertsonWebbModel a) d =
+    Value[a, k.refreshCache agent cache] d =
       intervalValue (a.valFuns agent) d.left d.right := by
   induction k with
   | start =>
@@ -75,12 +75,12 @@ private theorem refreshCache_correct_at [NullSingletonClass ((a.valFuns agent).v
 /-- The refreshed row is valid on both outputs, so each can be split again. -/
 public theorem cacheCorrect_refreshCache [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns agent) cache cs) :
-    CacheCorrect (a.valFuns agent) ((k.refreshCache agent cache).eval (RobertsonWebbModel a))
+    CacheCorrect (a.valFuns agent) Value[a, k.refreshCache agent cache]
       (k.prefix ++ k.suffix) :=
   cacheCorrect_iff.mpr fun d hd ↦ refreshCache_correct_at a agent k cache hc d (Or.inr hd)
 
 @[simp] public theorem time_refreshCache :
-    (k.refreshCache agent cache).time (RobertsonWebbModel a) =
+    Complexity[a, k.refreshCache agent cache] =
       ⟨if k.hasSplit then 1 else 0, 0⟩ := by
   induction k with
   | start => simp [refreshCache]; rfl

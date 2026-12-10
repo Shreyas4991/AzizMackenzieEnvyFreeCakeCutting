@@ -81,14 +81,14 @@ variable {α : Type} (a : AllocInstance α UnitI)
 
 private theorem eval_divide_succ (step : Step α) (k : ℕ) (cs : List Component)
     (cache : Component → ℝ) :
-    (divide step (k + 1) cs cache).eval (RobertsonWebbModel a) =
-      match (step cs cache).eval (RobertsonWebbModel a) with
-      | (cut, row) => Fin.cons cut.prefix ((divide step k cut.suffix row).eval (RobertsonWebbModel a)) := by
+    Value[a, divide step (k + 1) cs cache] =
+      match Value[a, step cs cache] with
+      | (cut, row) => Fin.cons cut.prefix Value[a, divide step k cut.suffix row] := by
   simp [divide, Prog.eval_bind]
 
 private theorem partition_divide (step : Step α) (k : ℕ) {cs : List Component}
     (cache : Component → ℝ) (hs : Ordered cs) :
-    IsPartition cs ((divide step k cs cache).eval (RobertsonWebbModel a)) := by
+    IsPartition cs Value[a, divide step k cs cache] := by
   induction k generalizing cs cache with
   | zero =>
     change IsPartition (n := 1) cs (fun _ ↦ cs)
@@ -101,12 +101,12 @@ private theorem partition_divide (step : Step α) (k : ℕ) {cs : List Component
 private theorem mass_divide (step : Step α) (mass : List Component → ℝ)
     (valid : List Component → (Component → ℝ) → Prop) (share : ℝ) (hn : 0 ≤ share)
     (hstep : ∀ cs row, valid cs row → share ≤ mass cs →
-      match (step cs row).eval (RobertsonWebbModel a) with
+      match Value[a, step cs row] with
       | (cut, updated) =>
         mass cut.prefix = share ∧ mass cut.suffix = mass cs - share ∧ valid cut.suffix updated)
     (k : ℕ) (cs : List Component) (row : Component → ℝ) (hv : valid cs row)
     (ht : mass cs = (k + 1 : ℕ) * share) :
-    ∀ i, mass (((divide step k cs row).eval (RobertsonWebbModel a)) i) = share := by
+    ∀ i, mass (Value[a, divide step k cs row] i) = share := by
   induction k generalizing cs row with
   | zero => simpa [divide] using fun _ : Fin 1 ↦ ht
   | succ k ih =>
@@ -127,14 +127,14 @@ variable (agent : α) (cache : Component → ℝ) (cs : List Component) (n : ℕ
 
 /-- Every label is an ordered, measurable piece, and the pieces partition the original cake. -/
 public theorem partition_equalPieces (hs : Ordered cs) :
-    IsPartition cs ((equalPieces agent cache cs n hn).eval (RobertsonWebbModel a)) := by
+    IsPartition cs Value[a, equalPieces agent cache cs n hn] := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simp only [equalPieces]
   split <;> exact partition_divide a _ k cache hs
 
 /-- When the cached total is zero, every label gets the same physical length. -/
 public theorem physicalLength_equalPieces_of_zero (hz : (cs.map cache).sum = 0) (i : Fin n) :
-    physicalLength (((equalPieces agent cache cs n hn).eval (RobertsonWebbModel a)) i) =
+    physicalLength (Value[a, equalPieces agent cache cs n hn] i) =
       physicalLength cs / n := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simp only [equalPieces, ite_eq_left hz, Nat.cast_succ]
@@ -156,7 +156,7 @@ public theorem physicalLength_equalPieces_of_zero (hz : (cs.map cache).sum = 0) 
 public theorem measureReal_equalPieces [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
     (hs : Ordered cs) (hc : CacheCorrect (a.valFuns agent) cache cs) (i : Fin n) :
     ((a.valFuns agent).val : Measure UnitI).real
-      (carrier (((equalPieces agent cache cs n hn).eval (RobertsonWebbModel a)) i)) =
+      (carrier (Value[a, equalPieces agent cache cs n hn] i)) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) / n := by
   let v := a.valFuns agent
   let μ : Measure UnitI := v.val
@@ -174,7 +174,7 @@ public theorem measureReal_equalPieces [NullSingletonClass ((a.valFuns agent).va
   apply mass_divide a (valueStep agent share) (fun ds ↦ μ.real (carrier ds))
       (fun ds row ↦ Ordered ds ∧ CacheCorrect v row ds) share hshare _ k cs cache ⟨hs, hc⟩ _ i
   · intro ds row ⟨hds, hrow⟩ hmax
-    let cut := (splitPrefix agent row ds share).eval (RobertsonWebbModel a)
+    let cut := Value[a, splitPrefix agent row ds share]
     simp only [valueStep, Prog.eval_bind, Prog.eval_pure]
     exact ⟨measureReal_prefix_splitPrefix a agent row hds hrow hshare hmax,
       measureReal_suffix_splitPrefix a agent row hds hrow hshare hmax,
@@ -186,7 +186,7 @@ public theorem measureReal_equalPieces [NullSingletonClass ((a.valFuns agent).va
     field_simp
 
 private theorem eval_length_division_nil (share : ℝ) (k : ℕ) :
-    (divide (lengthStep share) k [] cache).eval (RobertsonWebbModel a) = fun _ ↦ [] := by
+    Value[a, divide (lengthStep share) k [] cache] = fun _ ↦ [] := by
   induction k with
   | zero => rfl
   | succ k ih =>
@@ -199,27 +199,27 @@ private theorem eval_length_division_nil (share : ℝ) (k : ℕ) :
 
 /-- An empty input gives an empty component list to every label. -/
 @[simp] public theorem eval_equalPieces_nil :
-    (equalPieces agent cache [] n hn).eval (RobertsonWebbModel a) = fun _ ↦ [] := by
+    Value[a, equalPieces agent cache [] n hn] = fun _ ↦ [] := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simpa only [equalPieces, List.map_nil, List.sum_nil, ite_true] using
     eval_length_division_nil a cache (physicalLength [] / ((k : ℝ) + 1)) k
 
 private theorem time_divide_succ (step : Step α) (k : ℕ) (cs : List Component)
     (row : Component → ℝ) :
-    (divide step (k + 1) cs row).time (RobertsonWebbModel a) =
-      let result := (step cs row).eval (RobertsonWebbModel a)
-      (step cs row).time (RobertsonWebbModel a) +
-        (divide step k result.1.suffix result.2).time (RobertsonWebbModel a) := by
+    Complexity[a, divide step (k + 1) cs row] =
+      let result := Value[a, step cs row]
+      Complexity[a, step cs row] +
+        Complexity[a, divide step k result.1.suffix result.2] := by
   simp [divide]
 
 private theorem time_divide_length (share : ℝ) (k : ℕ) :
-    (divide (lengthStep share) k cs cache).time (RobertsonWebbModel a) = 0 := by
+    Complexity[a, divide (lengthStep share) k cs cache] = 0 := by
   induction k generalizing cs cache with
   | zero => simp [divide]
   | succ k ih => simp [time_divide_succ, lengthStep, ih]
 
 private theorem time_valueStep (share : ℝ) :
-    ∃ m ≤ 1, (valueStep agent share cs cache).time (RobertsonWebbModel a) = ⟨m, m⟩ := by
+    ∃ m ≤ 1, Complexity[a, valueStep agent share cs cache] = ⟨m, m⟩ := by
   simp only [valueStep, Prog.time_bind, Prog.time_pure, add_zero, time_splitPrefix,
     PrefixCut.time_refreshCache]
   split
@@ -227,14 +227,14 @@ private theorem time_valueStep (share : ℝ) :
   · exact ⟨0, Nat.zero_le _, rfl⟩
 
 private theorem time_divide_value (share : ℝ) (k : ℕ) :
-    ∃ m ≤ k, (divide (valueStep agent share) k cs cache).time (RobertsonWebbModel a) =
+    ∃ m ≤ k, Complexity[a, divide (valueStep agent share) k cs cache] =
       ⟨m, m⟩ := by
   induction k generalizing cs cache with
   | zero => exact ⟨0, le_rfl, by simp [divide]; rfl⟩
   | succ k ih =>
     rw [time_divide_succ]
     obtain ⟨i, hi, hstep⟩ := time_valueStep a agent cache cs share
-    let result := (valueStep agent share cs cache).eval (RobertsonWebbModel a)
+    let result := Value[a, valueStep agent share cs cache]
     obtain ⟨j, hj, htail⟩ := ih result.2 result.1.suffix
     dsimp only [result] at htail
     refine ⟨i + j, by omega, ?_⟩
@@ -243,14 +243,14 @@ private theorem time_divide_value (share : ℝ) (k : ℕ) :
 
 /-- Once the cutter's row is available, length-based subdivision uses no RW queries. -/
 public theorem time_equalPieces_of_zero (hz : (cs.map cache).sum = 0) :
-    (equalPieces agent cache cs n hn).time (RobertsonWebbModel a) = 0 := by
+    Complexity[a, equalPieces agent cache cs n hn] = 0 := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simpa only [equalPieces, ite_eq_left hz] using
     time_divide_length a cache cs (physicalLength cs / ((k : ℝ) + 1)) k
 
 /-- At most `n - 1` marks, with exactly one cutter-row refresh evaluation per mark. -/
 public theorem time_equalPieces :
-    ∃ m ≤ n - 1, (equalPieces agent cache cs n hn).time (RobertsonWebbModel a) = ⟨m, m⟩ := by
+    ∃ m ≤ n - 1, Complexity[a, equalPieces agent cache cs n hn] = ⟨m, m⟩ := by
   by_cases hz : (cs.map cache).sum = 0
   · exact ⟨0, Nat.zero_le _, time_equalPieces_of_zero a agent cache cs n hn hz⟩
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
@@ -259,16 +259,15 @@ public theorem time_equalPieces :
 
 /-- Running without a cache yields the same pieces as supplying the initialized cutter row. -/
 public theorem eval_equalPiecesFromScratch :
-    (equalPiecesFromScratch agent cs n hn).eval (RobertsonWebbModel a) =
-      (equalPieces agent ((initCache agent cs).eval (RobertsonWebbModel a)) cs n hn).eval
-        (RobertsonWebbModel a) := by
+    Value[a, equalPiecesFromScratch agent cs n hn] =
+      Value[a, equalPieces agent Value[a, initCache agent cs] cs n hn] := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   cases k <;> simp [equalPiecesFromScratch]
 
 /-- The standalone protocol produces a partition with the specified value for every label. -/
 public theorem equalPiecesFromScratch_spec
     [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)] (hs : Ordered cs) :
-    let pieces := (equalPiecesFromScratch agent cs n hn).eval (RobertsonWebbModel a)
+    let pieces := Value[a, equalPiecesFromScratch agent cs n hn]
     IsPartition cs pieces ∧ ∀ i, ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces i)) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) / n := by
   rw [eval_equalPiecesFromScratch]
@@ -277,14 +276,14 @@ public theorem equalPiecesFromScratch_spec
 
 /-- From scratch, the extra cost is one evaluation per input component when `n > 1`. -/
 public theorem time_equalPiecesFromScratch :
-    ∃ m ≤ n - 1, (equalPiecesFromScratch agent cs n hn).time (RobertsonWebbModel a) =
+    ∃ m ≤ n - 1, Complexity[a, equalPiecesFromScratch agent cs n hn] =
       ⟨(if n = 1 then 0 else cs.length) + m, m⟩ := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   cases k with
   | zero => exact ⟨0, le_rfl, rfl⟩
   | succ k =>
     obtain ⟨m, hm, h⟩ := time_equalPieces a agent
-      ((initCache agent cs).eval (RobertsonWebbModel a)) cs (k + 2) hn
+      Value[a, initCache agent cs] cs (k + 2) hn
     refine ⟨m, hm, ?_⟩
     simp [equalPiecesFromScratch, h]
     ext <;> simp

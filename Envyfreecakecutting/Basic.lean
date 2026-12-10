@@ -18,6 +18,12 @@ namespace EnvyFreeCake
 open Algolean.Algorithms MeasureTheory Set Filter
 open scoped Topology
 
+/-- The result of running a Robertson–Webb program on allocation instance `a`. -/
+scoped notation "Value[" a ", " p "]" => Prog.eval p (RobertsonWebbModel a)
+
+/-- The numbers of evaluation and mark queries made by the program on instance `a`. -/
+scoped notation "Complexity[" a ", " p "]" => Prog.time p (RobertsonWebbModel a)
+
 /-- The real-valued answer to an interval evaluation. -/
 public noncomputable def intervalValue (v : ValFunction UnitI) (x y : UnitI) : ℝ :=
   v.val (Icc x y)

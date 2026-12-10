@@ -19,14 +19,14 @@ namespace CutAndChoose
 variable (a : AllocInstance (Fin 2) UnitI) {x z y : UnitI}
 
 private theorem eval_choose (x z y : UnitI) (agent : Fin 2) :
-    (choose x z y agent).eval (RobertsonWebbModel a) =
+    Value[a, choose x z y agent] =
       allocation x z y (if intervalValue (a.valFuns agent) z y ≤ intervalValue (a.valFuns agent) x z
         then agent else agent.rev) := by
   simp only [choose, Prog.eval_bind, Prog.eval_lift, Prog.eval_pure, evalQuery_eval]
 
 /-- The chooser gets the closed left share whenever it is at least as valuable as the right. -/
 public theorem alloc_chooser_choose (x z y : UnitI) (agent : Fin 2) :
-    ((choose x z y agent).eval (RobertsonWebbModel a)).alloc agent =
+    Value[a, choose x z y agent].alloc agent =
       if intervalValue (a.valFuns agent) z y ≤ intervalValue (a.valFuns agent) x z
       then Icc x z else Ioc z y := by
   rw [eval_choose]
@@ -35,7 +35,7 @@ public theorem alloc_chooser_choose (x z y : UnitI) (agent : Fin 2) :
 
 /-- Specialization of the chooser's share to the default choice of agent 1. -/
 public theorem alloc_one_choose (x z y : UnitI) :
-    ((choose x z y).eval (RobertsonWebbModel a)).alloc 1 =
+    Value[a, choose x z y].alloc 1 =
       if intervalValue (a.valFuns 1) z y ≤ intervalValue (a.valFuns 1) x z
       then Icc x z else Ioc z y :=
   alloc_chooser_choose a x z y 1
@@ -65,7 +65,7 @@ private theorem coe_value_Ioc (v : ValFunction UnitI) [NullSingletonClass (v.val
 public theorem ef_choose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {agent : Fin 2}
     (hcut : intervalValue (a.valFuns agent.rev) x z = intervalValue (a.valFuns agent.rev) z y) :
-    EF ⟨(choose x z y agent).eval (RobertsonWebbModel a), a.valFuns⟩ := by
+    EF ⟨Value[a, choose x z y agent], a.valFuns⟩ := by
   rw [eval_choose]
   intro i j
   change (a.valFuns i).val _ ≤ (a.valFuns i).val _
@@ -75,32 +75,30 @@ public theorem ef_choose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure
   all_goals exact hchoice.le
 
 private noncomputable def cutPoint (x y : UnitI) (agent : Fin 2) : UnitI :=
-  (cutWithin agent.rev x y (intervalValue (a.valFuns agent.rev) x y / 2)).eval
-    (RobertsonWebbModel a)
+  Value[a, cutWithin agent.rev x y (intervalValue (a.valFuns agent.rev) x y / 2)]
 
 private theorem eval_cutAndChoose (x y : UnitI) (agent : Fin 2) :
-    (cutAndChoose x y agent).eval (RobertsonWebbModel a) =
-      (choose x (cutPoint a x y agent) y agent).eval (RobertsonWebbModel a) := by
+    Value[a, cutAndChoose x y agent] =
+      Value[a, choose x (cutPoint a x y agent) y agent] := by
   simp only [cutAndChoose, Prog.eval_bind, Prog.eval_lift, evalQuery_eval, cutPoint]
 
 /-- The allocated shares are disjoint, including their endpoints. -/
 public theorem pairwiseDisjoint_cutAndChoose (x y : UnitI) (agent : Fin 2 := 1) :
-    Pairwise (fun i j ↦ Disjoint (((cutAndChoose x y agent).eval (RobertsonWebbModel a)).alloc i)
-      (((cutAndChoose x y agent).eval (RobertsonWebbModel a)).alloc j)) := by
+    Pairwise (fun i j ↦ Disjoint (Value[a, cutAndChoose x y agent].alloc i)
+      (Value[a, cutAndChoose x y agent].alloc j)) := by
   rw [eval_cutAndChoose, eval_choose]
   exact disjoint_allocation _ _ _ _
 
 /-- The two shares cover precisely the input interval. -/
 @[simp]
 public theorem iUnion_cutAndChoose (hxy : x ≤ y) (agent : Fin 2 := 1) :
-    ⋃ i, ((cutAndChoose x y agent).eval (RobertsonWebbModel a)).alloc i = Icc x y := by
+    ⋃ i, Value[a, cutAndChoose x y agent].alloc i = Icc x y := by
   rw [eval_cutAndChoose, eval_choose]
   exact iUnion_allocation (eval_cutWithin_mem a agent.rev hxy _) _
 
 /-- Cut-and-choose allocates the entire unit cake when called on its endpoints. -/
 public theorem isComplete_cutAndChoose (agent : Fin 2 := 1) :
-    ((cutAndChoose (0 : unitInterval) (1 : unitInterval) agent).eval
-      (RobertsonWebbModel a)).IsComplete := by
+    Value[a, cutAndChoose (0 : unitInterval) (1 : unitInterval) agent].IsComplete := by
   intro p
   have hp : p ∈ Icc (0 : unitInterval) (1 : unitInterval) := ⟨p.property.1, p.property.2⟩
   rw [← iUnion_cutAndChoose a (show (0 : unitInterval) ≤ 1 from zero_le_one) agent] at hp
@@ -109,7 +107,7 @@ public theorem isComplete_cutAndChoose (agent : Fin 2 := 1) :
 /-- Both agents weakly prefer their assigned share for finite valuations vanishing on points. -/
 public theorem ef_cutAndChoose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (hxy : x ≤ y) (agent : Fin 2 := 1) :
-    EF ⟨(cutAndChoose x y agent).eval (RobertsonWebbModel a), a.valFuns⟩ := by
+    EF ⟨Value[a, cutAndChoose x y agent], a.valFuns⟩ := by
   rw [eval_cutAndChoose]
   apply ef_choose
   have htotal := intervalValue_nonneg (a.valFuns agent.rev) x y
@@ -123,7 +121,7 @@ public theorem ef_cutAndChoose [∀ i, NullSingletonClass ((a.valFuns i).val : M
 /-- Three evaluations, and one mark precisely when the cutter assigns nonzero total value. -/
 @[simp]
 public theorem time_cutAndChoose (x y : UnitI) (agent : Fin 2 := 1) :
-    (cutAndChoose x y agent).time (RobertsonWebbModel a) =
+    Complexity[a, cutAndChoose x y agent] =
       ⟨3, if intervalValue (a.valFuns agent.rev) x y = 0 then 0 else 1⟩ := by
   simp only [cutAndChoose, choose, Prog.time_bind, Prog.time_lift, Prog.eval_lift, Prog.time_pure,
     evalQuery_eval, time_cutWithin, add_zero, div_eq_zero_iff, OfNat.ofNat_ne_zero, or_false]

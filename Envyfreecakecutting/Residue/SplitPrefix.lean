@@ -62,7 +62,7 @@ public theorem measureReal_prefix_splitPrefix
     {target : ℝ} (ht : 0 ≤ target)
     (hmax : target ≤ ((a.valFuns agent).val : Measure UnitI).real (carrier cs)) :
     ((a.valFuns agent).val : Measure UnitI).real
-      (carrier (((splitPrefix agent cache cs target).eval (RobertsonWebbModel a)).prefix)) =
+      (carrier Value[a, splitPrefix agent cache cs target].prefix) =
       target := by
   let v := a.valFuns agent
   let μ : Measure UnitI := v.val
@@ -80,7 +80,7 @@ public theorem measureReal_prefix_splitPrefix
     by_cases hzero : target ≤ 0
     · simp [splitPrefix, le_antisymm hzero ht]
     by_cases hlt : target < cache c
-    · let z := (cutWithin agent c.left c.right target).eval (RobertsonWebbModel a)
+    · let z := Value[a, cutWithin agent c.left c.right target]
       have hz : z ∈ Icc c.left c.right := eval_cutWithin_mem a agent c.le target
       have hproj : (projIcc c.left c.right c.le z : UnitI) = z := by
         simp [coe_projIcc, min_eq_right hz.2, max_eq_right hz.1]
@@ -92,7 +92,7 @@ public theorem measureReal_prefix_splitPrefix
     · simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_left heq, Prog.eval_pure,
         PrefixCut.prefix_skip, PrefixCut.prefix_start, carrier_cons, carrier_nil, union_empty]
       exact hmass.trans heq.symm
-    let k := (splitPrefix agent cache cs (target - cache c)).eval (RobertsonWebbModel a)
+    let k := Value[a, splitPrefix agent cache cs (target - cache c)]
     have hsub : carrier k.prefix ⊆ carrier cs :=
       k.carrier_prefix_union_suffix ▸ subset_union_left
     have htail : μ.real (carrier k.prefix) = target - cache c :=
@@ -109,9 +109,9 @@ public theorem measureReal_suffix_splitPrefix
     {target : ℝ} (ht : 0 ≤ target)
     (hmax : target ≤ ((a.valFuns agent).val : Measure UnitI).real (carrier cs)) :
     ((a.valFuns agent).val : Measure UnitI).real
-      (carrier (((splitPrefix agent cache cs target).eval (RobertsonWebbModel a)).suffix)) =
+      (carrier Value[a, splitPrefix agent cache cs target].suffix) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) - target := by
-  let k := (splitPrefix agent cache cs target).eval (RobertsonWebbModel a)
+  let k := Value[a, splitPrefix agent cache cs target]
   rw [← k.carrier_prefix_union_suffix, measureReal_union (k.disjoint_prefix_suffix hs)
     (measurableSet_carrier k.suffix), measureReal_prefix_splitPrefix a agent cache hs hc ht hmax]
   ring
@@ -134,8 +134,8 @@ end PrefixCut
 
 /-- The scan uses no evaluations, and charges exactly one mark when it splits a component. -/
 @[simp] public theorem time_splitPrefix (cs : List Component) (target : ℝ) :
-    (splitPrefix agent cache cs target).time (RobertsonWebbModel a) =
-      ⟨0, if ((splitPrefix agent cache cs target).eval (RobertsonWebbModel a)).hasSplit
+    Complexity[a, splitPrefix agent cache cs target] =
+      ⟨0, if Value[a, splitPrefix agent cache cs target].hasSplit
         then 1 else 0⟩ := by
   induction cs generalizing target with
   | nil => simp [splitPrefix]; rfl
@@ -153,7 +153,7 @@ end PrefixCut
 
 /-- The worst-case cost is one mark, regardless of the component count. -/
 public theorem time_splitPrefix_le (cs : List Component) (target : ℝ) :
-    (splitPrefix agent cache cs target).time (RobertsonWebbModel a) ≤ ⟨0, 1⟩ := by
+    Complexity[a, splitPrefix agent cache cs target] ≤ ⟨0, 1⟩ := by
   rw [time_splitPrefix]
   split <;> exact ⟨le_rfl, by decide⟩
 
@@ -161,7 +161,7 @@ public theorem time_splitPrefix_le (cs : List Component) (target : ℝ) :
 Zero-valued components may allow several boundaries with the same value. -/
 public theorem time_splitPrefix_boundary (xs ys : List Component)
     (hn : ∀ c ∈ xs, 0 ≤ cache c) :
-    (splitPrefix agent cache (xs ++ ys) (xs.map cache).sum).time (RobertsonWebbModel a) = 0 := by
+    Complexity[a, splitPrefix agent cache (xs ++ ys) (xs.map cache).sum] = 0 := by
   induction xs with
   | nil => simp
   | cons c cs ih =>
@@ -180,8 +180,7 @@ public theorem time_splitPrefix_boundary (xs ys : List Component)
 /-- A target strictly inside a component's cached value costs one mark, even after a gap. -/
 public theorem time_splitPrefix_interior (xs : List Component) (c : Component) (ys : List Component)
     (hn : ∀ d ∈ xs, 0 ≤ cache d) {t : ℝ} (ht : 0 < t) (hlt : t < cache c) :
-    (splitPrefix agent cache (xs ++ c :: ys) ((xs.map cache).sum + t)).time
-      (RobertsonWebbModel a) = ⟨0, 1⟩ := by
+    Complexity[a, splitPrefix agent cache (xs ++ c :: ys) ((xs.map cache).sum + t)] = ⟨0, 1⟩ := by
   induction xs with
   | nil => simp [splitPrefix, ht.not_ge, ht.ne', hlt]
   | cons d ds ih =>

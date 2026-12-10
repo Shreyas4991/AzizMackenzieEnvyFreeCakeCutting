@@ -35,13 +35,13 @@ public theorem le_evalQuery_mark_of_ne_zero (x : UnitI) {t : ℝ} (ht : t ≠ 0)
 
 /-- The cut returned by the Robertson–Webb model belongs to the specified piece. -/
 public theorem eval_cutWithin_mem {x y : UnitI} (hxy : x ≤ y) (t : ℝ) :
-    (cutWithin agent x y t).eval (RobertsonWebbModel a) ∈ Icc x y := by
+    Value[a, cutWithin agent x y t] ∈ Icc x y := by
   by_cases ht : t = 0
   · simp [ht, hxy]
   · simp only [cutWithin, ite_eq_right ht, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift]
     exact ⟨le_min (le_evalQuery_mark_of_ne_zero a agent x ht) hxy, min_le_right _ _⟩
 
-grind_pattern eval_cutWithin_mem => (cutWithin agent x y t).eval (RobertsonWebbModel a)
+grind_pattern eval_cutWithin_mem => Value[a, cutWithin agent x y t]
 
 /-- Rewrite a raw interval evaluation in terms of the valuation API. -/
 @[simp, grind =]
@@ -51,7 +51,7 @@ public theorem evalQuery_eval (x y : UnitI) :
 
 @[simp]
 public theorem time_cutWithin (x y : UnitI) (t : ℝ) :
-    (cutWithin agent x y t).time (RobertsonWebbModel a) =
+    Complexity[a, cutWithin agent x y t] =
       if t = 0 then 0 else ⟨0, 1⟩ := by
   by_cases ht : t = 0 <;> simp [cutWithin, ht, RobertsonWebbModel]
 
@@ -76,7 +76,7 @@ public theorem intervalValue_eval_cutWithin
     [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
     {x y : UnitI} {t : ℝ} (hxy : x ≤ y) (ht : 0 ≤ t)
     (hty : t ≤ intervalValue (a.valFuns agent) x y) :
-    intervalValue (a.valFuns agent) x ((cutWithin agent x y t).eval (RobertsonWebbModel a)) = t := by
+    intervalValue (a.valFuns agent) x Value[a, cutWithin agent x y t] = t := by
   by_cases ht₀ : t = 0
   · simp [ht₀]
   obtain ⟨z, -, hz⟩ := exists_intervalValue_eq _ hxy ht hty
