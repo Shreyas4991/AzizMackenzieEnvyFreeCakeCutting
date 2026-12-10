@@ -55,5 +55,16 @@ public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {
     let left : ℝ ← RobertsonWebbQuery.eval agent c.left z
     return Function.update (Function.update cache (c.drop z) (cache c - left)) (c.take z) left
 
+/-- Refresh the cache rows of the surrounding instance on both children of a cut. -/
+public noncomputable def refreshRows [DecidableEq α] {cs : List Component} (cut : PrefixCut cs)
+    (agents : List α) (cache : α → Component → ℝ) :
+    Prog (RobertsonWebbQuery α) (α → Component → ℝ) :=
+  match agents with
+  | [] => pure cache
+  | agent :: rest => do
+    let row ← cut.refreshCache agent (cache agent)
+    let rows ← refreshRows cut rest cache
+    return Function.update rows agent row
+
 end PrefixCut
 end EnvyFreeCake.Residue

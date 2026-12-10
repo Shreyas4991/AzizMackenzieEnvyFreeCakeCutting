@@ -32,32 +32,6 @@ open Algolean.Algorithms MeasureTheory Residue
 
 variable {α : Type} [DecidableEq α] (a : AllocInstance α UnitI) (agent : α)
 
-section Rows
-
-variable (agents : List α)
-    (cache : α → Component → ℝ) {cs : List Component}
-
-private theorem eval_refreshRows (cut : PrefixCut cs) (i : α) :
-    Value[a, refreshRows cut agents cache] i =
-      if i ∈ agents then Value[a, cut.refreshCache i (cache i)] else cache i := by
-  induction agents with
-  | nil => simp [refreshRows]
-  | cons j js ih =>
-    by_cases h : i = j
-    · subst j
-      simp [refreshRows]
-    · simp [refreshRows, h, ih]
-
-private theorem time_refreshRows (cut : PrefixCut cs) :
-    Complexity[a, refreshRows cut agents cache] = ⟨if cut.hasSplit then agents.length else 0, 0⟩ := by
-  induction agents with
-  | nil => simp [refreshRows]; rfl
-  | cons i agents ih =>
-    simp only [refreshRows, Prog.time_bind, Prog.time_pure, add_zero, PrefixCut.time_refreshCache, ih]
-    cases cut.hasSplit <;> ext <;> simp [Nat.add_comm]
-
-end Rows
-
 variable (agents : Finset α) (cache : α → Component → ℝ) (gap : List Component) (lower target : ℝ)
 
 public theorem time_trimGap :
@@ -70,7 +44,7 @@ public theorem time_trimGap :
   split
   · simp
   simp only [Prog.time_bind, Prog.time_pure, add_zero, Prog.eval_bind, Prog.eval_pure,
-    time_refreshRows, time_splitPrefix, Finset.length_toList]
+    PrefixCut.time_refreshRows, time_splitPrefix, Finset.length_toList]
   split <;> ext <;> simp
 
 /-- The upper endpoint takes precedence if both neighbors have the target's real value. -/
@@ -117,7 +91,7 @@ public theorem trimGap_cacheCorrect (i : α) (hi : i ∈ agents)
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure, eval_refreshRows, Finset.mem_toList, ite_eq_left hi]
+  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows, Finset.mem_toList, ite_eq_left hi]
   exact PrefixCut.cacheCorrect_refreshCache a i _ _ hc
 
 variable (lo hi : α → SymbolicValue) (b : SymbolicValue)
@@ -173,7 +147,7 @@ public theorem placeTrim_cacheCorrect_of_cacheCorrect (i : α) (hi' : i ∈ agen
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure, eval_refreshRows, Finset.mem_toList, ite_eq_left hi']
+  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows, Finset.mem_toList, ite_eq_left hi']
   exact PrefixCut.cacheCorrect_refreshCache_of_cacheCorrect a i _ _ hc hd
 
 /-- The refreshed cache computes the value of the suffix left by a physical trim. -/

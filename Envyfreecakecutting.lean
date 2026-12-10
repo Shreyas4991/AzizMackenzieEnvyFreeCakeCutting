@@ -1,5 +1,7 @@
 module
 
+public import Envyfreecakecutting.Core.Verification
+public import Envyfreecakecutting.Core.Complexity
 public import Envyfreecakecutting.CutAndChoose.Protocol
 public import Envyfreecakecutting.Residue.Cache
 public import Envyfreecakecutting.EqualPieces.Verification
@@ -13,6 +15,6 @@ public import Envyfreecakecutting.SubCore.Recursive.Promotion
 
 This library formalizes cake-cutting protocols in Algolean's Robertson–Webb query model. It
 includes two-agent cut-and-choose, division into pieces of equal value for one agent, and the
-recursive SubCore procedure of Aziz and Mackenzie, together with their correctness proofs and
+Core and recursive SubCore procedures of Aziz and Mackenzie, together with their correctness proofs and
 query counts.
 -/

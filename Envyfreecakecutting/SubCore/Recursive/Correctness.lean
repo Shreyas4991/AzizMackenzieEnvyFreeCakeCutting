@@ -129,6 +129,19 @@ end Inherited
 
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
+omit [DecidableEq α] in
+/-- Ordered whole pieces and correct cached values supply the initial benchmarks for SubCore. -/
+public theorem CallInput.root [LinearOrder ι] (players : List α) (hp : players.Nodup)
+    (ha : ∀ i ∈ players, i ∈ observers) {cache : α → Component → ℝ} (ordered : ∀ l, Ordered (pieces l))
+    (cached : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l))
+    (available : Finset ι) (room : players.length ≤ available.card) :
+    CallInput a observers pieces players (available.sort.map fun l ↦ ⟨l,0⟩)
+      (fun _ ↦ toLex (0,[0])) (.root cache pieces) := by
+  have valid := History.valid_root ordered cached
+  exact ⟨valid,hp,ha,by simp [List.map_map,Function.comp_def],by simpa using room, fun m hm ↦ by
+    obtain ⟨l,_,rfl⟩ := List.mem_map.mp hm
+    exact History.isMargin_root ..,History.feasible_root available.sort valid ha⟩
+
 /-- With distinct observed participants and enough labels, root SubCore always succeeds.
 Every participant receives a distinct label and weakly prefers its award both to every
 other award and to every unallocated whole piece. -/
@@ -138,11 +151,7 @@ public theorem root_spec [LinearOrder ι] (players : List α) (hp : players.Nodu
     (available : Finset ι) (room : players.length ≤ available.card) :
     ∃ r, Value[a, root observers players cache pieces available] = some r ∧
       CallResult a observers pieces players (available.sort.map fun l ↦ ⟨l,0⟩)
-        (fun _ ↦ toLex (0,[0])) (.root cache pieces) r := by
-  have valid := History.valid_root ordered cached
-  apply run_spec
-  exact ⟨valid,hp,ha,by simp [List.map_map,Function.comp_def],by simpa using room, fun m hm ↦ by
-    obtain ⟨l,_,rfl⟩ := List.mem_map.mp hm
-    exact History.isMargin_root ..,History.feasible_root available.sort valid ha⟩
+        (fun _ ↦ toLex (0,[0])) (.root cache pieces) r :=
+  run_spec (CallInput.root players hp ha ordered cached available room)
 
 end EnvyFreeCake.SubCore.Recursive

@@ -19,6 +19,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | One-agent SubCore | [oneAgent](Envyfreecakecutting/SubCore/Program.lean) | [Verification](Envyfreecakecutting/SubCore/Verification.lean) |
 | Two-agent root SubCore | [run](Envyfreecakecutting/SubCore/TwoAgent/Program.lean) | [Verification](Envyfreecakecutting/SubCore/TwoAgent/Verification.lean) |
 | Recursive SubCore | [root and run](Envyfreecakecutting/SubCore/Recursive/Program.lean) | [Correctness](Envyfreecakecutting/SubCore/Recursive/Correctness.lean), [Physical preferences](Envyfreecakecutting/SubCore/Recursive/Call.lean), [Complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) |
+| Core | [run](Envyfreecakecutting/Core/Program.lean) | [Verification](Envyfreecakecutting/Core/Verification.lean), [Complexity](Envyfreecakecutting/Core/Complexity.lean) |
 
 ## Target theorem
 
@@ -60,8 +61,9 @@ disjointness is a separate obligation, including at the endpoints.
    and to every unallocated input piece. A nonempty call awards a whole available suffix.
    [Query complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) bounds the
    evaluations and marks of the same program.
-   Derive Core's envy-freeness, whole shares, residue invariant and recurrence for primitive
-   queries. Use repeated Core and ConnectedPieces to prove the two partial-allocation theorems
+   Core gives the unused whole piece to the cutter. Its shares are envy-free and, together
+   with the ordered residue, partition the input. The returned cache is correct on that residue
+   for every agent. The query bound includes equal division, cache updates and recursive SubCore. Use repeated Core and ConnectedPieces to prove the two partial-allocation theorems
    with the published `n³ (n²)ⁿ` bound.
 4. **Domination and recursion (§§3.2–3.6).** Prove that allocating a residue to a dominated
    group preserves envy-freeness. Formalize snapshots, extraction, Discrepancy and GoLeft.

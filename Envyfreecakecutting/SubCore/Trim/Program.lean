@@ -28,17 +28,6 @@ open Algolean.Algorithms Residue
 
 variable {α : Type} [DecidableEq α]
 
-/-- Refresh the cache rows of the surrounding instance on both children of a cut. -/
-private noncomputable def refreshRows {cs : List Component} (cut : PrefixCut cs)
-    (agents : List α) (cache : α → Component → ℝ) :
-    Prog (RobertsonWebbQuery α) (α → Component → ℝ) :=
-  match agents with
-  | [] => pure cache
-  | agent :: rest => do
-    let row ← cut.refreshCache agent (cache agent)
-    let rows ← refreshRows cut rest cache
-    return Function.update rows agent row
-
 /-- A new boundary in the gap and the retained component values. -/
 public structure TrimResult (α : Type) (gap : List Component) where
   cut : PrefixCut gap
@@ -52,7 +41,7 @@ public noncomputable def trimGap (agent : α) (agents : Finset α) (cache : α �
   if upper = target then return ⟨.start, cache⟩
   if lower = target then return ⟨.finish gap, cache⟩
   let cut ← splitPrefix agent (cache agent) gap (upper - target)
-  let rows ← refreshRows cut agents.toList cache
+  let rows ← cut.refreshRows agents.toList cache
   return ⟨cut, rows⟩
 
 /-- Values of an old entry after recording a new mark. -/

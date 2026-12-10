@@ -94,5 +94,31 @@ public theorem cacheCorrect_refreshCache_of_cacheCorrect
   | split c cs z =>
     simp [refreshCache, RobertsonWebbModel]
 
+section Rows
+
+variable [DecidableEq α] (agents : List α)
+    (cache : α → Component → ℝ) {cs : List Component}
+
+public theorem eval_refreshRows (cut : PrefixCut cs) (i : α) :
+    Value[a, refreshRows cut agents cache] i =
+      if i ∈ agents then Value[a, cut.refreshCache i (cache i)] else cache i := by
+  induction agents with
+  | nil => simp [refreshRows]
+  | cons j js ih =>
+    by_cases h : i = j
+    · subst j
+      simp [refreshRows]
+    · simp [refreshRows, h, ih]
+
+public theorem time_refreshRows (cut : PrefixCut cs) :
+    Complexity[a, refreshRows cut agents cache] = ⟨if cut.hasSplit then agents.length else 0, 0⟩ := by
+  induction agents with
+  | nil => simp [refreshRows]; rfl
+  | cons i agents ih =>
+    simp only [refreshRows, Prog.time_bind, Prog.time_pure, add_zero, PrefixCut.time_refreshCache, ih]
+    cases cut.hasSplit <;> ext <;> simp [Nat.add_comm]
+
+end Rows
+
 end PrefixCut
 end EnvyFreeCake.Residue

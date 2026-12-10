@@ -82,6 +82,44 @@ public def Ordered (cs : List Component) : Prop :=
 @[simp] public theorem ordered_cons {c : Component} {cs : List Component} :
     Ordered (c :: cs) ↔ Before c.carrier (carrier cs) ∧ Ordered cs := by rfl
 
+public theorem mem_carrier_iff {x : UnitI} {cs : List Component} :
+    x ∈ carrier cs ↔ ∃ c ∈ cs, x ∈ c.carrier := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih => simp [ih]
+
+public theorem ordered_iff_pairwise {cs : List Component} :
+    Ordered cs ↔ cs.Pairwise fun c d ↦ Before c.carrier d.carrier := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih =>
+    rw [ordered_cons,List.pairwise_cons,← ih]
+    apply and_congr_left
+    intro _
+    constructor
+    · exact fun h d hd x hx y hy ↦ h x hx y (mem_carrier_iff.mpr ⟨d,hd,hy⟩)
+    · intro h x hx y hy
+      obtain ⟨d,hd,hy⟩ := mem_carrier_iff.mp hy
+      exact h d hd x hx y hy
+
+/-- Sorting disjoint intervals by their right endpoints orders all points they contain. -/
+public theorem ordered_mergeSort {cs : List Component}
+    (h : cs.Pairwise fun c d ↦ Disjoint c.carrier d.carrier) :
+    Ordered (cs.mergeSort fun c d ↦ decide (c.right ≤ d.right)) := by
+  have sort := List.pairwise_mergeSort (le := fun c d : Component ↦ decide (c.right ≤ d.right))
+    (fun _ _ _ h₁ h₂ ↦ decide_eq_true ((of_decide_eq_true h₁).trans (of_decide_eq_true h₂)))
+    (fun a b ↦ by simpa using le_total a.right b.right) cs
+  have dis := ((List.mergeSort_perm cs (fun c d ↦ decide (c.right ≤ d.right))).pairwise_iff (fun h ↦ Disjoint.symm h)).mpr h
+  apply ordered_iff_pairwise.mpr
+  apply (List.pairwise_and_iff.mpr ⟨sort,dis⟩).imp
+  intro c d ⟨le,sep⟩ x hx y hy
+  by_contra! hxy
+  have dx := Component.mem_carrier.mp hy
+  have hx' := (Component.mem_carrier.mp hx).2.trans (of_decide_eq_true le)
+  apply Set.disjoint_left.mp sep hx
+  apply Component.mem_carrier.mpr
+  exact ⟨by cases h : d.closedLeft <;> simp [h] at dx ⊢ <;> grind,hx'⟩
+
 /-- A cut before the residue, after a whole component and part of its tail, or inside a component. -/
 public inductive PrefixCut : List Component → Type where
   | start {cs} : PrefixCut cs
