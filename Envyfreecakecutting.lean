@@ -14,7 +14,7 @@ public import Envyfreecakecutting.Extraction.Complexity
 public import Envyfreecakecutting.Discrepancy.Separation
 public import Envyfreecakecutting.Discrepancy.Complexity
 public import Envyfreecakecutting.Extraction.AttemptVerification
-public import Envyfreecakecutting.GoLeft.Attachment
+public import Envyfreecakecutting.GoLeft.Accumulation
 public import Envyfreecakecutting.GoLeft.WorkingSet
 public import Envyfreecakecutting.GoLeft.Selection
 public import Envyfreecakecutting.GoLeft.Complexity

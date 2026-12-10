@@ -55,7 +55,7 @@ private theorem consider_estimate {marks : Marks n} {passed target initial : Fin
         have h := start j
         have hs := (small j).le.trans (mul_le_mul_of_nonneg_left h.2 hf)
         simp only [Marks.total] at hs h
-        have hp : 0 ≤ p.value j := by rw [valid.1.value_eq]; positivity
+        have hp := valid.1.value_nonneg j
         push_cast
         constructor <;> nlinarith [h.1, h.2]
       have h := ih valid.2.2 htail
@@ -108,6 +108,18 @@ private theorem extract_estimate (awards : List (Award n)) {p : Piece n} (hp : p
       | disputed j strip final => simpa only [Prog.eval_bind, hx, Prog.eval_pure, shift] using sub
       | accepted xs final => simpa only [Prog.eval_bind, hx, Prog.eval_pure, shift] using sub
 
+/-- The final residue of a successful pass loses at most one threshold amount per strip. -/
+public theorem le_accepted_residue_value (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
+    {f : ℝ} (hf : 0 ≤ f) (hf' : f ≤ 1)
+    (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
+    {entries : List (Association n)} {rest : Piece n}
+    (h : Value[a, extract awards p f] = .accepted entries rest) (agent : Fin n) :
+    (1 - (awards.length * (n - 1) : ℕ) * f) * p.value agent ≤ rest.value agent := by
+  have est := extract_estimate awards hp hf hf' saved (initial := p.value)
+    hp.value_nonneg (k := 0) (by intro i; simp)
+  simp only [h, Nat.zero_add] at est
+  exact (est agent).1
+
 /-- Some observer found the disputed strip significant while the residue still had at least
 the stated fraction of their original value. Earlier accepted strips have all been returned. -/
 public theorem disputed_witness (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
@@ -117,7 +129,7 @@ public theorem disputed_witness (awards : List (Award n)) {p : Piece n} (hp : p.
     (h : Value[a, extract awards p f] = .disputed w agent strip rest) :
     ∃ i, f * ((1 - (awards.length * (n - 1) : ℕ) * f) * p.value i) ≤ strip.value i := by
   have est := extract_estimate awards hp hf hf' saved (initial := p.value)
-    (fun i ↦ by rw [hp.value_eq]; positivity) (k := 0) (by intro i; simp)
+    hp.value_nonneg (k := 0) (by intro i; simp)
   simpa [h] using est
 
 end EnvyFreeCake.Extraction

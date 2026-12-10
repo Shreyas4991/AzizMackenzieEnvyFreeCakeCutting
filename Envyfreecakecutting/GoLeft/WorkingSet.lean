@@ -69,9 +69,9 @@ private theorem workingSize_step (s : Families n) (m : Move n) {order : Fin n �
   rw [hrest]
   ac_rfl
 
-private theorem participants_perm (order : Fin n → List (Fin n)) (distinct : DistinctOrders order)
-    (k : Fin n) : ((k :: order k) ++ (List.finRange n).filter
-      (fun i ↦ !(k :: order k).contains i)).Perm (List.finRange n) := by
+public theorem participants_perm (order : Fin n → List (Fin n)) (distinct : DistinctOrders order)
+    (k : Fin n) : (participants order k).Perm (List.finRange n) := by
+  unfold participants
   apply (List.perm_ext_iff_of_nodup ?_ (List.nodup_finRange n)).mpr
   · intro i
     simp only [List.mem_append, List.mem_finRange, iff_true]
@@ -82,6 +82,14 @@ private theorem participants_perm (order : Fin n → List (Fin n)) (distinct : D
     refine ⟨distinct k, (List.nodup_finRange n).filter _, ?_⟩
     rintro i hi _ mem rfl
     simpa [hi] using (List.mem_filter.mp mem).2
+
+@[simp] public theorem length_participants {order : Fin n → List (Fin n)}
+    (distinct : DistinctOrders order) (owner : Fin n) : (participants order owner).length = n :=
+  (participants_perm order distinct owner).length_eq.trans List.length_finRange
+
+@[simp] public theorem nodup_participants {order : Fin n → List (Fin n)}
+    (distinct : DistinctOrders order) (owner : Fin n) : (participants order owner).Nodup :=
+  (participants_perm order distinct owner).nodup_iff.mpr (List.nodup_finRange n)
 
 /-- Both discard phases leave exactly the reserved number of rounds for the next move. -/
 public theorem select_keep_length
@@ -99,10 +107,8 @@ public theorem select_keep_length
   have hn : n - m.offered = rest + 1 := by dsimp [rest, l]; omega
   have size' : rounds.length = (rest + 1) * ((l * n + 1) * count) := by
     simpa [next, l, count, hn, Nat.mul_assoc] using size.trans (workingSize_step s m h)
-  let agents := (m.owner :: order m.owner) ++ (List.finRange n).filter
-    (fun i ↦ !(m.owner :: order m.owner).contains i)
-  have length : agents.length = n := (participants_perm order distinct _).length_eq.trans
-    List.length_finRange
+  let agents := participants order m.owner
+  have length : agents.length = n := length_participants distinct _
   let score i (snap : Snapshot n) := snap.remainingBonus m i
   let keep := (discard (agents.drop l) (rounds.length / (rest + 1)) score rounds).2
   have k₁ : rounds.length / (rest + 1) = (l * n + 1) * count := by simp [size']

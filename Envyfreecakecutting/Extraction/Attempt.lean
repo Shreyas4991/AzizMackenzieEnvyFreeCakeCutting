@@ -32,7 +32,7 @@ public inductive Attempt (n : ℕ) where
 /-- Mark the saved awards, then handle the first dispute or collect the matching-round inputs. -/
 public noncomputable def attempt (rounds : List (ℕ × Core.Result n)) (piece : Piece n) (block : ℕ) :
     Prog (RobertsonWebbQuery (Fin n)) (Option (Attempt n)) := do
-  let fraction := (((n : ℝ) - 2) / n) ^ block
+  let fraction := Core.Sweep.residueFraction n block
   match ← extract (awardsOf rounds) piece fraction with
   | .accepted entries rest =>
     match rounds.mapM (fun (j, r) ↦ GoLeft.Snapshot.ofRound j r entries) with

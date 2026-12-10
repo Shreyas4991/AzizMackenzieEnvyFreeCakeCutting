@@ -28,6 +28,26 @@ variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 public def ofStrips (strips : List (Fin n × Piece n)) (rest : Piece n) : Marks n :=
   strips.foldr (fun (i, p) tail ↦ .strip i p tail) (.rest rest)
 
+@[simp] public theorem components_ofStrips (strips : List (Fin n × Piece n)) (rest : Piece n) :
+    (ofStrips strips rest).components =
+      (strips.flatMap fun e ↦ e.2.components) ++ rest.components := by
+  induction strips with
+  | nil => rfl
+  | cons p tail ih =>
+    change p.2.components ++ (ofStrips tail rest).components = _
+    simp [ih, List.append_assoc]
+
+omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] in
+public theorem valid_of_mem_strips {strips : List (Fin n × Piece n)} {rest : Piece n}
+    {passed target : Fin n → ℝ} (h : (ofStrips strips rest).Valid a passed target)
+    {e : Fin n × Piece n} (he : e ∈ strips) : e.2.Valid a := by
+  induction strips generalizing passed with
+  | nil => contradiction
+  | cons p tail ih =>
+    rcases List.mem_cons.mp he with rfl | hm
+    · exact h.1
+    · exact ih h.2.2 hm
+
 /-- Each candidate was insignificant relative to all the cake present before removing it. -/
 public def Marks.Small (fraction : ℝ) (marks : Marks n) : Prop :=
   match marks with
@@ -72,9 +92,22 @@ public theorem consider_disputed_le {marks : Marks n} {passed target : Fin n →
       | disputed j e left =>
         rw [ht] at h
         obtain ⟨rfl, rfl, _⟩ := Decision.disputed.inj h
-        exact ih v.2.2 (fun i ↦ add_nonneg (nonneg i) (by rw [v.1.value_eq]; positivity)) ht
+        exact ih v.2.2 (fun i ↦ add_nonneg (nonneg i) (v.1.value_nonneg i)) ht
     · obtain ⟨rfl, rfl, _⟩ := Decision.disputed.inj h
       exact v.2.1 ▸ le_add_of_nonneg_left (nonneg _)
+
+/-- The marks for one award record the actual partition and the threshold tests made
+before each strip was removed. -/
+public structure MarkedAward (a : AllocInstance (Fin n) UnitI) (fraction : ℝ)
+    (round : Core.Result n) (owner : Fin n) (strips : List (Fin n × Piece n))
+    (before after : Piece n) : Prop where
+  valid : before.Valid a
+  marks : (ofStrips strips after).Valid a (fun _ ↦ 0) (fun i ↦ round.bonus i owner)
+  ordered : Ordered (ofStrips strips after).components
+  covers : carrier (ofStrips strips after).components = carrier before.components
+  small : (ofStrips strips after).Small fraction
+  total : (ofStrips strips after).total = before.value
+  markers : (ofStrips strips after).agents.Perm (Extraction.markers round owner before fraction)
 
 /-- Each accepted association comes from the marks made on one intermediate residue.
 That residue is contained in the input, even after earlier awards took strips from it. -/
@@ -84,11 +117,9 @@ public theorem extract_accepted (awards : List (Award n)) {p : Piece n} (hp : p.
     {entries : List (Association n)} {rest : Piece n}
     (h : Value[a, extract awards p fraction] = .accepted entries rest) {e : Association n}
     (mem : e ∈ entries) :
-    ∃ before after : Piece n, before.Valid a ∧ carrier before.components ⊆ carrier p.components ∧
-      let marks := ofStrips e.strips after
-      marks.Valid a (fun _ ↦ 0) (fun i ↦ e.award.round.bonus i e.award.owner) ∧
-      marks.Small fraction ∧ marks.total = before.value ∧
-      marks.agents.Perm (markers e.award.round e.award.owner before fraction) := by
+    ∃ before after : Piece n, carrier before.components ⊆ carrier p.components ∧
+      carrier rest.components ⊆ carrier before.components ∧
+      MarkedAward a fraction e.award.round e.award.owner e.strips before after := by
   induction awards generalizing p entries rest with
   | nil =>
     obtain ⟨rfl, _⟩ := PassResult.accepted.inj h
@@ -108,14 +139,19 @@ public theorem extract_accepted (awards : List (Award n)) {p : Piece n} (hp : p.
       | accepted es r =>
         rw [he] at h
         obtain ⟨rfl, rfl⟩ := PassResult.accepted.inj h
+        have part := consider_partition v o fraction
+        rw [hc, c] at part
+        have inside := part.subset (p := left) (by simp)
+        have vl := part.valid_of_mem (p := left) (by simp)
+        have tailSaved w hw := saved w (List.mem_cons_of_mem _ hw)
         rcases List.mem_cons.mp mem with rfl | later
         · obtain ⟨eq, small⟩ := consider_accepted hc
-          exact ⟨p, left, hp, Set.Subset.rfl, eq ▸ v, eq ▸ small, eq ▸ t, eq ▸ perm⟩
-        · have part := consider_partition v o fraction
-          rw [hc, c] at part
-          obtain ⟨before, after, hb, sub, vals⟩ := ih (part.valid_of_mem (by simp))
-            (fun w hw ↦ saved w (List.mem_cons_of_mem _ hw)) he later
-          exact ⟨before, after, hb, sub.trans (part.subset (by simp)), vals⟩
+          have tail := extract_partition awards vl hf tailSaved
+          rw [he] at tail
+          exact ⟨p, left, Set.Subset.rfl, (tail.2.subset (by simp)).trans inside,
+            hp, eq ▸ v, eq ▸ o, eq ▸ c, eq ▸ small, eq ▸ t, eq ▸ perm⟩
+        · obtain ⟨before, after, sub, final, vals⟩ := ih vl tailSaved he later
+          exact ⟨before, after, sub.trans inside, final, vals⟩
 
 /-- Finishing the pass or hitting a dispute always refers back to the original saved values. -/
 public theorem extract_disputed_le (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)

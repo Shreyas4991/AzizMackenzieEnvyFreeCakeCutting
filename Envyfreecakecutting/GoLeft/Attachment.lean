@@ -79,17 +79,6 @@ public theorem prefix_comparison {s : Snapshot n} (i k : Fin n) {g : ℕ}
   · have eq : rank s.order k i = (s.order k).length + 1 := List.idxOf_of_notMem mem
     exact ⟨by omega, fun _ ↦ (mono pending).trans (large mem)⟩
 
-private theorem rank_eq_focus {order : Fin n → List (Fin n)} {families : Families n} {m : Move n}
-    (legal : LegalMove order families m) (pending : m.offered < (order m.owner).length)
-    {j : Fin n} (eq : rank order m.owner j = m.offered) : m.holder m.owner = j := by
-  have ranks := legal.focus_rank.trans eq.symm
-  have lt : rank order m.owner j < (m.owner :: order m.owner).length := by
-    simp only [eq, List.length_cons]; omega
-  change (m.owner :: order m.owner).idxOf _ = (m.owner :: order m.owner).idxOf _ at ranks
-  change (m.owner :: order m.owner).idxOf _ < _ at lt
-  exact (List.getElem_idxOf (ranks ▸ lt)).symm.trans
-    ((getElem_congr_idx ranks).trans (List.getElem_idxOf lt))
-
 /-- The extra advantage from sharing the pooled strips, as seen by the observer. Members
 of the dividing group prefer their own share and receive at least one nth of the pool.
 An outsider who receives nothing can lose at most the value of the entire pool. -/
@@ -120,15 +109,11 @@ public theorem attachment_budget (order : Fin n → List (Fin n)) (distinct : Di
     let credit (s : Snapshot n) := s.gain i j m.holder + s.required i j families.offered
     (sel.keep.map change).sum ≤ (sel.frozen.map credit).sum + (sel.pooled.map credit).sum +
       poolGain := by
-  let sel := select order m xs
-  let next := Function.update families.offered m.owner (m.offered + 1)
-  let delta (s : Snapshot n) := s.required i j next - s.required i j families.offered
-  let credit (s : Snapshot n) := s.gain i j m.holder + s.required i j families.offered
+  intro sel next delta credit
   let w (s : Snapshot n) := (s.pending m).value i
   let remain (s : Snapshot n) := s.remainingBonus m i
   let r := rank order m.owner j
   let g := m.offered
-  change (sel.keep.map delta).sum ≤ (sel.frozen.map credit).sum + (sel.pooled.map credit).sum + _
   have parts (s : Snapshot n) : s ∈ sel.frozen ∨ s ∈ sel.pooled ∨ s ∈ sel.keep ↔ s ∈ xs := by
     simpa only [List.mem_append, or_assoc] using (select_perm order m xs).mem_iff (a := s)
   have fmem s hs := (parts s).mp (Or.inl hs)
@@ -136,7 +121,7 @@ public theorem attachment_budget (order : Fin n → List (Fin n)) (distinct : Di
   have kmem s hs := (parts s).mp (Or.inr (Or.inr hs))
   have reserveLe s (hs : s ∈ xs) :
       (if r < g then max (remain s) 0 else 0) ≤ credit s := by
-    have hr k : rank s.order k (m.holder k) ≤ families.offered k := same s hs ▸ legal.holder_rank k
+    have hr k := same s hs ▸ legal.holder_rank k
     simpa only [same s hs, ← legal.offered_eq, r, g, remain, Snapshot.remainingBonus, credit]
       using reserve_le_gain_add_required s i j m.owner _ _ hr
   have pos s (hs : s ∈ xs) : 0 ≤ credit s := by
@@ -163,8 +148,7 @@ public theorem attachment_budget (order : Fin n → List (Fin n)) (distinct : Di
       ((comparison s hs).1 early)
     by_cases hj : r ≤ g
     · have h := noRise fun s hs ↦ by
-        rw [delta_eq s (kmem s hs), step s (kmem s hs), ite_eq_right (not_lt.mpr hj)]
-        simp [g]
+        simp [delta_eq s (kmem s hs), step s (kmem s hs), not_lt.mpr hj, g]
       linarith [pool.both early hj]
     · have del : (sel.keep.map delta).sum ≤ (sel.keep.map w).sum := List.sum_le_sum fun s hs ↦ by
         have h := kmem s hs
@@ -193,12 +177,12 @@ public theorem attachment_budget (order : Fin n → List (Fin n)) (distinct : Di
           rw [delta_eq s (kmem s hs)]
           exact sub_nonpos.mpr (step s (kmem s hs)).2
         linarith
-      · have held := rank_eq_focus legal pending current
+      · have held := legal.holder_eq_of_rank_eq pending.le current
         have boost s (hs : s ∈ xs) : remain s ≤ credit s := by
           have eq : s.gain i j m.holder = remain s := by
             simp only [Snapshot.gain, remain, Snapshot.remainingBonus, ← held,
               Equiv.symm_apply_apply, same s hs, legal.focus_rank]
-          exact eq ▸ le_add_of_nonneg_right (Finset.sum_nonneg fun _ _ ↦ required_nonneg)
+          exact eq ▸ le_add_of_nonneg_right (s.required_nonneg ..)
         have rp s (hs : s ∈ xs) : 0 ≤ remain s := by
           exact (sub_nonneg.mpr ((mono s hs (Nat.le_succ g)).trans (big s hs)) :
             0 ≤ s.round.bonus i m.owner - s.prefixValue m.owner i g)

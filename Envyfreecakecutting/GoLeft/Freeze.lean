@@ -34,6 +34,12 @@ private noncomputable def reserve (s : Snapshot n) (i j k : Fin n) (g : ℕ) : �
 public noncomputable def Snapshot.required (s : Snapshot n) (i j : Fin n) (offered : Fin n → ℕ) :
     ℝ := ∑ k, GoLeft.required (s.prefixValue k i) (s.round.bonus i k) (rank s.order k j) (offered k)
 
+@[simp] public theorem Snapshot.required_nonneg (s : Snapshot n) (i j : Fin n)
+    (offered : Fin n → ℕ) : 0 ≤ s.required i j offered :=
+  Finset.sum_nonneg fun _ _ ↦ GoLeft.required_nonneg
+
+grind_pattern Snapshot.required_nonneg => s.required i j offered
+
 /-- The observer retains their original value. Subtract the rival's base award and the
 strips through the rival's mark on the family that the rival holds. -/
 public noncomputable def Snapshot.gain (s : Snapshot n) (i j : Fin n)
@@ -87,15 +93,9 @@ public theorem lead_at_separation (s : Snapshot n) {families : Families n} {m : 
   · have bound := reserve_le_gain_add_required s i j m.owner _ _ legal.holder_rank
     rw [← legal.offered_eq, ite_eq_left old] at bound
     exact large.trans ((le_max_left ..).trans bound)
-  · have eq : m.holder m.owner = j := by
-      have rankEq := legal.focus_rank.trans last.symm
-      change (m.owner :: s.order m.owner).idxOf _ = (m.owner :: s.order m.owner).idxOf _ at rankEq
-      have hj := List.idxOf_lt_length_of_mem member
-      have hh := rankEq ▸ hj
-      exact (List.getElem_idxOf hh).symm.trans
-        ((getElem_congr_idx rankEq).trans (List.getElem_idxOf hj))
+  · have eq := legal.holder_eq_of_rank_eq done.ge last
     have hgain : lead ≤ s.gain i j m.holder := by
       simpa [Snapshot.gain, ← eq, legal.focus_rank] using large
-    exact hgain.trans (le_add_of_nonneg_right (Finset.sum_nonneg fun _ _ ↦ required_nonneg))
+    exact hgain.trans (le_add_of_nonneg_right (s.required_nonneg ..))
 
 end EnvyFreeCake.GoLeft

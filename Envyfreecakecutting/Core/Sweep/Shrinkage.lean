@@ -40,6 +40,19 @@ variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
       · simp [List.count_cons_of_ne h, List.count_replicate, h, ih]
   simp [cutterBlocks, count, List.count_finRange]
 
+/-- The fraction left after a block of cutter turns is between zero and one. -/
+public theorem residue_fraction_mem_Icc (hn : 1 < n) (block : ℕ) :
+    residueFraction n block ∈ Icc (0 : ℝ) 1 := by
+  have pos : 0 < (n : ℝ) := by exact_mod_cast Nat.zero_lt_of_lt hn
+  have lo : 0 ≤ ((n : ℝ) - 2) / n := div_nonneg (sub_nonneg.mpr (by exact_mod_cast hn)) pos.le
+  exact ⟨pow_nonneg lo _, pow_le_one₀ lo ((div_le_one pos).mpr (by linarith))⟩
+
+/-- Additional cutter turns only decrease the fraction left to that cutter. -/
+public theorem residueFraction_antitone (hn : 1 < n) : Antitone (residueFraction n) := by
+  have h : ((n : ℝ) - 2) / n ∈ Icc (0 : ℝ) 1 := by
+    simpa [residueFraction] using residue_fraction_mem_Icc hn 1
+  exact fun _ _ hle ↦ pow_le_pow_of_le_one h.1 h.2 hle
+
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
 /-- The cutter's bound depends only on how many turns they took, even with other cutters

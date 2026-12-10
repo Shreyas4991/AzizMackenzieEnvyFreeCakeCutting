@@ -5,7 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
-public import Envyfreecakecutting.Discrepancy.Separation
+public import Envyfreecakecutting.Discrepancy.Verification
+public import Envyfreecakecutting.Extraction.Bounds
 public import Envyfreecakecutting.Extraction.Estimate
 import all Envyfreecakecutting.Discrepancy.Program
 
@@ -23,63 +24,84 @@ namespace EnvyFreeCake.Discrepancy
 open Algolean.Algorithms MeasureTheory Extraction Core.Sweep Residue Set
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
+
+/-- A restart gives the marker a sufficiently large bonus on the restored cake.
+A split gives both groups the value inequalities needed to divide their pieces. -/
+public abbrev Resolution (a : AllocInstance (Fin n) UnitI) (f : ℝ) (w : Award n)
+    (agent : Fin n) (strip rest : Piece n) : Prop :=
+  match splitGroup strip rest f with
+  | none => (strip.join rest).Valid a ∧
+      f * (strip.join rest).value agent ≤ (1 + f) * w.round.bonus agent w.owner
+  | some members => Separated members strip rest
+
+section
+variable {f : ℝ} {w : Award n} {agent : Fin n} {strip rest : Piece n}
+    (decision : Resolution a f w agent strip rest)
+
+include decision in
+public theorem Resolution.retry (h : splitGroup strip rest f = none) :
+    (strip.join rest).Valid a ∧
+      f * (strip.join rest).value agent ≤ (1 + f) * w.round.bonus agent w.owner := by
+  simpa only [Resolution, h] using decision
+
+include decision in
+public theorem Resolution.split {members : Finset (Fin n)}
+    (h : splitGroup strip rest f = some members) : Separated members strip rest := by
+  simpa only [Resolution, h] using decision
+
+end
+
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
-/-- Start with a dispute produced by the extraction program. Both the split and restart
-conclusions refer to the actual Core awards and the physical pieces that are returned. -/
-public theorem resolve_dispute (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
-    (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round) {block : ℕ} (hn : 1 < n)
-    (f : ℝ) (fraction : f = (((n : ℝ) - 2) / n) ^ block)
-    (shrink : (n : ℝ) ^ 2 * f ≤ 1) (loss : (awards.length * (n - 1) : ℕ) * f ≤ 1 / 2)
+variable (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
+    (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round) {block : ℕ}
+    (bounds : Bounds n block awards.length)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (cut : Value[a, extract awards p f] = .disputed w agent strip rest) :
-    ∃ r, Value[a, run strip rest block] = some r ∧
-      Allocation.Partitions r.allocation (carrier r.residue) (carrier rest.components) ∧
-      EF ⟨r.allocation, a.valFuns⟩ ∧
-      match splitGroup strip (remainder r) f with
-      | none => (strip.join (remainder r)).Valid a ∧
-          f * (strip.join (remainder r)).value agent ≤ (1 + f) * w.round.bonus agent w.owner
-      | some members => members.Nonempty ∧ membersᶜ.Nonempty ∧
-          (∀ i ∈ members, n * (remainder r).value i ≤ strip.value i) ∧
-          ∀ i ∉ members, n * strip.value i < (remainder r).value i := by
-  have hn' : (2 : ℝ) ≤ n := by exact_mod_cast hn
-  have hf : 0 ≤ f := fraction ▸ pow_nonneg (div_nonneg (sub_nonneg.mpr hn') (Nat.cast_nonneg _)) _
-  have small : f ≤ 1 := by nlinarith [mul_nonneg (show 0 ≤ (n : ℝ) ^ 2 - 1 by nlinarith) hf]
-  have part := extract_partition awards hp small saved
+    (cut : Value[a, extract awards p (residueFraction n block)] = .disputed w agent strip rest)
+
+include hp saved bounds cut in
+/-- Resolve a dispute, retaining the Core allocation and the partition made by extraction. -/
+public theorem resolve_dispute_spec :
+    ∃ r cutters, Value[a, run strip rest block] = some r ∧
+      IsAllocation a (carrier rest.components) cutters r ∧ w ∈ awards ∧
+      Partition a [strip, rest] (carrier p.components) ∧
+      Resolution a (residueFraction n block) w agent strip (remainder r) := by
+  have hf := bounds.fraction_mem_Icc
+  have part := extract_partition awards hp hf.2 saved
   rw [cut] at part
   obtain ⟨hs, hr, sep, cover⟩ := part.2.pair_spec
-  obtain ⟨r, _, ex, _, spec, bound, gap⟩ :=
-    run_spec (strip := strip) hr block hn (fraction ▸ shrink)
-  have vr : (remainder r).Valid a := ⟨spec.ordered, spec.cached⟩
-  have vw := disputed_witness awards hp hf small saved cut
-  obtain ⟨i, hi⟩ := vw
-  have restLe : rest.value i ≤ p.value i := by
-    rw [hr.value_eq, hp.value_eq]
-    exact measureReal_mono (cover ▸ subset_union_right)
+  obtain ⟨r, more, ex, _, spec, bound, gap⟩ :=
+    run_spec (strip := strip) hr block bounds.one_lt bounds.shrink
+  have vr := valid_remainder spec
+  obtain ⟨i, hi⟩ := disputed_witness awards hp hf.1 hf.2 saved cut
+  have restLe := hr.value_mono hp (cover ▸ subset_union_right) i
   have le : (remainder r).value i ≤ n * strip.value i := by
-    have v := bound i
-    rw [← fraction] at v
-    have pos : 0 ≤ p.value i := hp.value_eq a i ▸ measureReal_nonneg
-    have other : 0 ≤ strip.value i := hs.value_eq a i ▸ measureReal_nonneg
-    nlinarith only [v, hi, mul_nonneg hf (sub_nonneg.mpr restLe),
-      mul_nonneg (mul_nonneg hf pos) (sub_nonneg.mpr loss),
-      mul_nonneg (sub_nonneg.mpr hn') other]
-  have decision := splitGroup_spec vr (small.trans (by linarith)) ⟨i, le⟩ gap
-  refine ⟨r, ex, spec.toPartitions, spec.envyFree, ?_⟩
-  cases h : splitGroup strip (remainder r) f with
+    have hn' : 2 ≤ (n : ℝ) := by exact_mod_cast bounds.one_lt
+    nlinarith only [bound i, hi, mul_nonneg hf.1 (sub_nonneg.mpr restLe),
+      mul_nonneg (mul_nonneg hf.1 (hp.value_nonneg i)) (sub_nonneg.mpr bounds.loss),
+      mul_nonneg (sub_nonneg.mpr hn') (hs.value_nonneg i)]
+  have decision := splitGroup_spec vr (hf.2.trans (by exact_mod_cast bounds.one_lt.le)) ⟨i, le⟩ gap
+  refine ⟨r, _, ex, spec, part.1, part.2, ?_⟩
+  unfold Resolution
+  cases h : splitGroup strip (remainder r) (residueFraction n block) with
   | some members => simpa [h] using decision
   | none =>
     rw [h] at decision
     have sep' : Disjoint (carrier strip.components) (carrier (remainder r).components) :=
       sep.mono_right spec.residue_subset
-    have joined := hs.join vr sep'
-    refine ⟨joined, ?_⟩
-    have sum : (strip.join (remainder r)).value agent =
-        strip.value agent + (remainder r).value agent := by
-      rw [joined.value_eq, Piece.carrier_join, measureReal_union sep' (measurableSet_carrier _),
-        hs.value_eq, vr.value_eq]
-    have bonus := extract_disputed_le awards hp small saved cut
-    rw [sum]
-    nlinarith [decision agent, mul_nonneg hf (sub_nonneg.mpr bonus)]
+    refine ⟨hs.join vr sep', ?_⟩
+    rw [hs.value_join vr sep']
+    have bonus := extract_disputed_le awards hp hf.2 saved cut
+    nlinarith [decision agent, mul_nonneg hf.1 (sub_nonneg.mpr bonus)]
+
+include hp saved bounds cut in
+/-- The fair allocation and decision returned by Discrepancy on a disputed strip. -/
+public theorem resolve_dispute : ∃ r, Value[a, run strip rest block] = some r ∧
+    Allocation.Partitions r.allocation (carrier r.residue) (carrier rest.components) ∧
+    EF ⟨r.allocation, a.valFuns⟩ ∧
+      Resolution a (residueFraction n block) w agent strip (remainder r) := by
+  obtain ⟨r, _, hr, spec, _, _, decision⟩ :=
+    resolve_dispute_spec awards hp saved bounds cut
+  exact ⟨r, hr, spec.toPartitions, spec.envyFree, decision⟩
 
 end EnvyFreeCake.Discrepancy

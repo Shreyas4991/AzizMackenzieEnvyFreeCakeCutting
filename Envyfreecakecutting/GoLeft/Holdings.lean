@@ -57,6 +57,12 @@ public structure Snapshot.Measured (a : AllocInstance (Fin n) UnitI) (s : Snapsh
   mark : ∀ k i, i ∈ k :: s.order k →
     s.prefixValue k i (rank s.order k i) = s.round.bonus i k
 
+public theorem Snapshot.Measured.monotone_prefixValue
+    [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
+    {s : Snapshot n} (h : s.Measured a) (owner agent : Fin n) :
+    Monotone (s.prefixValue owner agent) :=
+  GoLeft.monotone_prefixValue fun e he ↦ (h.cached owner e he).value_nonneg agent
+
 private theorem Snapshot.Measured.freeze_value
     [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {s : Snapshot n} (h : s.Measured a) (holder : Equiv.Perm (Fin n)) (i k : Fin n) :

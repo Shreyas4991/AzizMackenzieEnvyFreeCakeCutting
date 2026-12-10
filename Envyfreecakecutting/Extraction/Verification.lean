@@ -34,6 +34,20 @@ public theorem Piece.Valid.value_eq {p : Piece n} (h : p.Valid a) (agent : Fin n
     p.value agent = ((a.valFuns agent).val : Measure UnitI).real (carrier p.components) :=
   sum_cache_eq_measureReal _ h.ordered (h.cached agent)
 
+variable {a} in
+public theorem Piece.Valid.value_nonneg {p : Piece n} (hp : p.Valid a) (agent : Fin n) :
+    0 ≤ p.value agent :=
+  hp.value_eq a agent ▸ measureReal_nonneg
+
+grind_pattern Piece.Valid.value_nonneg => p.Valid a, p.value agent
+
+variable {a} in
+public theorem Piece.Valid.value_mono {p q : Piece n} (hp : p.Valid a) (hq : q.Valid a)
+    (sub : carrier p.components ⊆ carrier q.components) (agent : Fin n) :
+    p.value agent ≤ q.value agent := by
+  rw [hp.value_eq, hq.value_eq]
+  exact measureReal_mono sub
+
 /-- The original residue in the order its intervals appear after cutting. -/
 public def Marks.components (marks : Marks n) : List Component :=
   match marks with
@@ -162,7 +176,7 @@ public theorem markAward_spec {round : Core.Result n} {cutter owner : Fin n} {cs
     markAgents_spec a (markers round owner piece fraction) (fun i ↦ round.bonus i owner)
       (marks := .rest piece) hp hp.ordered fun i hi ↦
         ⟨snapshot.bonus_nonneg i owner, (mem_markers.mp hi).2.le.trans
-          (mul_le_of_le_one_left (by rw [hp.value_eq]; positivity) hf)⟩
+          (mul_le_of_le_one_left (hp.value_nonneg i) hf)⟩
 
 omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 

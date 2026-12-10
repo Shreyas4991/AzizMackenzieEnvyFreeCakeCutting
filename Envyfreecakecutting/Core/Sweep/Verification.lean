@@ -71,6 +71,15 @@ public theorem iterate_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Meas
     obtain ⟨tail, ht, spec⟩ := ih round.history.cache round.residue h.ordered h.cached
     exact ⟨combine round tail, by simp [iterate_cons, hr, ht], combine_spec h spec⟩
 
+/-- Recover the allocation guarantee when the result of the sweep is already known. -/
+public theorem isAllocation_of_iterate [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
+    {cutters : List (Fin n)} {cache : Fin n → Component → ℝ} {cs : List Component} {r : Result n}
+    (ordered : Ordered cs) (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs)
+    (exec : Value[a, iterate cutters cache cs] = some r) :
+    IsAllocation a (carrier cs) cutters r := by
+  obtain ⟨_, eq, spec⟩ := iterate_spec cutters cache cs ordered cached
+  exact Option.some.inj (eq.symm.trans exec) ▸ spec
+
 /-- Two successive sweeps give the same shares, residue and cache as their concatenation. -/
 public theorem iterate_append {cache : Fin n → Component → ℝ} {cs : List Component}
     {before after : List (Fin n)} {pre post : Result n}

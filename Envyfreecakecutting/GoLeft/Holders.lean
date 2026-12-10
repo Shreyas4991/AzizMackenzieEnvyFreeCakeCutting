@@ -24,6 +24,12 @@ variable {n : ℕ} {order : Fin n → List (Fin n)}
 public def DistinctOrders (order : Fin n → List (Fin n)) : Prop :=
   ∀ i, (i :: order i).Nodup
 
+public theorem DistinctOrders.length_le (h : DistinctOrders order) (owner : Fin n) :
+    (order owner).length ≤ n - 1 := by
+  have bound := (h owner).length_le_card
+  simp only [List.length_cons, Fintype.card_fin] at bound
+  omega
+
 @[simp] public theorem rank_self (k : Fin n) : rank order k k = 0 := by simp [rank]
 
 private theorem rank_latest (s : Families n) (distinct : DistinctOrders order) (k : Fin n)
@@ -53,6 +59,19 @@ public structure LegalMove (order : Fin n → List (Fin n)) (s : Families n) (m 
   focus_rank : rank order m.owner (m.holder m.owner) = m.offered
   holder_rank : ∀ k, rank order k (m.holder k) ≤ s.offered k
 
+/-- The holder of every award is its original owner or one of its extractors. -/
+public theorem LegalMove.holder_mem {s : Families n} {m : Move n} (h : LegalMove order s m)
+    (bounds : ∀ k, s.offered k ≤ (order k).length) (k : Fin n) : m.holder k ∈ k :: order k :=
+  List.idxOf_lt_length_iff.mp (Nat.lt_succ_of_le ((h.holder_rank k).trans (bounds k)))
+
+/-- On the selected award, the agent at the current rank is exactly its holder. -/
+public theorem LegalMove.holder_eq_of_rank_eq {s : Families n} {m : Move n}
+    (h : LegalMove order s m) {agent : Fin n} (bound : m.offered ≤ (order m.owner).length)
+    (eq : rank order m.owner agent = m.offered) : m.holder m.owner = agent := by
+  have mem : agent ∈ m.owner :: order m.owner :=
+    List.idxOf_lt_length_iff.mp (Nat.lt_succ_of_le (eq.le.trans bound))
+  exact ((List.idxOf_inj mem).mp (eq.trans h.focus_rank.symm)).symm
+
 private theorem legalMove_of_select (distinct : DistinctOrders order) (s : Families n)
     (bounds : ∀ k, s.offered k ≤ (order k).length)
     (holders : ∀ k, rank order k (s.holder k) ≤ s.offered k) (short : ∃ k, (order k).length < n - 1)
@@ -67,8 +86,7 @@ private theorem legalMove_of_select (distinct : DistinctOrders order) (s : Famil
     · exact e ▸ holders k
     · exact e ▸ (rank_latest s distinct _ (bounds _)).le
   · have full := (le_of_not_gt live).trans (bounds k)
-    have len := (distinct k).length_le_card
-    simp only [List.length_cons, Fintype.card_fin] at len
+    have len := distinct.length_le k
     exact (rank_le_full distinct full _).trans (by omega)
 
 /-- A legal schedule lists one genuine pending strip per attachment. Its last move selects

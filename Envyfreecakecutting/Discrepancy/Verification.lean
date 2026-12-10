@@ -5,8 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
-public import Envyfreecakecutting.Discrepancy.Program
-public import Envyfreecakecutting.Extraction.Verification
+public import Envyfreecakecutting.Discrepancy.Group
 public import Envyfreecakecutting.Core.Sweep.Shrinkage
 import all Envyfreecakecutting.Discrepancy.Program
 
@@ -26,24 +25,32 @@ open Algolean.Algorithms MeasureTheory Extraction Core.Sweep Residue
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
-@[simp] public theorem mem_group {strip rest : Piece n} {agent : Fin n} :
-    agent ∈ group strip rest ↔ n * rest.value agent ≤ strip.value agent := by simp [group]
+@[simp] public theorem remainder_components (r : Result n) :
+    (remainder r).components = r.residue := by simp [remainder]
 
 omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] in
-private theorem valid_remainder {cs : List Component} {cutters : List (Fin n)} {r : Result n}
-    (h : IsAllocation a (carrier cs) cutters r) : (remainder r).Valid a := ⟨h.ordered, h.cached⟩
+public theorem valid_remainder {cake : Set UnitI} {cutters : List (Fin n)} {r : Result n}
+    (h : IsAllocation a cake cutters r) : (remainder r).Valid a := ⟨h.ordered, h.cached⟩
+
+/-- After a sweep, each cutter values the remaining piece at most the fraction
+corresponding to a lower bound on their number of turns. -/
+public theorem remainder_value_le {p : Piece n} (hp : p.Valid a) (hn : 1 < n)
+    {cutters : List (Fin n)} {r : Result n} (exec : Value[a, iterate cutters p.cache p.components] =
+      some r) (agent : Fin n) {k : ℕ} (count : k ≤ cutters.count agent) :
+    (remainder r).value agent ≤ residueFraction n k * p.value agent := by
+  have valid := valid_remainder (isAllocation_of_iterate hp.ordered hp.cached exec)
+  rw [valid.value_eq, hp.value_eq, remainder_components]
+  exact (residue_value_iterate_le agent hn _ _ _ hp.ordered hp.cached exec).trans
+    (mul_le_mul_of_nonneg_right (residueFraction_antitone hn count) measureReal_nonneg)
 
 private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
-    {block fuel : ℕ} (hn : 1 < n) (shrink : (n : ℝ) ^ 2 * (((n : ℝ) - 2) / n) ^ block ≤ 1)
+    {block fuel : ℕ} (hn : 1 < n) (shrink : (n : ℝ) ^ 2 * residueFraction n block ≤ 1)
     {cutters : List (Fin n)} {r : Result n} (exec : Value[a, iterate cutters rest.cache
       rest.components] = some r) (budget : n ≤ (group strip (remainder r)).card + fuel) :
     ∃ final more, Value[a, closeGap strip block fuel r] = some final ∧
       Value[a, iterate (cutters ++ more) rest.cache rest.components] = some final ∧
       more.length ≤ fuel * block ∧
       ∀ i ∉ group strip (remainder final), n * strip.value i < (remainder final).value i := by
-  have spec : IsAllocation a (carrier rest.components) cutters r := by
-    obtain ⟨_, he, spec⟩ := iterate_spec cutters rest.cache rest.components hr.ordered hr.cached
-    exact Option.some.inj (he.symm.trans exec) ▸ spec
   induction fuel generalizing cutters r with
   | zero =>
     refine ⟨r, [], rfl, by simpa using exec, by simp, ?_⟩
@@ -60,43 +67,21 @@ private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
       have h := List.find?_eq_none.mp hfind i (List.mem_finRange i)
       simpa [middle, lt_of_not_ge (mt mem_group.mpr hi)] using h
     | some agent =>
+      have spec := isAllocation_of_iterate hr.ordered hr.cached exec
       have hm := List.find?_some hfind
       simp only [middle, decide_eq_true_eq] at hm
       obtain ⟨next, hx, hs⟩ := iterate_spec (List.replicate block agent) r.cache r.residue
         spec.ordered spec.cached
       let combined := { next with allocation := Allocation.union r.allocation next.allocation }
       have he := iterate_append exec hx
-      have sub : group strip (remainder r) ⊆ group strip (remainder combined) := by
-        intro i hi
-        apply mem_group.mpr
-        apply le_trans _ (mem_group.mp hi)
-        apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
-        change (remainder next).value i ≤ (remainder r).value i
-        rw [(valid_remainder hs).value_eq, (valid_remainder spec).value_eq]
-        exact measureReal_mono hs.residue_subset
-      have ha : agent ∈ group strip (remainder combined) := by
-        apply mem_group.mpr
-        change n * (remainder next).value agent ≤ strip.value agent
-        have h := residue_value_replicate_le agent hn block _ _ spec.ordered spec.cached hx
-        have old := (valid_remainder spec).value_eq a agent
-        have new := (valid_remainder hs).value_eq a agent
-        change (remainder next).value agent =
-          ((a.valFuns agent).val : Measure UnitI).real (carrier next.residue) at new
-        change (remainder r).value agent =
-          ((a.valFuns agent).val : Measure UnitI).real (carrier r.residue) at old
-        change _ ≤ _ * ((a.valFuns agent).val : Measure UnitI).real (carrier r.residue) at h
-        rw [← old, ← new] at h
-        have hn' : 0 < (n : ℝ) := by positivity
-        have hz : 0 ≤ (remainder r).value agent := old.trans_ge measureReal_nonneg
-        apply le_of_mul_le_mul_left _ hn'
-        apply le_trans _ hm.1
-        nlinarith only [mul_nonneg (sub_nonneg.mpr shrink) hz,
-          mul_nonneg (sq_nonneg (n : ℝ)) (sub_nonneg.mpr h)]
-      have strict := Finset.card_lt_card (Finset.ssubset_iff_subset_ne.mpr
-        ⟨sub, fun eq ↦ (not_le.mpr hm.2) (mem_group.mp (eq ▸ ha))⟩)
+      have bound := remainder_value_le (valid_remainder spec) hn hx agent
+        (k := block) (by simp)
+      have strict : (group strip (remainder r)).card < (group strip (remainder combined)).card :=
+        Finset.card_lt_card (group_ssubset_of_shrink
+          ((valid_remainder hs).value_mono (valid_remainder spec) hs.residue_subset)
+          (mt mem_group.mp hm.2.not_ge) hm.1 ((valid_remainder spec).value_nonneg agent)
+          bound shrink)
       obtain ⟨final, more, hf, he', len, gap⟩ := ih (r := combined) he (by omega)
-        (by obtain ⟨s, hh, spec⟩ := iterate_spec _ _ _ hr.ordered hr.cached
-            rwa [← show s = combined from Option.some.inj (hh.symm.trans he)])
       refine ⟨final, List.replicate block agent ++ more, ?_, ?_, ?_, gap⟩
       · simpa only [closeGap, hfind, Prog.eval_bind, hx] using hf
       · simpa [List.append_assoc] using he'
@@ -106,48 +91,16 @@ private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
 /-- Core accounts for every point outside the disputed strip. At exit each agent either
 belongs to the high-value group or values the strip below one nth of the residue. -/
 public theorem run_spec {strip rest : Piece n} (hr : rest.Valid a) (block : ℕ) (hn : 1 < n)
-    (shrink : (n : ℝ) ^ 2 * (((n : ℝ) - 2) / n) ^ block ≤ 1) :
+    (shrink : (n : ℝ) ^ 2 * residueFraction n block ≤ 1) :
     ∃ final more, Value[a, run strip rest block] = some final ∧ more.length ≤ n * block ∧
       IsAllocation a (carrier rest.components) (cutterBlocks n block ++ more) final ∧
-      (∀ i, (remainder final).value i ≤ (((n : ℝ) - 2) / n) ^ block * rest.value i) ∧
+      (∀ i, (remainder final).value i ≤ residueFraction n block * rest.value i) ∧
       ∀ i ∉ group strip (remainder final), n * strip.value i < (remainder final).value i := by
   obtain ⟨r, hr', _⟩ := iterate_spec (cutterBlocks n block) _ _ hr.ordered hr.cached
   obtain ⟨final, more, hf, he, len, gap⟩ := closeGap_spec (strip := strip) hr hn shrink hr'
     (fuel := n) (Nat.le_add_left ..)
-  obtain ⟨s, hs, spec⟩ := iterate_spec (cutterBlocks n block ++ more) _ _ hr.ordered hr.cached
-  obtain rfl : s = final := Option.some.inj (hs.symm.trans he)
-  refine ⟨s, more, by simpa [run, hr'] using hf, len, spec, ?_, gap⟩
-  intro i
-  have bound := residue_value_iterate_le i hn _ _ _ hr.ordered hr.cached he
-  rw [(valid_remainder spec).value_eq, hr.value_eq]
-  refine bound.trans (mul_le_mul_of_nonneg_right ?_ measureReal_nonneg)
-  apply pow_le_pow_of_le_one
-  · exact div_nonneg (sub_nonneg.mpr (by exact_mod_cast hn)) (Nat.cast_nonneg _)
-  · apply (div_le_one (by exact_mod_cast Nat.zero_lt_of_lt hn)).mpr
-    linarith
-  · simp
-
-/-- A disputed strip with a witness who values it highly enough yields either a restart or
-two nonempty smaller groups. Every member has the value guarantee needed for their group. -/
-public theorem splitGroup_spec {strip rest : Piece n} (hr : rest.Valid a) {fraction : ℝ}
-    (hf : fraction ≤ n)
-    (witness : ∃ i, rest.value i ≤ n * strip.value i)
-    (gap : ∀ i ∉ group strip rest, n * strip.value i < rest.value i) :
-    match splitGroup strip rest fraction with
-    | none => ∀ i, fraction * rest.value i ≤ strip.value i
-    | some members => members.Nonempty ∧ membersᶜ.Nonempty ∧
-        (∀ i ∈ members, n * rest.value i ≤ strip.value i) ∧
-        ∀ i ∉ members, n * strip.value i < rest.value i := by
-  by_cases h : ∀ i, fraction * rest.value i ≤ strip.value i
-  · simp [splitGroup, h]
-  · simp only [splitGroup, ite_eq_right h]
-    obtain ⟨i, hi⟩ := witness
-    push Not at h
-    obtain ⟨j, hj⟩ := h
-    refine ⟨⟨i, by by_contra h; exact (gap i h).not_ge hi⟩, ⟨j, ?_⟩,
-      fun _ h ↦ mem_group.mp h, gap⟩
-    apply Finset.mem_compl.mpr
-    exact fun h ↦ hj.not_ge ((mul_le_mul_of_nonneg_right hf (by
-      rw [hr.value_eq]; positivity)).trans (mem_group.mp h))
+  have spec := isAllocation_of_iterate hr.ordered hr.cached he
+  refine ⟨final, more, by simpa [run, hr'] using hf, len, spec, ?_, gap⟩
+  exact fun i ↦ remainder_value_le hr hn he i (by simp)
 
 end EnvyFreeCake.Discrepancy

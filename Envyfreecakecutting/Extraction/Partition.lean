@@ -48,6 +48,13 @@ public theorem Piece.Valid.join {p q : Piece n} (hp : p.Valid a) (hq : q.Valid a
     · exact cacheCorrect_iff.mp (hp.cached i) _ ‹_›
     · exact cacheCorrect_iff.mp (hq.cached i) _ (hc.resolve_left ‹_›)
 
+public theorem Piece.Valid.value_join [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
+    {p q : Piece n} (hp : p.Valid a) (hq : q.Valid a)
+    (dis : Disjoint (carrier p.components) (carrier q.components)) (agent : Fin n) :
+    (p.join q).value agent = p.value agent + q.value agent := by
+  rw [(hp.join hq dis).value_eq, Piece.carrier_join, measureReal_union dis
+    (measurableSet_carrier _), hp.value_eq, hq.value_eq]
+
 /-- The listed pieces cover the cake without overlap and carry correct interval values. -/
 public inductive Partition (a : AllocInstance (Fin n) UnitI) :
     List (Piece n) → Set UnitI → Prop where
@@ -150,6 +157,36 @@ public theorem Partition.valid_of_mem {pieces : List (Piece n)} {cake : Set Unit
   induction h with
   | nil => simp at hp
   | cons hv _ _ ih => exact (List.mem_cons.mp hp).elim (fun e ↦ e ▸ hv) ih
+
+private theorem Partition.pairwise {xs : List (Piece n)} {cake : Set UnitI}
+    (h : Partition a xs cake) :
+    xs.Pairwise (fun p q ↦ Disjoint (carrier p.components) (carrier q.components)) := by
+  induction h with
+  | nil => exact .nil
+  | cons _ tail dis ih =>
+    exact List.pairwise_cons.mpr ⟨fun _ h ↦ dis.mono_right (tail.subset h), ih⟩
+
+/-- Selecting and reordering any of the pieces gives a partition of their union.
+Using a subpermutation keeps track of repeated empty pieces as well. -/
+public theorem Partition.subperm {xs ys : List (Piece n)} {cake : Set UnitI}
+    (h : Partition a xs cake) (sel : ys.Subperm xs) :
+    Partition a ys (⋃ p ∈ ys, carrier p.components) := by
+  obtain ⟨zs, perm, incl⟩ := List.subperm_iff.mp sel
+  have pair := ((perm.pairwise_iff (fun h ↦ h.symm)).mpr h.pairwise).sublist incl
+  have valid p (hp : p ∈ ys) := h.valid_of_mem (perm.mem_iff.mp (incl.subset hp))
+  clear incl perm sel h
+  induction ys with
+  | nil => simpa using (Partition.nil (a := a))
+  | cons p ys ih =>
+    obtain ⟨sep, tail⟩ := List.pairwise_cons.mp pair
+    have eq : (⋃ q ∈ p :: ys, carrier q.components) =
+        carrier p.components ∪ ⋃ q ∈ ys, carrier q.components := by
+      ext x
+      simp only [Set.mem_iUnion, List.mem_cons, Set.mem_union]
+      grind
+    rw [eq]
+    exact .cons (valid p List.mem_cons_self) (ih tail (fun q hq ↦ valid q (by simp [hq])))
+      (Set.disjoint_iUnion_right.mpr fun q ↦ Set.disjoint_iUnion_right.mpr (sep q))
 
 private theorem Partition.replaceLast {pieces : List (Piece n)} {p : Piece n} {cake : Set UnitI}
     (h : Partition a (pieces ++ [p]) cake) {ys : List (Piece n)}

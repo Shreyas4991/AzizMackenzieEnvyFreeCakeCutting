@@ -31,6 +31,11 @@ public theorem select_perm (order : Fin n → List (Fin n)) (m : Move n)
   rw [List.append_assoc]
   exact ((discard_perm ..).append_left _).trans (discard_perm ..)
 
+public theorem select_pooled_subperm (order : Fin n → List (Fin n)) (m : Move n)
+    (xs : List (Snapshot n)) : (select order m xs).pooled.Subperm xs :=
+  ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _)).subperm.trans
+    (select_perm order m xs).subperm
+
 private theorem discard_keeps_nonneg {xs : List (Snapshot n)} (agents : List (Fin n)) (k : ℕ)
     (score : Fin n → Snapshot n → ℝ) {v : Snapshot n → ℝ} (pos : ∀ s ∈ xs, 0 ≤ v s) :
     ∀ s ∈ (discard agents k score xs).2, 0 ≤ v s := fun s hs ↦
@@ -54,8 +59,7 @@ public theorem select_payments (order : Fin n → List (Fin n)) (distinct : Dist
   let r := n - l
   let c := next.workingSize
   let agents := participants order m.owner
-  have length : agents.length = n := (participants_perm order distinct _).length_eq.trans
-    List.length_finRange
+  have length : agents.length = n := length_participants distinct _
   have live := legal.unfinished
   have hl : l ≤ n := by dsimp [l]; omega
   have hn : n - m.offered = r + 1 := by dsimp [r, l]; omega

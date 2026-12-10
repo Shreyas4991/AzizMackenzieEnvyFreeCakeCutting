@@ -5,7 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
-public import Envyfreecakecutting.Discrepancy.Verification
+public import Envyfreecakecutting.Discrepancy.Group
 
 /-!
 # Dividing a disputed strip and the residue between different groups
@@ -21,23 +21,6 @@ open Algolean.Algorithms MeasureTheory Set
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI} {A : Alloc (Fin n) UnitI}
 
-private theorem group_average {cake : Set UnitI} (members : Finset (Fin n))
-    (cover : cake = ⋃ j ∈ members, A.alloc j) (i : Fin n)
-    (fair : ∀ j ∈ members, EFAgents ⟨A, a.valFuns⟩ i j) :
-    ((a.valFuns i).val : Measure UnitI).real cake ≤
-      n * ((a.valFuns i).val : Measure UnitI).real (A.alloc i) := by
-  let μ : Measure UnitI := (a.valFuns i).val
-  change μ.real cake ≤ n * μ.real (A.alloc i)
-  rw [cover]
-  calc
-    _ ≤ ∑ j ∈ members, μ.real (A.alloc j) := measureReal_biUnion_finset_le ..
-    _ ≤ ∑ _j ∈ members, μ.real (A.alloc i) := Finset.sum_le_sum fun j hj ↦
-      Allocation.efAgents_iff_measureReal.mp (fair j hj)
-    _ ≤ _ := by
-      simp only [Finset.sum_const, nsmul_eq_mul]
-      gcongr
-      simpa using members.card_le_univ
-
 /-- Two complete envy-free subgroup divisions together give envy-freeness across groups. -/
 public theorem ef_of_group_divisions (members : Finset (Fin n)) {strip rest : Set UnitI}
     (coverStrip : strip = ⋃ j ∈ members, A.alloc j)
@@ -49,21 +32,25 @@ public theorem ef_of_group_divisions (members : Finset (Fin n)) {strip rest : Se
     (fair : ∀ i j, (i ∈ members ↔ j ∈ members) → EFAgents ⟨A, a.valFuns⟩ i j) :
     EF ⟨A, a.valFuns⟩ := by
   intro i j
-  have hn : (0 : ℝ) < n := by exact_mod_cast Nat.zero_lt_of_lt i.isLt
   by_cases hi : i ∈ members <;> by_cases hj : j ∈ members
   · exact fair i j (iff_of_true hi hj)
-  · apply Allocation.efAgents_iff_measureReal.mpr
-    apply le_of_mul_le_mul_left _ hn
-    have sub : A.alloc j ⊆ rest := coverRest ▸ subset_iUnion₂_of_subset j
-      (Finset.mem_compl.mpr hj) Subset.rfl
-    exact (mul_le_mul_of_nonneg_left (measureReal_mono sub) hn.le).trans ((high i hi).trans
-      (group_average members coverStrip i fun k hk ↦ fair i k (iff_of_true hi hk)))
-  · apply Allocation.efAgents_iff_measureReal.mpr
-    apply le_of_mul_le_mul_left _ hn
-    have sub : A.alloc j ⊆ strip := coverStrip ▸ subset_iUnion₂_of_subset j hj Subset.rfl
-    exact (mul_le_mul_of_nonneg_left (measureReal_mono sub) hn.le).trans ((low i hi).trans
-      (group_average membersᶜ coverRest i fun k hk ↦ fair i k
-        (iff_of_false hi (Finset.mem_compl.mp hk))))
+  · exact Allocation.efAgents_of_group_preference coverStrip coverRest (Finset.mem_compl.mpr hj)
+      (fun k hk ↦ fair i k (iff_of_true hi hk)) (high i hi)
+  · exact Allocation.efAgents_of_group_preference coverRest coverStrip hj
+      (fun k hk ↦ fair i k (iff_of_false hi (Finset.mem_compl.mp hk))) (low i hi)
   · exact fair i j (iff_of_false hi hj)
+
+/-- The two groups produced by Discrepancy can divide their pieces independently.
+Envy-freeness within each group then gives envy-freeness among all agents. -/
+public theorem Separated.ef_of_group_divisions {members : Finset (Fin n)}
+    {strip rest : Extraction.Piece n} (groups : Separated members strip rest)
+    (hs : strip.Valid a) (hr : rest.Valid a)
+    (coverStrip : Residue.carrier strip.components = ⋃ j ∈ members, A.alloc j)
+    (coverRest : Residue.carrier rest.components = ⋃ j ∈ membersᶜ, A.alloc j)
+    (fair : ∀ i j, (i ∈ members ↔ j ∈ members) → EFAgents ⟨A, a.valFuns⟩ i j)
+    [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] : EF ⟨A, a.valFuns⟩ := by
+  apply Discrepancy.ef_of_group_divisions members coverStrip coverRest _ _ fair
+  · exact fun i hi ↦ by simpa only [hr.value_eq, hs.value_eq] using groups.high i hi
+  · exact fun i hi ↦ by simpa only [hr.value_eq, hs.value_eq] using (groups.low i hi).le
 
 end EnvyFreeCake.Discrepancy

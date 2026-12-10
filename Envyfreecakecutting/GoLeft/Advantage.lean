@@ -26,9 +26,11 @@ public noncomputable def required (value : ℕ → ℝ) (bonus : ℝ) (rank offe
 
 variable {v : ℕ → ℝ} {d : ℝ} {r g : ℕ}
 
-public theorem required_nonneg : 0 ≤ required v d r g := by
+@[simp] public theorem required_nonneg : 0 ≤ required v d r g := by
   unfold required
   split <;> positivity
+
+grind_pattern required_nonneg => required v d r g
 
 /-- Freezing the rival's share costs at most the first term. If their rank is already
 behind the offer, the second term is available to pay for a later strip. -/

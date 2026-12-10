@@ -48,6 +48,13 @@ public theorem Partitions.share_subset (h : Partitions A residue cake) (i : α) 
 public theorem Partitions.residue_subset (h : Partitions A residue cake) : residue ⊆ cake :=
   h.covers ▸ subset_union_right
 
+/-- Putting untouched cake back into the residue extends the partition to that cake. -/
+public theorem Partitions.union_residue_left (h : Partitions A residue cake) {untouched : Set X}
+    (dis : Disjoint untouched cake) : Partitions A (untouched ∪ residue) (untouched ∪ cake) :=
+  ⟨h.disjoint, fun i ↦ disjoint_union_right.mpr
+    ⟨(dis.mono_right (h.share_subset i)).symm, h.disjointResidue i⟩,
+    by rw [union_left_comm, h.covers]⟩
+
 public theorem Partitions.union (h : Partitions A residue cake) (h' : Partitions B rest residue) :
     Partitions (union A B) rest cake := by
   have cross i j := (h.disjointResidue i).mono_right (h'.share_subset j)
@@ -94,5 +101,40 @@ public theorem average_le_of_ef [Fintype α] (h : EF ⟨A, v⟩) (agent : α) :
   apply (measureReal_iUnion_fintype_le A.alloc).trans
   simpa [mul_comm] using Finset.sum_le_sum (s := Finset.univ) (fun i _ ↦
     ef_iff_measureReal.mp h agent i)
+
+/-- In a complete division among a group, an agent who prefers their own award receives
+at least one nth of its value, where n is the total number of agents. -/
+public theorem group_value_le_card_mul {n : ℕ} {a : AllocInstance (Fin n) X} {A : Alloc (Fin n) X}
+    {cake : Set X} (members : Finset (Fin n))
+    (cover : cake = ⋃ j ∈ members, A.alloc j) (i : Fin n)
+    (fair : ∀ j ∈ members, EFAgents ⟨A, a.valFuns⟩ i j) :
+    ((a.valFuns i).val : Measure X).real cake ≤
+      n * ((a.valFuns i).val : Measure X).real (A.alloc i) := by
+  let μ : Measure X := (a.valFuns i).val
+  change μ.real cake ≤ n * μ.real (A.alloc i)
+  rw [cover]
+  calc
+    _ ≤ ∑ j ∈ members, μ.real (A.alloc j) := measureReal_biUnion_finset_le ..
+    _ ≤ ∑ _j ∈ members, μ.real (A.alloc i) := Finset.sum_le_sum fun j hj ↦
+      efAgents_iff_measureReal.mp (fair j hj)
+    _ ≤ _ := by
+      simp only [Finset.sum_const, nsmul_eq_mul]
+      gcongr
+      simpa using members.card_le_univ
+
+/-- If an agent prefers their award to every award in their group, and values their
+group's cake at least n times as much as another group's cake, they do not envy any
+member of that other group. -/
+public theorem efAgents_of_group_preference {n : ℕ} {a : AllocInstance (Fin n) X}
+    {A : Alloc (Fin n) X} {own other : Finset (Fin n)} {cake rest : Set X} {i j : Fin n}
+    (own_cover : cake = ⋃ k ∈ own, A.alloc k) (other_cover : rest = ⋃ k ∈ other, A.alloc k)
+    (hj : j ∈ other) (fair : ∀ k ∈ own, EFAgents ⟨A, a.valFuns⟩ i k)
+    (pref : let μ : Measure X := (a.valFuns i).val; n * μ.real rest ≤ μ.real cake) :
+    EFAgents ⟨A, a.valFuns⟩ i j := by
+  have hn : (0 : ℝ) < n := by exact_mod_cast Nat.zero_lt_of_lt i.isLt
+  have sub : A.alloc j ⊆ rest := other_cover ▸ subset_iUnion₂_of_subset j hj Subset.rfl
+  exact efAgents_iff_measureReal.mpr (le_of_mul_le_mul_left
+    ((mul_le_mul_of_nonneg_left (measureReal_mono sub) hn.le).trans
+      (pref.trans (group_value_le_card_mul own own_cover i fair))) hn)
 
 end EnvyFreeCake.Allocation

@@ -22,6 +22,9 @@ open Algolean.Algorithms Residue
 
 variable {n : ℕ}
 
+/-- The fraction of the residue's value that can remain after an agent cuts `block` times. -/
+public noncomputable abbrev residueFraction (n block : ℕ) : ℝ := (((n : ℝ) - 2) / n) ^ block
+
 /-- The accumulated shares and the inputs available to a subsequent call of Core. -/
 public structure Result (n : ℕ) where
   allocation : Alloc (Fin n) UnitI

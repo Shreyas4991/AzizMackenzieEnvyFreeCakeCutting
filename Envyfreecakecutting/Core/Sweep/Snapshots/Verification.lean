@@ -114,6 +114,12 @@ public theorem snapshot_numbers
     obtain ⟨round, tail, _, ht, rfl⟩ := exists_round_tail h
     by_cases hk : firstRound ∈ keep <;> simp [save, List.range'_succ, hk, ih ht]
 
+public theorem snapshot_numbers_nodup
+    (h : Value[a, iterateWithSnapshots keep cutters cache cs firstRound] = some result) :
+    (result.snapshots.map Prod.fst).Nodup := by
+  rw [snapshot_numbers h]
+  exact List.Nodup.filter _ List.nodup_range'
+
 /-- Looking up a selected turn gives the Core result obtained after the preceding cutters
 have finished. -/
 public theorem lookup_snapshot {before after : List (Fin n)} {agent : Fin n}

@@ -41,6 +41,10 @@ public def Snapshot.ofRound (number : ℕ) (round : Core.Result n) (entries : Li
 public def Snapshot.order (s : Snapshot n) (i : Fin n) : List (Fin n) :=
   (s.strips i).map Prod.fst
 
+/-- The extracted pieces in one round, listed by owner and then by mark. -/
+public def Snapshot.extractedPieces (s : Snapshot n) : List (Piece n) :=
+  (List.finRange n).flatMap fun k ↦ (s.strips k).map Prod.snd
+
 private def emptyPiece (n : ℕ) : Piece n := ⟨[], fun _ _ ↦ 0⟩
 
 private def emptyAllocation (n : ℕ) : Alloc (Fin n) UnitI :=
@@ -120,6 +124,10 @@ public noncomputable def select (order : Fin n → List (Fin n)) (m : Move n)
     (fun i s ↦ (s.pending m).value i) keep
   ⟨frozen, pooled, keep⟩
 
+/-- Join the next strip from each round chosen for the smaller group. -/
+public noncomputable def stripPool (m : Move n) (rounds : List (Snapshot n)) : Piece n :=
+  rounds.foldr (fun s p ↦ (s.pending m).join p) (emptyPiece n)
+
 /-- Execute one attachment. Return the surviving rounds, all frozen allocations, and the
 unused cake. Selecting rounds compares previously recorded real values. Reassembling the
 cake compares the endpoints of previously cut intervals. -/
@@ -130,8 +138,7 @@ private noncomputable def attach (share : Share n) (order : Fin n → List (Fin 
   let early := (participants order m.owner).take (m.offered + 1)
   let d := frozen.foldr (fun s acc ↦ freezeRound s m.holder none acc) d
   let d := pooled.foldr (fun s acc ↦ freezeRound s m.holder (some m.owner) acc) d
-  let pool := pooled.foldr (fun s p ↦ (s.pending m).join p) (emptyPiece n)
-  let extra ← share early pool
+  let extra ← share early (stripPool m pooled)
   return (keep, { d with allocation := Allocation.union d.allocation extra })
 
 /-- Carry out the scheduled attachments and freeze the surviving rounds at separation. -/
