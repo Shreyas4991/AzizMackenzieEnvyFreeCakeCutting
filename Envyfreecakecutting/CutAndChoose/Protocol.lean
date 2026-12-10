@@ -30,7 +30,7 @@ public theorem alloc_chooser_choose (x z y : UnitI) (agent : Fin 2) :
       if intervalValue (a.valFuns agent) z y ≤ intervalValue (a.valFuns agent) x z
       then Icc x z else Ioc z y := by
   rw [eval_choose]
-  have hne : agent ≠ agent.rev := by fin_cases agent <;> decide
+  have hne : agent ≠ agent.rev := by decide +revert
   split <;> simp [allocation, hne]
 
 /-- Specialization of the chooser's share to the default choice of agent 1. -/
@@ -44,22 +44,15 @@ private theorem disjoint_allocation (x z y : UnitI) (owner : Fin 2) :
     Pairwise (fun i j ↦ Disjoint ((allocation x z y owner).alloc i)
       ((allocation x z y owner).alloc j)) := by
   have hd : Disjoint (Icc x z) (Ioc z y) :=
-    Set.disjoint_left.mpr fun _ hl hr ↦ hr.1.not_ge hl.2
+    (Iic_disjoint_Ioc le_rfl).mono_left Icc_subset_Iic_self
   intro i j hij
   fin_cases owner <;> fin_cases i <;> fin_cases j <;> simp_all [allocation, hd.symm]
 
 private theorem iUnion_allocation (hz : z ∈ Icc x y) (owner : Fin 2) :
     ⋃ i, (allocation x z y owner).alloc i = Icc x y := by
-  have hunion (f : Fin 2 → Set UnitI) : ⋃ i, f i = f 0 ∪ f 1 := by
-    ext p
-    simp [Fin.exists_fin_two]
-  rw [hunion]
-  fin_cases owner <;> simpa [allocation, union_comm] using Icc_union_Ioc_eq_Icc hz.1 hz.2
-
-private theorem coe_value_Ioc (v : ValFunction UnitI) [NullSingletonClass (v.val : Measure UnitI)]
-    (z y : UnitI) : (v.val (Ioc z y) : ℝ) = intervalValue v z y := by
-  change (v.val : Measure UnitI).real (Ioc z y) = _
-  rw [measureReal_congr Ioc_ae_eq_Icc, intervalValue_eq, FiniteMeasure.measureReal_eq_coe_coeFn]
+  ext p
+  fin_cases owner <;> simpa [Fin.exists_fin_two, allocation, or_comm] using
+    Set.ext_iff.mp (Icc_union_Ioc_eq_Icc hz.1 hz.2) p
 
 /-- Every bisecting cut gives an envy-free choice, including when there are many legal marks. -/
 public theorem ef_choose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -71,7 +64,7 @@ public theorem ef_choose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure
   change (a.valFuns i).val _ ≤ (a.valFuns i).val _
   rw [← NNReal.coe_le_coe]
   fin_cases agent <;> split <;> rename_i hchoice <;> fin_cases i <;> fin_cases j <;>
-    simp_all [allocation, coe_value_Ioc, ← intervalValue_eq]
+    simp_all [allocation, coe_val_Ioc, ← intervalValue_eq]
   all_goals exact hchoice.le
 
 private noncomputable def cutPoint (x y : UnitI) (agent : Fin 2) : UnitI :=
@@ -111,12 +104,9 @@ public theorem ef_cutAndChoose [∀ i, NullSingletonClass ((a.valFuns i).val : M
   rw [eval_cutAndChoose]
   apply ef_choose
   have htotal := intervalValue_nonneg (a.valFuns agent.rev) x y
-  have hz : cutPoint a x y agent ∈ Icc x y := eval_cutWithin_mem a agent.rev hxy _
-  have hhalf : intervalValue (a.valFuns agent.rev) x (cutPoint a x y agent) =
-      intervalValue (a.valFuns agent.rev) x y / 2 :=
-    intervalValue_eval_cutWithin a agent.rev hxy (by linarith) (by linarith)
-  have hadd := intervalValue_add_intervalValue (a.valFuns agent.rev) hz.1 hz.2
-  linarith
+  rw [cutPoint, intervalValue_eval_cutWithin a _ hxy (by linarith) (by linarith),
+    intervalValue_cutWithin_right a _ hxy (by linarith) (by linarith)]
+  ring
 
 /-- Three evaluations, and one mark precisely when the cutter assigns nonzero total value. -/
 @[simp]

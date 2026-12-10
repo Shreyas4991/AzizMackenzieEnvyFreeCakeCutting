@@ -42,7 +42,7 @@ public def carrier (cs : List Component) : Set UnitI :=
 
 public theorem Component.measurableSet_carrier (c : Component) : MeasurableSet c.carrier := by
   unfold Component.carrier
-  split <;> first | exact measurableSet_Icc | exact measurableSet_Ioc
+  split <;> measurability
 
 public theorem measurableSet_carrier (cs : List Component) : MeasurableSet (carrier cs) := by
   induction cs with
@@ -56,7 +56,7 @@ public theorem Component.measureReal_carrier (c : Component) (v : ValFunction Un
   unfold Component.carrier
   split
   · exact (intervalValue_eq _ _ _).symm
-  · rw [measureReal_congr Ioc_ae_eq_Icc, intervalValue_eq, FiniteMeasure.measureReal_eq_coe_coeFn]
+  · exact coe_val_Ioc v _ _
 
 /-- Every point of the first set is strictly to the left of every point of the second. -/
 public def Before (s t : Set UnitI) : Prop := ∀ x ∈ s, ∀ y ∈ t, x < y
@@ -110,8 +110,7 @@ public def drop (c : Component) (z : Icc c.left c.right) : Component :=
 public theorem before_take_drop (c : Component) (z : Icc c.left c.right) :
     Before (c.take z).carrier (c.drop z).carrier := by
   intro x hx y hy
-  have hr : (z : UnitI) < y := hy.1
-  cases h : c.closedLeft <;> simp [Component.carrier, take, h] at hx <;> exact hx.2.trans_lt hr
+  exact (Component.mem_carrier.mp hx).2.trans_lt hy.1
 
 end Component
 
@@ -140,12 +139,21 @@ public def suffix {cs} (cut : PrefixCut cs) : List Component :=
     (skip c k).suffix = k.suffix := by rfl
 @[simp] public theorem suffix_split (c cs z) : (split c cs z).suffix = c.drop z :: cs := by rfl
 
+@[simp] public theorem prefix_nil (k : PrefixCut []) : k.prefix = [] := by cases k; rfl
+@[simp] public theorem suffix_nil (k : PrefixCut []) : k.suffix = [] := by cases k; rfl
+
 @[simp] public theorem carrier_prefix_union_suffix {cs} (k : PrefixCut cs) :
     carrier k.prefix ∪ carrier k.suffix = carrier cs := by
   induction k with
   | start => simp [PrefixCut.prefix, suffix]
   | skip c k ih => simpa [PrefixCut.prefix, suffix, union_assoc] using congrArg (c.carrier ∪ ·) ih
   | split c cs z => simp [PrefixCut.prefix, suffix, ← union_assoc]
+
+public theorem carrier_prefix_subset {cs} (k : PrefixCut cs) : carrier k.prefix ⊆ carrier cs :=
+  k.carrier_prefix_union_suffix ▸ subset_union_left
+
+public theorem carrier_suffix_subset {cs} (k : PrefixCut cs) : carrier k.suffix ⊆ carrier cs :=
+  k.carrier_prefix_union_suffix ▸ subset_union_right
 
 private theorem carrier_append (cs ds : List Component) :
     carrier (cs ++ ds) = carrier cs ∪ carrier ds := by
@@ -194,6 +202,13 @@ public theorem before_prefix_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) :
 
 public theorem disjoint_prefix_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) :
     Disjoint (carrier k.prefix) (carrier k.suffix) := (k.before_prefix_suffix hs).disjoint
+
+/-- The two sides of an ordered cut conserve each agent's physical value. -/
+public theorem measureReal_prefix_add_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs)
+    (μ : Measure UnitI) [IsFiniteMeasure μ] :
+    μ.real (carrier k.prefix) + μ.real (carrier k.suffix) = μ.real (carrier cs) := by
+  rw [← measureReal_union (k.disjoint_prefix_suffix hs) (measurableSet_carrier _),
+    k.carrier_prefix_union_suffix]
 
 end PrefixCut
 end EnvyFreeCake.Residue

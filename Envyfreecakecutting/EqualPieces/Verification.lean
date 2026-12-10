@@ -25,6 +25,13 @@ public theorem physicalLength_nonneg (cs : List Component) : 0 ≤ physicalLengt
   | nil => simp
   | cons c cs ih => exact physicalLength_cons c cs ▸ add_nonneg (sub_nonneg.mpr c.le) ih
 
+public theorem PrefixCut.physicalLength_prefix_add_suffix {cs} (cut : PrefixCut cs) :
+    physicalLength cut.prefix + physicalLength cut.suffix = physicalLength cs := by
+  induction cut with
+  | start => simp
+  | skip c k ih => simp [add_assoc, ih]
+  | split c cs z => simp; ring
+
 end EnvyFreeCake.Residue
 
 namespace EnvyFreeCake.EqualPieces
@@ -50,13 +57,6 @@ private theorem partition_cons {cs} (hc : Ordered cs) (cut : PrefixCut cs)
   · simpa [pairwise_fin_succ_iff] using And.intro (fun i ↦ (hd i).symm) (And.intro hd h.disjoint)
   · rw [iUnion_fin_add_one_eq_iUnion_succ]
     simp [Function.comp_def, h.covers]
-
-private theorem length_conservation {cs} (cut : PrefixCut cs) :
-    physicalLength cut.prefix + physicalLength cut.suffix = physicalLength cs := by
-  induction cut with
-  | start => simp [physicalLength_nil]
-  | skip c k ih => simp [physicalLength_cons, add_assoc, ih]
-  | split c cs z => simp [physicalLength_cons, physicalLength_nil]; ring
 
 private theorem lengthCut_prefix {cs : List Component} {t : ℝ} (ht : 0 ≤ t)
     (hmax : t ≤ physicalLength cs) : physicalLength (lengthCut cs t).prefix = t := by
@@ -139,13 +139,13 @@ public theorem physicalLength_equalPieces_of_zero (hz : (cs.map cache).sum = 0) 
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simp only [equalPieces, ite_eq_left hz, Nat.cast_succ]
   let share := physicalLength cs / ((k : ℝ) + 1)
-  apply mass_divide a (lengthStep share) physicalLength (fun _ _ ↦ True) share
-      (div_nonneg (physicalLength_nonneg cs) (by positivity)) _ k cs cache trivial _ i
+  have hshare : 0 ≤ share := div_nonneg (physicalLength_nonneg cs) (by positivity)
+  apply mass_divide a (lengthStep share) physicalLength (fun _ _ ↦ True) share hshare
+    _ k cs cache trivial _ i
   · intro ds row _ hmax
-    have hn : 0 ≤ share := div_nonneg (physicalLength_nonneg cs) (by positivity)
-    have hp := lengthCut_prefix hn hmax
+    have hp := lengthCut_prefix hshare hmax
     refine ⟨hp, ?_, trivial⟩
-    have hadd := length_conservation (lengthCut ds share)
+    have hadd := (lengthCut ds share).physicalLength_prefix_add_suffix
     change physicalLength (lengthCut ds share).suffix = _
     linarith
   · dsimp [share]
@@ -192,10 +192,9 @@ private theorem eval_length_division_nil (share : ℝ) (k : ℕ) :
   | succ k ih =>
     simp only [eval_divide_succ, lengthStep, lengthCut, Prog.eval_pure, PrefixCut.prefix_start,
       PrefixCut.suffix_start]
+    rw [ih]
     funext i
-    refine Fin.cases ?_ (fun j ↦ ?_) i
-    · rfl
-    · exact congrFun ih j
+    exact Fin.cases rfl (fun _ ↦ rfl) i
 
 /-- An empty input gives an empty component list to every label. -/
 @[simp] public theorem eval_equalPieces_nil :

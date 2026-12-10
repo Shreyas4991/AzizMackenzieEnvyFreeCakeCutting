@@ -52,7 +52,6 @@ public theorem measureReal_suffix_withinPrefix {cs : List Component} (outer : Pr
       (v.val : Measure UnitI).real (carrier inner.suffix) +
       (v.val : Measure UnitI).real (carrier outer.suffix) := by
   rw [carrier_suffix_withinPrefix, measureReal_union _ (measurableSet_carrier _)]
-  exact (outer.disjoint_prefix_suffix hs).mono_left
-    (inner.carrier_prefix_union_suffix ▸ subset_union_right)
+  exact (outer.disjoint_prefix_suffix hs).mono_left inner.carrier_suffix_subset
 
 end EnvyFreeCake.Residue.PrefixCut

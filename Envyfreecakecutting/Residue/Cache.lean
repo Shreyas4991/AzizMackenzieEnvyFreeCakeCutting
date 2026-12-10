@@ -22,7 +22,7 @@ variable (a : AllocInstance α UnitI) (agent : α)
 public theorem cacheCorrect_initCache (cs : List Component) :
     CacheCorrect (a.valFuns agent) Value[a, initCache agent cs] cs := by
   induction cs with
-  | nil => simp [cacheCorrect_iff]
+  | nil => simp
   | cons c cs ih =>
     simp only [initCache, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift, evalQuery_eval]
     rw [cacheCorrect_iff]
@@ -56,10 +56,7 @@ private theorem refreshCache_correct_at [NullSingletonClass ((a.valFuns agent).v
     obtain ⟨hh, ht⟩ := cacheCorrect_cons.mp hc
     apply ih ht
     simp only [prefix_skip, suffix_skip, List.cons_append, List.mem_cons] at hd
-    rcases hd with h | rfl | h
-    · exact Or.inl h
-    · exact Or.inl hh
-    · exact Or.inr h
+    grind only
   | split c cs z =>
     obtain ⟨hh, ht⟩ := cacheCorrect_cons.mp hc
     simp only [refreshCache, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift, evalQuery_eval]

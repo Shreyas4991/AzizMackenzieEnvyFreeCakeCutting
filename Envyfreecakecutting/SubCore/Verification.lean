@@ -36,9 +36,11 @@ private theorem favorite_spec (score : ι → SymbolicValue) :
   refine ⟨hc, fun label hl ↦ ⟨htop ▸ Finset.le_sup' score hl, fun he ↦ ?_⟩⟩
   exact Finset.min'_le favorites label (Finset.mem_filter.mpr ⟨hl, he.trans htop⟩)
 
-public theorem eval_oneAgent_mem :
+@[simp] public theorem eval_oneAgent_mem :
     Value[a, oneAgent agent cache pieces available h secondary] ∈ available :=
   (favorite_spec available h _).1
+
+grind_pattern eval_oneAgent_mem => Value[a, oneAgent agent cache pieces available h secondary]
 
 @[simp] public theorem eval_oneAgent_singleton (label : ι) :
     Value[a, oneAgent agent cache pieces {label} (Finset.singleton_nonempty label) secondary] = label :=
@@ -66,11 +68,8 @@ public theorem oneAgent_spec [NullSingletonClass ((a.valFuns agent).val : Measur
   have he l (hl : l ∈ available) : score l =
       toLex (((a.valFuns agent).val : Measure UnitI).real (carrier (pieces l)), secondary l) := by
     simp only [score, cachedScore, sum_cache_eq_measureReal _ (ho l hl) (hc l hl)]
-  have hrun : Value[a, oneAgent agent cache pieces available h secondary] =
-      favorite score available h := rfl
   obtain ⟨hchosen, hbest⟩ := favorite_spec available h score
-  rw [hrun]
-  dsimp only
+  simp only [oneAgent, Prog.eval_pure]
   intro label hl
   simpa only [he label hl, he _ hchosen] using hbest label hl
 
@@ -126,7 +125,7 @@ public theorem oneAgent_contract [NullSingletonClass ((a.valFuns agent).val : Me
       MeetsBenchmarks a benchmark {agent} assign ∧ HasWhole secondary {agent} assign := by
   dsimp only
   refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-  · simpa using eval_oneAgent_mem a agent cache pieces available h (secondary agent)
+  · simp
   · simp
   · intro i hi l hl _
     obtain rfl := Finset.mem_singleton.mp hi
@@ -190,11 +189,10 @@ public theorem insertIfFree_spec [NullSingletonClass ((a.valFuns agent).val : Me
   have he := eval_insertIfFree_of_notMem a agent cache pieces available h secondary agents assign hfree
   rw [hrun] at he
   cases Insertion.assigned.inj he
-  have hm : chosen ∈ available := eval_oneAgent_mem a agent cache pieces available h (secondary agent)
   have hbest (l) (hl : l ∈ available) : (Share.whole pieces secondary l).value a agent ≤
       (Share.whole pieces secondary chosen).value a agent := by
     simpa [chosen] using (oneAgent_spec a agent cache pieces available h (secondary agent) ho hc l hl).1
-  refine ⟨hneat.insert_whole hfresh hm hfree hbest hwhole, ?_, ?_⟩
+  refine ⟨hneat.insert_whole hfresh (eval_oneAgent_mem ..) hfree hbest hwhole, ?_, ?_⟩
   · apply meetsBenchmarks_iff.mpr
     intro i hi
     rcases Finset.mem_insert.mp hi with rfl | hi

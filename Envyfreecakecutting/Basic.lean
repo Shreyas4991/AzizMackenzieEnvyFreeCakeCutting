@@ -33,6 +33,11 @@ variable (v : ValFunction UnitI) {x y z : UnitI}
 /-- Express a prefix value in terms of the agent's finite measure. -/
 public theorem intervalValue_eq (x y : UnitI) : intervalValue v x y = v.val (Icc x y) := by rfl
 
+/-- Express the Robertson–Webb evaluation query in terms of interval value. -/
+public theorem evalQuery_eval {α : Type} (a : AllocInstance α UnitI) (agent : α) (x y : UnitI) :
+    (RobertsonWebbModel a).evalQuery (.eval agent x y) = intervalValue (a.valFuns agent) x y :=
+  (intervalValue_eq _ x y).symm
+
 @[simp, grind =]
 public theorem intervalValue_of_lt (h : y < x) : intervalValue v x y = 0 := by
   simp [intervalValue, Icc_eq_empty_of_lt h, FiniteMeasure.coeFn_def]
@@ -50,6 +55,11 @@ variable [NullSingletonClass (v.val : Measure UnitI)]
 public theorem intervalValue_self (x : UnitI) : intervalValue v x x = 0 := by
   simp [intervalValue, FiniteMeasure.coeFn_def]
 
+/-- Opening the left endpoint preserves interval value for atomless valuations. -/
+public theorem coe_val_Ioc (x y : UnitI) : (v.val (Ioc x y) : ℝ) = intervalValue v x y := by
+  change (v.val : Measure UnitI).real (Ioc x y) = _
+  rw [measureReal_congr Ioc_ae_eq_Icc, intervalValue_eq, FiniteMeasure.measureReal_eq_coe_coeFn]
+
 /-- Adjacent closed intervals count their shared endpoint only at value zero. -/
 @[simp]
 public theorem intervalValue_add_intervalValue (hxy : x ≤ y) (hyz : y ≤ z) :
@@ -57,7 +67,7 @@ public theorem intervalValue_add_intervalValue (hxy : x ≤ y) (hyz : y ≤ z) :
   let μ : Measure UnitI := v.val
   change μ.real (Icc x y) + μ.real (Icc y z) = μ.real (Icc x z)
   have hd : Disjoint (Icc x y) (Ioc y z) :=
-    Set.disjoint_left.mpr fun _ hp hq ↦ hq.1.not_ge hp.2
+    (Iic_disjoint_Ioc le_rfl).mono_left Icc_subset_Iic_self
   rw [← Icc_union_Ioc_eq_Icc hxy hyz, measureReal_union hd measurableSet_Ioc,
     measureReal_congr Ioc_ae_eq_Icc]
 

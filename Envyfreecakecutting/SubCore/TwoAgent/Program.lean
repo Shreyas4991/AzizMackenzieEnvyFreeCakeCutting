@@ -164,9 +164,7 @@ public noncomputable def run (holder agent : α) (agents : Finset α) (cache : �
   match ← insertIfFree agent cache pieces available nonempty (fun _ _ ↦ [1]) {holder} assignment with
   | .assigned assign => return .free assign
   | .contested label =>
-    have other : (available.erase label).Nonempty := by
-      obtain ⟨l, hl, hne⟩ := Finset.exists_mem_ne h label
-      exact ⟨l, Finset.mem_erase.mpr ⟨hne, hl⟩⟩
+    have other := (Finset.one_lt_card_iff_nontrivial.mp h).erase_nonempty (a := label)
     let result ← contested holder agent agents cache pieces label available other
     return .resolved label result
 

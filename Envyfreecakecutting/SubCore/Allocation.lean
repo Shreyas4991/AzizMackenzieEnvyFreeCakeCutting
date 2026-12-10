@@ -76,6 +76,12 @@ public theorem meetsBenchmarks_iff {a : AllocInstance α UnitI} {benchmark : α 
     MeetsBenchmarks a benchmark agents assign ↔
       ∀ i ∈ agents, benchmark i ≤ (assign i).value a i := by rfl
 
+/-- An allocation that meets each holder's benchmark also meets any lower benchmarks. -/
+public theorem MeetsBenchmarks.mono {a : AllocInstance α UnitI} {b c : α → SymbolicValue}
+    {agents : Finset α} {assign : α → Share α pieces} (h : MeetsBenchmarks a b agents assign)
+    (hle : ∀ i ∈ agents, c i ≤ b i) : MeetsBenchmarks a c agents assign :=
+  fun i hi ↦ (hle i hi).trans (h i hi)
+
 public theorem hasWhole_iff {secondary : α → ι → List ℚ} {agents : Finset α}
     {assign : α → Share α pieces} :
     HasWhole secondary agents assign ↔
@@ -87,26 +93,27 @@ variable [DecidableEq ι]
 public def occupied (agents : Finset α) (assign : α → Share α pieces) : Finset ι :=
   agents.image fun agent ↦ (assign agent).label
 
-@[simp, grind =] public theorem mem_occupied {agents : Finset α} {assign : α → Share α pieces}
+public theorem mem_occupied {agents : Finset α} {assign : α → Share α pieces}
     {label : ι} : label ∈ occupied agents assign ↔ ∃ agent ∈ agents, (assign agent).label = label :=
   Finset.mem_image
+
+@[simp] public theorem occupied_singleton (agent : α) (assign : α → Share α pieces) :
+    occupied {agent} assign = {(assign agent).label} := by simp [occupied]
+
+public theorem label_mem_occupied {agents : Finset α} (assign : α → Share α pieces)
+    {i : α} (hi : i ∈ agents) : (assign i).label ∈ occupied agents assign :=
+  mem_occupied.mpr ⟨i, hi, rfl⟩
 
 @[simp] public theorem occupied_insert_update [DecidableEq α] {agent : α} {agents : Finset α}
     (hfresh : agent ∉ agents) (assign : α → Share α pieces) (share : Share α pieces) :
     occupied (insert agent agents) (Function.update assign agent share) =
       insert share.label (occupied agents assign) := by
-  ext label
-  simp only [mem_occupied, Finset.mem_insert]
-  constructor
-  · rintro ⟨i, hi | hi, he⟩
-    · subst i
-      exact Or.inl (by simpa using he.symm)
-    · have hne : i ≠ agent := fun he ↦ hfresh (he ▸ hi)
-      exact Or.inr ⟨i, hi, by simpa [hne] using he⟩
-  · rintro (rfl | ⟨i, hi, he⟩)
-    · exact ⟨agent, Or.inl rfl, by simp⟩
-    · have hne : i ≠ agent := fun he ↦ hfresh (he ▸ hi)
-      exact ⟨i, Or.inr hi, by simpa [hne] using he⟩
+  simp only [occupied, Finset.image_insert, Function.update_self]
+  congr 1
+  apply Finset.image_congr
+  intro i hi
+  have hne : i ≠ agent := fun he ↦ hfresh (he ▸ hi)
+  simp [hne]
 
 /-- More input labels than holders guarantees an unallocated label (Definition 3.1(ii)). -/
 public theorem exists_unallocated {agents : Finset α} (assign : α → Share α pieces)
@@ -138,22 +145,16 @@ public theorem Neat.insert_whole [DecidableEq α] {a : AllocInstance α UnitI}
     Neat a secondary available (insert agent agents)
       (Function.update assign agent (Share.whole pieces secondary chosen)) := by
   have old {i} (hi : i ∈ agents) : i ≠ agent := fun he ↦ hfresh (he ▸ hi)
-  have hne {i} (hi : i ∈ agents) : (assign i).label ≠ chosen :=
-    fun he ↦ hfree (mem_occupied.mpr ⟨i, hi, he⟩)
   constructor
   · intro i hi
     rcases Finset.mem_insert.mp hi with rfl | hi
     · simpa using hm
     · simpa [old hi] using hneat.label_mem i hi
-  · intro i hi j hj he
-    rcases Finset.mem_insert.mp hi with hiNew | hiOld <;>
-      rcases Finset.mem_insert.mp hj with hjNew | hjOld
-    · exact hiNew.trans hjNew.symm
-    · subst i
-      exact False.elim (hne hjOld (by simpa [old hjOld] using he.symm))
-    · subst j
-      exact False.elim (hne hiOld (by simpa [old hiOld] using he))
-    · exact hneat.distinct hiOld hjOld (by simpa [old hiOld, old hjOld] using he)
+  · rw [Finset.coe_insert, Set.injOn_insert hfresh]
+    constructor
+    · exact hneat.distinct.congr (fun i hi ↦ by simp [old hi])
+    · rintro ⟨i, hi, he⟩
+      exact hfree (mem_occupied.mpr ⟨i, hi, by simpa [old hi] using he⟩)
   · intro i hi l hl hunused
     rcases Finset.mem_insert.mp hi with rfl | hi
     · simpa using hbest l hl

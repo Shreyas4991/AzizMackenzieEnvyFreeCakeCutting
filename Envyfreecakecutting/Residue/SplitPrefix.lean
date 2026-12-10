@@ -30,10 +30,11 @@ public def CacheCorrect (v : ValFunction UnitI) (cache : Component → ℝ)
 public theorem cacheCorrect_iff {v cache cs} : CacheCorrect v cache cs ↔
     ∀ c ∈ cs, cache c = intervalValue v c.left c.right := by rfl
 
+@[simp] public theorem cacheCorrect_nil {v cache} : CacheCorrect v cache [] := by simp [CacheCorrect]
+
 @[simp] public theorem cacheCorrect_append {v cache xs ys} :
     CacheCorrect v cache (xs ++ ys) ↔ CacheCorrect v cache xs ∧ CacheCorrect v cache ys := by
-  simp only [CacheCorrect, List.mem_append]
-  grind
+  simp [CacheCorrect, or_imp, forall_and]
 
 @[simp] public theorem cacheCorrect_cons {v cache c cs} :
     CacheCorrect v cache (c :: cs) ↔
@@ -81,25 +82,22 @@ public theorem measureReal_prefix_splitPrefix
     · simp [splitPrefix, le_antisymm hzero ht]
     by_cases hlt : target < cache c
     · let z := Value[a, cutWithin agent c.left c.right target]
-      have hz : z ∈ Icc c.left c.right := eval_cutWithin_mem a agent c.le target
-      have hproj : (projIcc c.left c.right c.le z : UnitI) = z := by
-        simp [coe_projIcc, min_eq_right hz.2, max_eq_right hz.1]
       simp only [splitPrefix, ite_eq_right hzero, ite_eq_left hlt, Prog.eval_bind, Prog.eval_pure,
         PrefixCut.prefix_split, carrier_cons, carrier_nil, union_empty]
-      rw [Component.measureReal_carrier _ v, Component.take_left, Component.take_right, hproj]
+      rw [Component.measureReal_carrier _ v, Component.take_left, Component.take_right,
+        projIcc_of_mem c.le (eval_cutWithin_mem a agent c.le target)]
       exact intervalValue_eval_cutWithin a agent c.le ht (hval ▸ hlt.le)
     by_cases heq : target = cache c
     · simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_left heq, Prog.eval_pure,
         PrefixCut.prefix_skip, PrefixCut.prefix_start, carrier_cons, carrier_nil, union_empty]
       exact hmass.trans heq.symm
     let k := Value[a, splitPrefix agent cache cs (target - cache c)]
-    have hsub : carrier k.prefix ⊆ carrier cs :=
-      k.carrier_prefix_union_suffix ▸ subset_union_left
     have htail : μ.real (carrier k.prefix) = target - cache c :=
       ih hs hc (by linarith) (by linarith)
     simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_right heq,
       Prog.eval_bind, Prog.eval_pure, PrefixCut.prefix_skip, carrier_cons]
-    rw [measureReal_union (hb.disjoint.mono_right hsub) (measurableSet_carrier _), hmass, htail]
+    rw [measureReal_union (hb.disjoint.mono_right k.carrier_prefix_subset) (measurableSet_carrier _),
+      hmass, htail]
     ring
 
 /-- The suffix retains exactly the original value less the value assigned to the prefix. -/
@@ -111,10 +109,10 @@ public theorem measureReal_suffix_splitPrefix
     ((a.valFuns agent).val : Measure UnitI).real
       (carrier Value[a, splitPrefix agent cache cs target].suffix) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) - target := by
-  let k := Value[a, splitPrefix agent cache cs target]
-  rw [← k.carrier_prefix_union_suffix, measureReal_union (k.disjoint_prefix_suffix hs)
-    (measurableSet_carrier k.suffix), measureReal_prefix_splitPrefix a agent cache hs hc ht hmax]
-  ring
+  have hadd := (Value[a, splitPrefix agent cache cs target]).measureReal_prefix_add_suffix hs
+    ((a.valFuns agent).val : Measure UnitI)
+  rw [measureReal_prefix_splitPrefix a agent cache hs hc ht hmax] at hadd
+  linarith
 
 namespace PrefixCut
 
@@ -130,10 +128,12 @@ public def hasSplit {cs} (cut : PrefixCut cs) : Bool :=
     (skip c k).hasSplit = k.hasSplit := by rfl
 @[simp] public theorem hasSplit_split (c cs z) : (split c cs z).hasSplit = true := by rfl
 
+@[simp] public theorem hasSplit_nil (cut : PrefixCut []) : cut.hasSplit = false := by cases cut; rfl
+
 end PrefixCut
 
 /-- The scan uses no evaluations, and charges exactly one mark when it splits a component. -/
-@[simp] public theorem time_splitPrefix (cs : List Component) (target : ℝ) :
+public theorem time_splitPrefix (cs : List Component) (target : ℝ) :
     Complexity[a, splitPrefix agent cache cs target] =
       ⟨0, if Value[a, splitPrefix agent cache cs target].hasSplit
         then 1 else 0⟩ := by
@@ -165,17 +165,15 @@ public theorem time_splitPrefix_boundary (xs ys : List Component)
   induction xs with
   | nil => simp
   | cons c cs ih =>
-    have htail : ∀ d ∈ cs, 0 ≤ cache d := fun d hd ↦ hn d (List.mem_cons_of_mem _ hd)
-    have hsum : 0 ≤ (cs.map cache).sum := List.sum_nonneg fun r hr ↦ by
-      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hr
-      exact htail d hd
+    simp only [List.forall_mem_cons] at hn
+    have hsum : 0 ≤ (cs.map cache).sum := List.sum_nonneg (by simpa using hn.2)
     simp only [List.cons_append, List.map_cons, List.sum_cons, splitPrefix]
     split
     · exact Prog.time_pure _ _
     rw [ite_eq_right (not_lt.mpr (le_add_of_nonneg_right hsum))]
     split
     · exact Prog.time_pure _ _
-    simpa only [Prog.time_bind, Prog.time_pure, add_zero, add_sub_cancel_left] using ih htail
+    simpa only [Prog.time_bind, Prog.time_pure, add_zero, add_sub_cancel_left] using ih hn.2
 
 /-- A target strictly inside a component's cached value costs one mark, even after a gap. -/
 public theorem time_splitPrefix_interior (xs : List Component) (c : Component) (ys : List Component)
@@ -184,15 +182,13 @@ public theorem time_splitPrefix_interior (xs : List Component) (c : Component) (
   induction xs with
   | nil => simp [splitPrefix, ht.not_ge, ht.ne', hlt]
   | cons d ds ih =>
-    have htail : ∀ e ∈ ds, 0 ≤ cache e := fun e he ↦ hn e (List.mem_cons_of_mem _ he)
-    have hsum : 0 ≤ (ds.map cache).sum := List.sum_nonneg fun r hr ↦ by
-      obtain ⟨e, he, rfl⟩ := List.mem_map.mp hr
-      exact htail e he
+    simp only [List.forall_mem_cons] at hn
+    have hsum : 0 ≤ (ds.map cache).sum := List.sum_nonneg (by simpa using hn.2)
     have hpos : 0 < cache d + ((ds.map cache).sum + t) :=
-      add_pos_of_nonneg_of_pos (hn d List.mem_cons_self) (add_pos_of_nonneg_of_pos hsum ht)
+      add_pos_of_nonneg_of_pos (hn.1) (add_pos_of_nonneg_of_pos hsum ht)
     have hgt : cache d < cache d + ((ds.map cache).sum + t) := by linarith
     simp only [List.cons_append, List.map_cons, List.sum_cons, add_assoc, splitPrefix,
       ite_eq_right hpos.not_ge, ite_eq_right hgt.not_gt, ite_eq_right hgt.ne',
-      add_sub_cancel_left, Prog.time_bind, Prog.time_pure, add_zero, ih htail]
+      add_sub_cancel_left, Prog.time_bind, Prog.time_pure, add_zero, ih hn.2]
 
 end EnvyFreeCake.Residue

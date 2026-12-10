@@ -21,23 +21,11 @@ public def extend (x : SymbolicValue) (q : ℚ) : SymbolicValue :=
 @[simp] public theorem secondary_extend (x : SymbolicValue) (q : ℚ) :
     (ofLex (extend x q)).2 = (ofLex x).2 ++ [q] := by rfl
 
-private theorem append_lt {xs ys : List ℚ} (hlen : xs.length = ys.length)
-    (hlt : xs < ys) (x y : ℚ) : xs ++ [x] < ys ++ [y] := by
-  induction xs generalizing ys with
-  | nil => cases ys <;> simp_all
-  | cons u us ih =>
-    cases ys with
-    | nil => simp at hlen
-    | cons v vs =>
-      cases hlt with
-      | rel h => exact List.Lex.rel h
-      | cons h => exact List.Lex.cons (ih (by simpa using hlen) h)
-
 public theorem extend_lt_extend {x y : SymbolicValue} (hd : (ofLex x).2.length = (ofLex y).2.length)
     (h : x < y) (p q : ℚ) : extend x p < extend y q := by
   rcases Prod.Lex.lt_iff.mp h with h | ⟨he, h⟩
   · exact Prod.Lex.lt_iff.mpr (Or.inl h)
-  · exact Prod.Lex.lt_iff.mpr (Or.inr ⟨he, append_lt hd h _ _⟩)
+  · exact Prod.Lex.lt_iff.mpr (Or.inr ⟨he, (List.append_lt_append_iff_of_length_eq hd).2 (Or.inl h)⟩)
 
 public theorem extend_le_extend {x y : SymbolicValue} (hd : (ofLex x).2.length = (ofLex y).2.length)
     (h : x ≤ y) (q : ℚ) : extend x q ≤ extend y q := by
@@ -123,7 +111,9 @@ public theorem between_spec {l u : SymbolicValue} (hd : (ofLex l).2.length = (of
     have hh : (List.zipWith (fun x y : ℚ ↦ (x + y) / 2) (ofLex l).2 (ofLex u).2).length =
         (ofLex l).2.length := by simp [List.length_zipWith, hd]
     constructor
-    · exact Prod.Lex.lt_iff.mpr (.inr ⟨hl, by simpa [between, extend, hu, hre] using append_lt hh.symm hm 0 0⟩)
-    · exact Prod.Lex.lt_iff.mpr (.inr ⟨hu, by simpa [between, extend, hu, hre] using append_lt (hh.trans hd) hn 0 0⟩)
+    · refine Prod.Lex.lt_iff.mpr (.inr ⟨hl, ?_⟩)
+      simpa [between, extend, hu, hre] using (List.append_right_lt_iff_of_length_eq [0] hh.symm).2 hm
+    · refine Prod.Lex.lt_iff.mpr (.inr ⟨hu, ?_⟩)
+      simpa [between, extend, hu, hre] using (List.append_right_lt_iff_of_length_eq [0] (hh.trans hd)).2 hn
 
 end EnvyFreeCake.SubCore.SymbolicValue

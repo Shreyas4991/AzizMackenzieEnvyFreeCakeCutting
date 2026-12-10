@@ -18,9 +18,7 @@ namespace CutAndChoose
 private def allocation (x z y : UnitI) (leftOwner : Fin 2) : Alloc (Fin 2) UnitI where
   alloc i := if i = leftOwner then Icc x z else Ioc z y
   allocMeasurable i := by
-    split
-    · exact measurableSet_Icc
-    · exact measurableSet_Ioc
+    split <;> measurability
 
 /-- At the given cut, `agent` compares the two shares. The cut point belongs to the left. -/
 public noncomputable def choose (x z y : UnitI) (agent : Fin 2 := 1) :

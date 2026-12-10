@@ -43,12 +43,6 @@ public theorem eval_cutWithin_mem {x y : UnitI} (hxy : x ≤ y) (t : ℝ) :
 
 grind_pattern eval_cutWithin_mem => Value[a, cutWithin agent x y t]
 
-/-- Rewrite a raw interval evaluation in terms of the valuation API. -/
-@[simp, grind =]
-public theorem evalQuery_eval (x y : UnitI) :
-    (RobertsonWebbModel a).evalQuery (.eval agent x y) = intervalValue (a.valFuns agent) x y :=
-  (intervalValue_eq _ x y).symm
-
 @[simp]
 public theorem time_cutWithin (x y : UnitI) (t : ℝ) :
     Complexity[a, cutWithin agent x y t] =
@@ -63,13 +57,6 @@ private theorem intervalValue_mark_of_exists {x : UnitI} {t : ℝ}
   simp only [intervalValue_eq] at h ⊢
   simpa only [RobertsonWebbModel, dite_eq_left h] using h.choose_spec
 
-/-- Clipping any exact mark preserves a feasible target, including on value plateaus. -/
-private theorem intervalValue_clip_of_eq (v : ValFunction UnitI)
-    {x y z : UnitI} {t : ℝ}
-    (hz : intervalValue v x z = t) (hty : t ≤ intervalValue v x y) :
-    intervalValue v x (min z y) = t := by
-  rw [(monotone_intervalValue v x).map_min, hz, min_eq_left hty]
-
 /-- A feasible bounded cut realizes the requested prefix value. -/
 @[simp, grind =]
 public theorem intervalValue_eval_cutWithin
@@ -81,6 +68,15 @@ public theorem intervalValue_eval_cutWithin
   · simp [ht₀]
   obtain ⟨z, -, hz⟩ := exists_intervalValue_eq _ hxy ht hty
   simp only [cutWithin, ite_eq_right ht₀, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift]
-  exact intervalValue_clip_of_eq _ (intervalValue_mark_of_exists a agent ⟨z, hz⟩) hty
+  rw [(monotone_intervalValue _ x).map_min, intervalValue_mark_of_exists a agent ⟨z, hz⟩, min_eq_left hty]
+
+/-- The suffix after a feasible cut has the complementary value, including on plateaus. -/
+public theorem intervalValue_cutWithin_right [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
+    {x y : UnitI} {t : ℝ} (hxy : x ≤ y) (ht : 0 ≤ t) (hmax : t ≤ intervalValue (a.valFuns agent) x y) :
+    intervalValue (a.valFuns agent) Value[a, cutWithin agent x y t] y =
+      intervalValue (a.valFuns agent) x y - t := by
+  obtain ⟨hx, hy⟩ := eval_cutWithin_mem a agent hxy t
+  linarith [intervalValue_add_intervalValue (a.valFuns agent) hx hy,
+    intervalValue_eval_cutWithin a agent hxy ht hmax]
 
 end EnvyFreeCake
