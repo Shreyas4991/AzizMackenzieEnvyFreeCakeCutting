@@ -73,8 +73,13 @@ private theorem iterate_cons (agent : Fin n) (rest : List (Fin n))
   · apply bind_congr
     rintro (_ | tail) <;> rfl
 
+/-- Give every agent a block of the same number of consecutive turns as cutter. -/
+public def cutterBlocks (n block : ℕ) : List (Fin n) :=
+  (List.finRange n).flatMap (List.replicate block)
+
 /-- Starting with the whole cake, give each agent one turn as cutter. -/
-public noncomputable def run (n : ℕ) : Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+public noncomputable def run (n : ℕ) :
+    Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
   let cache ← initRows (List.finRange n) [Component.whole]
   iterate (List.finRange n) cache [Component.whole]
 

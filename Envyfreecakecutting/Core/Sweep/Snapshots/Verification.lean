@@ -6,7 +6,8 @@ Authors: Shreyas Srinivas
 module
 
 public import Envyfreecakecutting.Core.Sweep.Snapshots.Program
-public import Envyfreecakecutting.Basic
+public import Envyfreecakecutting.Core.Sweep.Verification
+public import Envyfreecakecutting.Core.Verification
 import all Envyfreecakecutting.Core.Sweep.Snapshots.Program
 import all Envyfreecakecutting.Core.Sweep.Program
 
@@ -138,5 +139,37 @@ public theorem lookup_snapshot {before after : List (Fin n)} {agent : Fin n}
       by_cases hk : firstRound ∈ keep <;>
       simpa [save, hk, List.lookup_cons, beq_false_of_ne later, iterate_cons, hr, hm, combine]
         using lookup
+
+/-- Each saved round is a valid Core allocation, and its residue contains the final residue. -/
+public theorem snapshot_spec [∀ i, MeasureTheory.NullSingletonClass
+    ((a.valFuns i).val : MeasureTheory.Measure UnitI)]
+    (ordered : Ordered cs) (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs)
+    (exec : Value[a, iterateWithSnapshots keep cutters cache cs firstRound] = some result)
+    {j : ℕ} {r : Core.Result n} (mem : (j, r) ∈ result.snapshots) :
+    ∃ i ds, Core.IsAllocation a i ds r ∧ carrier result.final.residue ⊆ carrier r.residue := by
+  induction cutters generalizing cache cs firstRound result with
+  | nil =>
+    obtain rfl : WithSnapshots.mk (start cache cs) [] = result := by simpa [record_nil] using exec
+    contradiction
+  | cons i rest ih =>
+    obtain ⟨step, tail, hs, ht, rfl⟩ := exists_round_tail exec
+    obtain ⟨other, hx, spec⟩ := Core.run_spec a i cache cs ordered cached
+    have same : other = step := Option.some.inj (hx.symm.trans hs)
+    subst other
+    have mem' : (j, r) = (firstRound, step) ∨ (j, r) ∈ tail.snapshots := by
+      by_cases hk : firstRound ∈ keep <;> simpa [save, hk] using
+        (show (j, r) = (firstRound, step) ∨
+          (j, r) ∈ (save keep (i, firstRound) step tail).snapshots from Or.inr mem)
+    have residue : (save keep (i, firstRound) step tail).final.residue = tail.final.residue := rfl
+    rw [residue]
+    rcases mem' with eq | later
+    · obtain ⟨_, e⟩ := Prod.mk.inj eq
+      subst r
+      obtain ⟨_, h, s⟩ := iterate_spec rest step.history.cache step.residue spec.ordered spec.cached
+      have hh := congrArg (fun prog ↦ Value[a, prog])
+        (map_final_iterateWithSnapshots keep rest step.history.cache step.residue (firstRound + 1))
+      simp only [Prog.eval_map, ht, Option.map_some, h, Option.some.injEq] at hh
+      exact ⟨i, cs, spec, hh.symm ▸ s.residue_subset⟩
+    · exact ih spec.ordered spec.cached ht later
 
 end EnvyFreeCake.Core.Sweep

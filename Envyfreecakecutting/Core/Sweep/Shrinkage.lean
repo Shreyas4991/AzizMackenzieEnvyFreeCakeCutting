@@ -23,6 +23,23 @@ open Algolean.Algorithms MeasureTheory Residue Set
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
+@[simp] public theorem length_cutterBlocks (block : ℕ) :
+    (cutterBlocks n block).length = n * block := by
+  simp [cutterBlocks, List.length_flatMap]
+
+@[simp] public theorem count_cutterBlocks (block : ℕ) (agent : Fin n) :
+    (cutterBlocks n block).count agent = block := by
+  have count (agents : List (Fin n)) :
+      (agents.flatMap (List.replicate block)).count agent = agents.count agent * block := by
+    induction agents with
+    | nil => simp
+    | cons i agents ih =>
+      by_cases h : i = agent
+      · subst i
+        simp [ih, Nat.add_mul, Nat.add_comm]
+      · simp [List.count_cons_of_ne h, List.count_replicate, h, ih]
+  simp [cutterBlocks, count, List.count_finRange]
+
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
 /-- The cutter's bound depends only on how many turns they took, even with other cutters

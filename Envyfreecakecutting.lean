@@ -9,6 +9,16 @@ public import Envyfreecakecutting.ConnectedPieces.Loop.Verification
 public import Envyfreecakecutting.ConnectedPieces.Loop.Complexity
 public import Envyfreecakecutting.ConnectedPieces.Complexity
 public import Envyfreecakecutting.ConnectedPieces.Verification
+public import Envyfreecakecutting.Extraction.Partition
+public import Envyfreecakecutting.Extraction.Complexity
+public import Envyfreecakecutting.Discrepancy.Separation
+public import Envyfreecakecutting.Discrepancy.Complexity
+public import Envyfreecakecutting.Extraction.AttemptVerification
+public import Envyfreecakecutting.GoLeft.Attachment
+public import Envyfreecakecutting.GoLeft.WorkingSet
+public import Envyfreecakecutting.GoLeft.Selection
+public import Envyfreecakecutting.GoLeft.Complexity
+public import Envyfreecakecutting.GoLeft.Amplification
 public import Envyfreecakecutting.Allocation.Domination
 public import Envyfreecakecutting.Core.Sweep.Snapshots.Verification
 public import Envyfreecakecutting.Core.Sweep.Bonus

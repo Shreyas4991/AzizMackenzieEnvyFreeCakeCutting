@@ -89,9 +89,13 @@ disjointness is a separate obligation, including at the endpoints.
    A sweep can keep selected rounds, numbered from one, with their awards and recorded values.
    Looking up a kept round recovers its Core result. Saving it costs no extra queries.
    [Saved rounds](Envyfreecakecutting/Core/Sweep/Snapshots/Verification.lean)
-   The next steps are extraction, Discrepancy and GoLeft.
-   Each routine must account for every allocated or returned piece. Prove the progress statement
-   that yields a proper agent subset and bound the queries used to reach it.
+   [Extraction](Envyfreecakecutting/Extraction/AttemptVerification.lean) uses these rounds to
+   mark strips. A disputed strip triggers Discrepancy, which either finds two nonempty groups
+   or identifies a saved bonus that is now large enough to retry.
+   [GoLeft](Envyfreecakecutting/GoLeft/Program.lean) selects matching rounds and exchanges awards.
+   The [attachment proof](Envyfreecakecutting/GoLeft/Attachment.lean) bounds the change in each
+   agent's advantage at one exchange. The proof that the final physical allocation gives
+   domination still needs to connect these bounds across all the exchanges.
 5. **Main and its bound (§4).** Supply verified protocols for the one- through four-agent base
    cases, including the four-agent protocol called by Main. Compose the routines by induction
    on agent count. Solve the cost recurrences separately and apply them to the cost of the same
