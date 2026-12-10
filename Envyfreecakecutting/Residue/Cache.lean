@@ -79,6 +79,15 @@ public theorem cacheCorrect_refreshCache [NullSingletonClass ((a.valFuns agent).
       (k.prefix ++ k.suffix) :=
   cacheCorrect_iff.mpr fun d hd ↦ refreshCache_correct_at a agent k cache hc d (Or.inr hd)
 
+/-- Subdividing one component preserves every already correct entry of the cache. -/
+public theorem cacheCorrect_refreshCache_of_cacheCorrect
+    [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
+    (hc : CacheCorrect (a.valFuns agent) cache cs) {ds : List Component}
+    (hd : CacheCorrect (a.valFuns agent) cache ds) :
+    CacheCorrect (a.valFuns agent) Value[a, k.refreshCache agent cache] ds :=
+  cacheCorrect_iff.mpr fun d h ↦ refreshCache_correct_at a agent k cache hc d
+    (Or.inl (cacheCorrect_iff.mp hd d h))
+
 @[simp] public theorem time_refreshCache :
     Complexity[a, k.refreshCache agent cache] =
       ⟨if k.hasSplit then 1 else 0, 0⟩ := by
