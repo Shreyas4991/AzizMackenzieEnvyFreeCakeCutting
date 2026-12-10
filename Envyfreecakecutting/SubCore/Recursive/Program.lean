@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.History
@@ -28,7 +33,8 @@ public def Result.share (r : Result α ι) (agent : α) : Option (ι × List Com
   let e ← r.awards.lookup agent
   return (e.label, r.history.suffix e)
 
-private def reserved (awards : List (α × Entry ι)) (e : Entry ι) : Bool :=
+/-- Test whether a previous award uses the given label. -/
+public def reserved (awards : List (α × Entry ι)) (e : Entry ι) : Bool :=
   awards.any fun p ↦ p.2.label = e.label
 
 /-- All eligible agent–piece pairs in a contested round. Targets are stored before
@@ -89,11 +95,13 @@ private noncomputable def grow (players : List α) (contested : List (Entry ι))
     match outside agent with
     | none => return none
     | some e =>
-      match ← child winners (smaller (i := agent) (by simp [hs])) margins benchmark (history.record matched) with
+      match ← child winners (smaller (i := agent) (by simp [hs])) margins benchmark
+        (history.record matched) with
       | none => return none
       | some r => return some { r with awards := r.awards ++ [(agent, e)] }
   | i :: j :: tail =>
-    match ← child winners (smaller (i := i) (by simp [hs])) margins benchmark (history.record matched) with
+    match ← child winners (smaller (i := i) (by simp [hs])) margins benchmark
+      (history.record matched) with
     | none => return none
     | some r =>
       match contested.find? (fun e ↦ !reserved r.awards e) with
@@ -111,7 +119,8 @@ private noncomputable def grow (players : List α) (contested : List (Entry ι))
 termination_by outsiders.length
 decreasing_by simp [hs, List.length_erase_of_mem hm]
 
-private noncomputable def contest (observers : Finset α) (players : List α) (available : List (Entry ι))
+private noncomputable def contest (observers : Finset α) (players : List α)
+    (available : List (Entry ι))
     (benchmark : α → SymbolicValue) (prev : Result α ι)
     (child : SmallerCalls α ι players.length) :
     Prog (RobertsonWebbQuery α) (Option (Result α ι)) := do
@@ -130,7 +139,8 @@ private noncomputable def contest (observers : Finset α) (players : List α) (a
     let leaders := contested.filterMap (rightmost marks)
     let matched := players.filterMap fun i ↦ (leaders.lookup i).map (i, ·)
     let outsiders := players.filter fun i ↦ (leaders.lookup i).isNone
-    grow players contested marks outside child outsiders (fun _ hx ↦ List.mem_of_mem_filter hx) matched target next
+    grow players contested marks outside child outsiders (fun _ hx ↦
+      List.mem_of_mem_filter hx) matched target next
 
 /-- Insert agents in launch order using their saved favorites. The recursive callback
 is invoked only by a contested round. -/
@@ -146,23 +156,27 @@ private noncomputable def insertAgents (observers : Finset α) (available : List
     | none => return none
     | some e =>
       let players := holders ++ [agent]
-      have bound : players.length + rest.length ≤ n := by simpa [players, Nat.add_assoc, Nat.add_comm,
+      have bound : players.length + rest.length ≤
+          n := by simpa [players, Nat.add_assoc, Nat.add_comm,
         Nat.add_left_comm] using hn
       match reserved prev.awards e with
       | false =>
         insertAgents observers available benchmark favorite child players rest bound
           { prev with awards := prev.awards ++ [(agent, e)] }
       | true =>
-        match ← contest observers players available benchmark prev (fun group h ↦ child group (by omega)) with
+        match ← contest observers players available benchmark prev (fun group h ↦
+          child group (by omega)) with
         | none => return none
-        | some next => insertAgents observers available benchmark favorite child players rest bound next
+        | some next =>
+          insertAgents observers available benchmark favorite child players rest bound next
 
 /-- A SubCore call at inherited margins and numerical benchmarks. An inconsistent
 history or an unavailable required witness is reported by `none`. -/
 public noncomputable def run (observers : Finset α) (players : List α) (available : List (Entry ι))
     (benchmark : α → SymbolicValue) (history : History α ι) :
     Prog (RobertsonWebbQuery α) (Option (Result α ι)) := do
-  insertAgents (n := players.length) observers available benchmark (fun i ↦ history.favorite i available)
+  insertAgents (n := players.length) observers available benchmark (fun i ↦
+    history.favorite i available)
     (fun group _ margins targets next ↦ run observers group margins targets next)
     [] players (by simp) ⟨history, []⟩
 termination_by players.length

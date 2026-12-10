@@ -23,6 +23,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Core sweep | [iterate and run](Envyfreecakecutting/Core/Sweep/Program.lean) | [Verification](Envyfreecakecutting/Core/Sweep/Verification.lean), [Complexity](Envyfreecakecutting/Core/Sweep/Complexity.lean) |
 | Connected candidate intervals | [candidates](Envyfreecakecutting/ConnectedPieces/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Complexity.lean) |
 | ConnectedPieces round | [run](Envyfreecakecutting/ConnectedPieces/Round/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Round/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Round/Complexity.lean) |
+| ConnectedPieces protocol | [iterate and run](Envyfreecakecutting/ConnectedPieces/Loop/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Loop/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Loop/Complexity.lean) |
 
 ## Target theorem
 
@@ -73,9 +74,16 @@ disjointness is a separate obligation, including at the endpoints.
    can cut `n` disjoint connected candidates of the required value. SubCore offers portions of those
    candidates. The cutter takes a whole piece, and the other agents keep or replace their holdings.
    The round returns an ordered layout and cache that any remaining unassigned agent can use.
-   The outer loop and its total query bound remain to be formalized.
-4. **Domination and recursion (§§3.2–3.6).** Prove that allocating a residue to a dominated
-   group preserves envy-freeness. Formalize snapshots, extraction, Discrepancy and GoLeft.
+   After a single pass, every agent holds a connected piece worth at least `1/(3n)` of the
+   whole cake in their original valuation, and the partial allocation is envy-free. With
+   `k = n + markBound n (n - 1)`, the full protocol uses at most `n * (1 + (n + 1) * k)`
+   queries, including the initial measurements. A single agent receives the whole cake for free.
+4. **Domination and recursion (§§3.2–3.6).** An envy-free division of the residue among
+   a dominated group preserves envy-freeness for everyone. [Domination](Envyfreecakecutting/Allocation/Domination.lean)
+   With at least two agents, a cutter who takes `k` turns values the final residue at most at
+   `((n - 2) / n)^k` times its initial value, including when other agents cut between those turns.
+   [Core shrinkage](Envyfreecakecutting/Core/Sweep/Shrinkage.lean)
+   The next steps are snapshots, extraction, Discrepancy and GoLeft.
    Each routine must account for every allocated or returned piece. Prove the progress statement
    that yields a proper agent subset and bound the queries used to reach it.
 5. **Main and its bound (§4).** Supply verified protocols for the one- through four-agent base

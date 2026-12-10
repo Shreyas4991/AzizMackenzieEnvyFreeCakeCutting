@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Leaders
@@ -42,9 +47,11 @@ private structure RoundData (α ι : Type) where
 private abbrev RoundData.cs (g : RoundData α ι) := contested g.available g.old
 private abbrev RoundData.fs (g : RoundData α ι) := free g.available g.old
 private abbrev RoundData.ws (g : RoundData α ι) (out : List α) := winners g.players out
-private noncomputable abbrev RoundData.ms (g : RoundData α ι) (out : List α) := margins g.cs g.marks out
+private noncomputable abbrev RoundData.ms (g : RoundData α ι)
+    (out : List α) := margins g.cs g.marks out
 
-private structure RoundData.Ready (g : RoundData α ι) (a : AllocInstance α UnitI) (observers : Finset α)
+private structure RoundData.Ready (g : RoundData α ι) (a : AllocInstance α UnitI)
+    (observers : Finset α)
     (pieces : ι → List Component) : Prop where
   valid : g.marked.Valid a observers pieces
   agents : g.players.Nodup
@@ -58,7 +65,7 @@ private structure RoundData.Ready (g : RoundData α ι) (a : AllocInstance α Un
   wholeSaved : ∀ m ∈ g.available, g.marked.IsMargin m
   oldWithin : ∀ p ∈ g.old, ∃ m ∈ g.available, p.2.Within m
   oldOwn : ∀ p ∈ g.old, ∀ q ∈ g.old, p.1 ≠ q.1 → g.marked.value q.2 p.1 < g.marked.value p.2 p.1
-  trimmed : ∀ p ∈ g.old, ∃ d, (p.1,d) ∈ g.marks ∧ d.label = p.2.label ∧ p.2.position ≤ d.position
+  trimmed : ∀ p ∈ g.old, ∃ d, (p.1, d) ∈ g.marks ∧ d.label = p.2.label ∧ p.2.position ≤ d.position
   markSource : ∀ p ∈ g.marks, p.1 ∈ g.players
   markSaved : ∀ p ∈ g.marks, g.marked.IsMargin p.2
   markExact : ∀ p ∈ g.marks, g.marked.value p.2 p.1 = atDepth g.marked.depth (g.goal p.1)
@@ -71,7 +78,8 @@ private structure RoundData.Ready (g : RoundData α ι) (a : AllocInstance α Un
     ∃ f ∈ g.fs, g.outside i = some f ∧ g.marked.value f i = atDepth g.marked.depth (g.goal i)
   goalFits : ∀ i ∈ g.players, (ofLex (g.goal i)).2.length ≤ g.marked.depth
   benchFits : ∀ i ∈ g.players, (ofLex (g.benchmark i)).2.length ≤ g.marked.depth
-  benchLe : ∀ i ∈ g.players, atDepth g.marked.depth (g.benchmark i) ≤ atDepth g.marked.depth (g.goal i)
+  benchLe : ∀ i ∈ g.players, atDepth g.marked.depth (g.benchmark i) ≤
+    atDepth g.marked.depth (g.goal i)
 
 private structure Growing (g : RoundData α ι) (a : AllocInstance α UnitI) (observers : Finset α)
     (pieces : ι → List Component) (out : List α) (matched : List (α × Entry ι))
@@ -92,15 +100,19 @@ private structure Growing (g : RoundData α ι) (a : AllocInstance α UnitI) (ob
 
 variable {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι → List Component}
 variable {g : RoundData α ι} {out : List α} {matched : List (α × Entry ι)} {b : α → SymbolicValue}
-variable {s : History α ι} (ready : g.Ready a observers pieces) (h : Growing g a observers pieces out matched b s)
+variable {s : History α ι} (ready : g.Ready a observers pieces)
+    (h : Growing g a observers pieces out matched b s)
 
 omit [DecidableEq α] in
-private theorem round_mem_free {m : Entry ι} (hm : m ∈ g.fs) : m.label ∉ g.cs.map Entry.label := by
+/-- A free piece has a different label from every contested piece. -/
+public theorem label_not_mem_contested_of_mem_free {ms : List (Entry ι)}
+    {awards : List (α × Entry ι)} {m : Entry ι} (hm : m ∈ free ms awards) :
+    m.label ∉ (contested ms awards).map Entry.label := by
   intro eq
   obtain ⟨e,he,hl⟩ := List.mem_map.mp eq
   have yes := reserved_iff.mp (List.mem_filter.mp he).2
-  exact Bool.false_ne_true ((by simpa using (List.mem_filter.mp hm).2 : reserved g.old m = false).symm.trans
-    (reserved_iff.mpr (hl ▸ yes)))
+  have unused : reserved awards m = false := by simpa using (List.mem_filter.mp hm).2
+  exact Bool.false_ne_true (unused.symm.trans (reserved_iff.mpr (hl ▸ yes)))
 
 private theorem Ready.margin_labels (ready : g.Ready a observers pieces) (out : List α) :
     (g.ms out).map Entry.label = g.cs.map Entry.label := by
@@ -140,9 +152,11 @@ private theorem Growing.childInput (sub : out ⊆ g.players) :
   · refine feasible_record h.valid obs ?_ h.fits ?_ ?_
     · intro i hi
       obtain ⟨⟨j,e⟩,hp,rfl⟩ := List.mem_map.mp (h.domain.mem_iff.mpr hi)
-      exact ⟨e,lookup_of_mem (h.domain.nodup_iff.mpr nd) hp,h.saved _ hp,h.within _ hp,h.exactTarget _ hp⟩
+      exact ⟨e,lookup_of_mem (h.domain.nodup_iff.mpr nd) hp,h.saved _ hp,h.within _ hp,
+        h.exactTarget _ hp⟩
     · intro i hi j hj ne e f he hf ef
-      exact ne (congrArg Prod.fst (List.inj_on_of_nodup_map h.distinct (lookup_mem he) (lookup_mem hf)
+      exact ne (congrArg Prod.fst (List.inj_on_of_nodup_map h.distinct (lookup_mem he)
+        (lookup_mem hf)
         (congrArg Entry.label ef)))
     · intro i hi j hj e he
       obtain ⟨⟨k,f⟩,hp,rfl⟩ := List.mem_map.mp (h.domain.mem_iff.mpr hi)

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Values
@@ -40,7 +45,8 @@ private theorem Gap.Chain.mass_suffix {lo hi : ℚ} {gs : List Gap} (chain : Gap
     (mass : ∀ g ∈ gs, f g.left = (v.val : Measure UnitI).real (carrier g.components) + f g.right)
     (sep : gs.Pairwise fun g d ↦ Disjoint (carrier g.components) (carrier d.components))
     (endValue : f hi = 0) {p : ℚ} (hp : p ∈ gs.map Gap.left ∨ p = hi) :
-    f p = (v.val : Measure UnitI).real (carrier ((gs.filter fun g ↦ p ≤ g.left).flatMap Gap.components)) := by
+    f p = (v.val : Measure UnitI).real (carrier ((gs.filter fun g ↦ p ≤
+      g.left).flatMap Gap.components)) := by
   induction chain generalizing p with
   | nil => simp_all
   | @cons g gs hi hg tail ih =>
@@ -55,7 +61,8 @@ private theorem Gap.Chain.mass_suffix {lo hi : ℚ} {gs : List Gap} (chain : Gap
       rw [all _ le_rfl] at right
       simp only [List.filter_cons, le_refl, decide_true, ↓reduceIte,
         all _ hg.le, List.flatMap_cons, carrier_append]
-      rw [measureReal_union (disjoint_flatMap hsep) (measurableSet_carrier _), ← right, ← mass g (by simp)]
+      rw [measureReal_union (disjoint_flatMap hsep) (measurableSet_carrier _),
+        ← right, ← mass g (by simp)]
     · have hrest : p ∈ gs.map Gap.left ∨ p = hi := by simpa [he] using hp
       have hlt : g.left < p := by
         rcases hrest with hh | rfl
@@ -68,7 +75,8 @@ private theorem Gap.Chain.mass_suffix {lo hi : ℚ} {gs : List Gap} (chain : Gap
 public theorem History.Valued.physical_suffix {a : AllocInstance α UnitI} {observers : Finset α}
     {s : History α ι} (h : s.Valued a observers) (keys : s.OrderedKeys) (sep : s.DisjointGaps)
     {e : Entry ι} (he : s.IsMargin e) {agent : α} (ha : agent ∈ observers) :
-    (ofLex (s.value e agent)).1 = ((a.valFuns agent).val : Measure UnitI).real (carrier (s.suffix e)) :=
+    (ofLex (s.value e agent)).1 =
+      ((a.valFuns agent).val : Measure UnitI).real (carrier (s.suffix e)) :=
   (keys e.label).mass_suffix (a.valFuns agent) (fun p ↦ (ofLex (s.value ⟨e.label,p⟩ agent)).1)
     (fun g hg ↦ (h.gap _ _ hg _ ha).mass) (sep _) (by simp [h.terminal _ _ ha]) (.inl he)
 
@@ -77,7 +85,7 @@ variable [DecidableEq α] [DecidableEq ι]
 public theorem History.DisjointGaps.mark {a : AllocInstance α UnitI} {observers : Finset α}
     {s t : History α ι} {pieces : ι → List Component} (h : s.DisjointGaps) (keys : s.OrderedKeys)
     (physical : s.Physical a observers pieces) {agent : α} {m e : Entry ι} {b : SymbolicValue}
-    (exec : Value[a, s.mark agent observers m b] = some (t,e)) : t.DisjointGaps := by
+    (exec : Value[a, s.mark agent observers m b] = some (t, e)) : t.DisjointGaps := by
   simp only [History.mark] at exec
   split at exec
   · simp at exec
@@ -112,7 +120,8 @@ public theorem History.DisjointGaps.mark {a : AllocInstance α UnitI} {observers
         split
         · simpa using cut.disjoint_prefix_suffix (physical.ordered _ _ hgmem)
         · simp
-      · exact (h _).imp_of_mem fun hg hd hsep x hx y hy ↦ hsep.mono (subset _ hg x hx) (subset _ hd y hy)
+      · exact (h _).imp_of_mem fun hg hd hsep x hx y hy ↦
+          hsep.mono (subset _ hg x hx) (subset _ hd y hy)
     · rw [Function.update_of_ne hl]
       exact h l
 

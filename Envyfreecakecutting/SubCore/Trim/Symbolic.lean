@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Allocation
@@ -27,7 +32,8 @@ public theorem extend_lt_extend {x y : SymbolicValue} (hd : (ofLex x).2.length =
     (h : x < y) (p q : ℚ) : extend x p < extend y q := by
   rcases Prod.Lex.lt_iff.mp h with h | ⟨he, h⟩
   · exact Prod.Lex.lt_iff.mpr (Or.inl h)
-  · exact Prod.Lex.lt_iff.mpr (Or.inr ⟨he, (List.append_lt_append_iff_of_length_eq hd).2 (Or.inl h)⟩)
+  · exact Prod.Lex.lt_iff.mpr (Or.inr ⟨he,
+      (List.append_lt_append_iff_of_length_eq hd).2 (Or.inl h)⟩)
 
 public theorem extend_le_extend {x y : SymbolicValue} (hd : (ofLex x).2.length = (ofLex y).2.length)
     (h : x ≤ y) (q : ℚ) : extend x q ≤ extend y q := by
@@ -103,9 +109,11 @@ public theorem between_spec {l u : SymbolicValue} (hd : (ofLex l).2.length = (of
   rcases hl.lt_or_eq with hl | hl <;> rcases hu.lt_or_eq with hu | hu
   · exact ⟨Prod.Lex.lt_iff.mpr (.inl hl), Prod.Lex.lt_iff.mpr (.inl hu)⟩
   · refine ⟨Prod.Lex.lt_iff.mpr (.inl hl), ?_⟩
-    simpa [between, extend, hu, (hl.trans_eq hu).ne'] using extend_lt_extend_same u (show (-1 : ℚ) < 0 by decide)
+    simpa [between, extend, hu, (hl.trans_eq hu).ne'] using
+      extend_lt_extend_same u (show (-1 : ℚ) < 0 by decide)
   · refine ⟨?_, Prod.Lex.lt_iff.mpr (.inl hu)⟩
-    simpa [between, extend, ← hl, (hl.trans_lt hu).ne] using extend_lt_extend_same l (show (0 : ℚ) < 1 by decide)
+    simpa [between, extend, ← hl, (hl.trans_lt hu).ne] using
+      extend_lt_extend_same l (show (0 : ℚ) < 1 by decide)
   · have hre := hl.trans hu
     have hc : (ofLex l).2 < (ofLex u).2 :=
       (Prod.Lex.lt_iff.mp h).resolve_left hre.not_lt |>.2
@@ -114,8 +122,10 @@ public theorem between_spec {l u : SymbolicValue} (hd : (ofLex l).2.length = (of
         (ofLex l).2.length := by simp [List.length_zipWith, hd]
     constructor
     · refine Prod.Lex.lt_iff.mpr (.inr ⟨hl, ?_⟩)
-      simpa [between, extend, hu, hre] using (List.append_right_lt_iff_of_length_eq [0] hh.symm).2 hm
+      simpa [between, extend, hu, hre] using
+        (List.append_right_lt_iff_of_length_eq [0] hh.symm).2 hm
     · refine Prod.Lex.lt_iff.mpr (.inr ⟨hu, ?_⟩)
-      simpa [between, extend, hu, hre] using (List.append_right_lt_iff_of_length_eq [0] (hh.trans hd)).2 hn
+      simpa [between, extend, hu, hre] using
+        (List.append_right_lt_iff_of_length_eq [0] (hh.trans hd)).2 hn
 
 end EnvyFreeCake.SubCore.SymbolicValue

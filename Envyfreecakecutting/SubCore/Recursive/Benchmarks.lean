@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Preferences
@@ -33,7 +38,8 @@ public def History.Feasible (s : History α ι) (players : List α) (ms : List (
 
 public theorem History.Feasible.refines {active : α → ι → Prop} (safe : s.Feasible players ms b)
     (ref : s.Refines t active) (val : s.Valued a observers)
-    (ha : ∀ i ∈ players, i ∈ observers) (hm : ∀ e ∈ ms, s.IsMargin e) : t.Feasible players ms b := by
+    (ha : ∀ i ∈ players, i ∈ observers) (hm : ∀ e ∈ ms,
+      s.IsMargin e) : t.Feasible players ms b := by
   intro i hi
   obtain ⟨len, h | ⟨e,he,hin,hb,hj⟩⟩ := safe i hi
   · exact ⟨len.trans ref.depth, .inl fun m hmem ↦ ref.benchmark_lt (hm m hmem)
@@ -49,11 +55,13 @@ public theorem History.Feasible.lt_favorite (safe : s.Feasible players ms b)
   obtain ⟨mem, best⟩ := favorite_spec hf
   rcases (safe i hi).2 with all | ⟨e,he,⟨m,hmem,hin⟩,hb,_⟩
   · exact all f mem
-  · exact hb.trans_le ((valid.valued.value_le_of_within valid.keys he (hm _ hmem) hin ha).trans (best _ hmem))
+  · exact hb.trans_le ((valid.valued.value_le_of_within valid.keys he
+      (hm _ hmem) hin ha).trans (best _ hmem))
 
 public theorem History.feasible_root {cache : α → Component → ℝ} (labels : List ι)
     (v : (History.root cache pieces).Valid a observers pieces) (ha : ∀ i ∈ players, i ∈ observers) :
-    (History.root cache pieces).Feasible players (labels.map fun l ↦ ⟨l,0⟩) (fun _ ↦ toLex (0,[0])) := by
+    (History.root cache pieces).Feasible players (labels.map fun l ↦
+      ⟨l,0⟩) (fun _ ↦ toLex (0,[0])) := by
   intro i hi
   refine ⟨by rfl, .inl ?_⟩
   intro m hm
@@ -83,7 +91,7 @@ private theorem feasible_record {matched : List (α × Entry ι)} (v : s.Valid a
       s.value e i ≤ atDepth s.depth (b i)) : (s.record matched).Feasible players ms b := by
   intro i hi
   obtain ⟨e,he,hm,hwithin,hval⟩ := matchFor _ hi
-  have member : (i,e) ∈ matched := by
+  have member : (i, e) ∈ matched := by
     obtain ⟨xs, ys, hxs, _⟩ := List.lookup_eq_some_iff.mp he
     simp [hxs]
   refine ⟨(fits _ hi).step, .inr ⟨e,(History.isMargin_record s matched e).2 hm,hwithin,?_,?_⟩⟩
@@ -93,9 +101,11 @@ private theorem feasible_record {matched : List (α × Entry ι)} (v : s.Valid a
   · intro j hj ne
     obtain ⟨f,hf,_,_,_⟩ := matchFor _ hj
     change _ < atDepth (s.depth + 1) _
-    rw [record_other hf (distinct _ hi _ hj ne.symm _ _ he hf) ⟨(i,e),member,rfl⟩, atDepth_succ (fits _ hj)]
+    rw [record_other hf (distinct _ hi _ hj ne.symm _ _ he hf) ⟨(i,e),member,rfl⟩,
+      atDepth_succ (fits _ hj)]
     exact (SymbolicValue.extend_lt_extend_same _ (show (-1 : ℚ) < 0 by decide)).trans_le
-      (SymbolicValue.extend_le_extend ((v.valued.depth_margin hm (ha _ hj)).trans (length_atDepth (fits _ hj)).symm)
+      (SymbolicValue.extend_le_extend ((v.valued.depth_margin hm (ha _ hj)).trans
+        (length_atDepth (fits _ hj)).symm)
         (caps _ hj _ hi e he) 0)
 
 end EnvyFreeCake.SubCore.Recursive

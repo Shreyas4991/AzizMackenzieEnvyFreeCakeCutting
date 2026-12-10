@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Invariant
@@ -28,7 +33,8 @@ public structure History.Physical (pieces : ι → List Component) (hist : Histo
     CacheCorrect (a.valFuns i) (hist.cache i) g.components
 
 public theorem History.physical_root {pieces : ι → List Component} {cache : α → Component → ℝ}
-    (ho : ∀ l, Ordered (pieces l)) (hc : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l)) :
+    (ho : ∀ l, Ordered (pieces l)) (hc : ∀ l i, i ∈ observers →
+      CacheCorrect (a.valFuns i) (cache i) (pieces l)) :
     (History.root cache pieces).Physical a observers pieces := by
   constructor <;> intro l g hg <;> obtain rfl : g = _ := List.mem_singleton.mp hg
   · exact Set.Subset.rfl
@@ -69,7 +75,8 @@ private theorem physical_mark [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     have ord := h.ordered _ _ hgmem
     have cache i (hmem : i ∈ observers) := h.cacheCorrect _ _ hgmem i hmem
     have newCache i (hmem : i ∈ observers) := cacheCorrect_append.mp
-      (placeTrim_cacheCorrect a agent observers hist.cache gap.components lo hi b i hmem (cache i hmem))
+      (placeTrim_cacheCorrect a agent observers hist.cache gap.components lo hi b i hmem
+        (cache i hmem))
     have old l g (hg : g ∈ hist.gaps l) i (hm : i ∈ observers) :
         CacheCorrect (a.valFuns i) (m.cache i) g.components :=
       placeTrim_cacheCorrect_of_cacheCorrect a agent observers hist.cache gap.components lo hi b
@@ -90,8 +97,10 @@ private theorem physical_mark [∀ i, NullSingletonClass ((a.valFuns i).val : Me
       obtain ⟨g, hgm, hd⟩ := hd
       split at hd
       · obtain rfl | rfl := List.mem_cons.mp hd |>.imp_right List.mem_singleton.mp
-        · exact ⟨m.cut.carrier_prefix_subset.trans sub, m.cut.ordered_prefix ord, fun i hi ↦ (newCache i hi).1⟩
-        · exact ⟨m.cut.carrier_suffix_subset.trans sub, m.cut.ordered_suffix ord, fun i hi ↦ (newCache i hi).2⟩
+        · exact ⟨m.cut.carrier_prefix_subset.trans sub, m.cut.ordered_prefix ord, fun i hi ↦
+            (newCache i hi).1⟩
+        · exact ⟨m.cut.carrier_suffix_subset.trans sub, m.cut.ordered_suffix ord, fun i hi ↦
+            (newCache i hi).2⟩
       · obtain rfl := List.mem_singleton.mp hd
         exact ⟨h.subset _ _ hgm, h.ordered _ _ hgm, old _ _ hgm⟩
     · rw [Function.update_of_ne hel] at hd

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Allocation
@@ -42,18 +47,9 @@ public noncomputable def iterate (cutters : List (Fin n)) (cache : Fin n → Com
         | none => none
         | some tail => some (combine round tail)
 
-private noncomputable def initialRows (agents : List (Fin n)) :
-    Prog (RobertsonWebbQuery (Fin n)) (Fin n → Component → ℝ) :=
-  match agents with
-  | [] => pure (fun _ _ ↦ 0)
-  | agent :: rest => do
-    let row ← initCache agent [Component.whole]
-    let rows ← initialRows rest
-    return Function.update rows agent row
-
 /-- Starting with the whole cake, give each agent one turn as cutter. -/
 public noncomputable def run (n : ℕ) : Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
-  let cache ← initialRows (List.finRange n)
+  let cache ← initRows (List.finRange n) [Component.whole]
   iterate (List.finRange n) cache [Component.whole]
 
 end EnvyFreeCake.Core.Sweep

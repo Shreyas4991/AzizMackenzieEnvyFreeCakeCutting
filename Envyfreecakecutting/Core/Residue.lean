@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Core.Program
@@ -39,14 +44,16 @@ private theorem mem_share {i : Fin n} {x : UnitI} :
   grind
 
 /-- The leftover components have the correct stored values for every agent. -/
-public theorem Result.cacheCorrect_residue (phys : r.history.Physical a Finset.univ r.pieces) (i : Fin n) :
+public theorem Result.cacheCorrect_residue
+    (phys : r.history.Physical a Finset.univ r.pieces) (i : Fin n) :
     CacheCorrect (a.valFuns i) (r.history.cache i) r.residue := by
   apply cacheCorrect_iff.mpr
   intro c hc
   obtain ⟨j,g,hg,_,hc⟩ := mem_residue.mp hc
   exact cacheCorrect_iff.mp (phys.cacheCorrect _ g hg i (Finset.mem_univ _)) c hc
 
-variable (valid : r.history.Valid a Finset.univ r.pieces) (part : EqualPieces.IsPartition cs r.pieces)
+variable (valid : r.history.Valid a Finset.univ r.pieces)
+    (part : EqualPieces.IsPartition cs r.pieces)
 variable (inj : Function.Injective fun i ↦ (r.award i).label)
 
 include valid part inj
@@ -72,11 +79,13 @@ public theorem Result.ordered_residue : Ordered r.residue := by
       ((component_subset hc).trans (valid.physical.subset _ _ (List.mem_of_mem_filter hg)))
       ((component_subset hd).trans (valid.physical.subset _ _ (List.mem_of_mem_filter hk)))
 
-public theorem Result.disjoint_shares : Pairwise fun i j ↦ Disjoint (r.allocation.alloc i) (r.allocation.alloc j) :=
+public theorem Result.disjoint_shares : Pairwise fun i j ↦ Disjoint (r.allocation.alloc i)
+    (r.allocation.alloc j) :=
   fun i j h ↦ (part.disjoint (inj.ne h)).mono (valid.physical.suffix_subset (r.award i))
     (valid.physical.suffix_subset (r.award j))
 
-public theorem Result.disjoint_residue (i : Fin n) : Disjoint (r.allocation.alloc i) (carrier r.residue) := by
+public theorem Result.disjoint_residue (i : Fin n) : Disjoint (r.allocation.alloc i)
+    (carrier r.residue) := by
   apply Set.disjoint_left.mpr
   intro x hx hr
   obtain ⟨g,hg,hs,hx⟩ := mem_share.mp hx

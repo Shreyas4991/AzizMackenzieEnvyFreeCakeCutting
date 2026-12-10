@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Awards
@@ -22,7 +27,8 @@ open Algolean.Algorithms Residue MeasureTheory
 
 variable {α ι : Type} [DecidableEq α] [LinearOrder ι]
 variable (a : AllocInstance α UnitI) (observers : Finset α)
-variable (players : List α) (cache : α → Component → ℝ) (pieces : ι → List Component) (available : Finset ι)
+variable (players : List α) (cache : α → Component → ℝ) (pieces : ι →
+    List Component) (available : Finset ι)
 
 /-- Successful root calls use distinct original labels and assign a whole input suffix. -/
 public theorem root_validAwards (hp : players.Nodup) {r : Result α ι}
@@ -35,7 +41,8 @@ public theorem root_exists_unallocated (hp : players.Nodup) (hs : players.length
     {r : Result α ι} (hr : Value[a, root observers players cache pieces available] = some r) :
     ∃ l ∈ available, ∀ p ∈ r.awards, p.2.label ≠ l := by
   let used := r.awards.map fun p ↦ p.2.label
-  have ha := (root_validAwards a observers players cache pieces available hp hr).participants.length_eq
+  have ha :=
+      (root_validAwards a observers players cache pieces available hp hr).participants.length_eq
   have hlen : used.toFinset.card < available.card := by
     apply (List.toFinset_card_le used).trans_lt
     simpa [used] using (show r.awards.length = players.length by simpa using ha).trans_lt hs
@@ -54,7 +61,8 @@ public theorem root_share_subset [∀ i, NullSingletonClass ((a.valFuns i).val :
   cases he : r.awards.lookup agent with
   | none => simp [Result.share, he] at hs
   | some e =>
-    obtain ⟨rfl, rfl⟩ : e.label = l ∧ r.history.suffix e = cs := by simpa [Result.share, he] using hs
+    obtain ⟨rfl, rfl⟩ : e.label = l ∧ r.history.suffix e =
+      cs := by simpa [Result.share, he] using hs
     exact hh.suffix_subset e
 
 /-- Physical awards on disjoint original labels remain disjoint, including their endpoints. -/
@@ -77,7 +85,8 @@ public theorem root_hasWhole (hp : players.Nodup) (hne : players ≠ []) {r : Re
     (hr : Value[a, root observers players cache pieces available] = some r) :
     ∃ p ∈ r.awards, p.2.label ∈ available ∧
       carrier (r.history.suffix p.2) = carrier (pieces p.2.label) := by
-  obtain ⟨p, hm, hw⟩ := (root_validAwards a observers players cache pieces available hp hr).whole hne
+  obtain ⟨p, hm, hw⟩ :=
+    (root_validAwards a observers players cache pieces available hp hr).whole hne
   obtain ⟨label, hl, he⟩ := List.mem_map.mp hw
   refine ⟨p, hm, ?_⟩
   rw [← he]
@@ -87,7 +96,8 @@ public theorem root_hasWhole (hp : players.Nodup) (hne : players ≠ []) {r : Re
 
 /-- With distinct launch favorites, the concrete root program returns the favorite
 whole pieces and they form a neat, physically envy-free allocation. -/
-public theorem root_neat_of_distinct_favorites [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
+public theorem root_neat_of_distinct_favorites
+    [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (choice : α → ι) (hf : ∀ i ∈ players, (History.root cache pieces).favorite i
       (available.sort.map fun l ↦ ⟨l, 0⟩) = some ⟨choice i, 0⟩)
     (hd : (players.map choice).Nodup) (ho : ∀ l ∈ available, Ordered (pieces l))
@@ -101,7 +111,8 @@ public theorem root_neat_of_distinct_favorites [∀ i, NullSingletonClass ((a.va
       (players ≠ [] → HasWhole secondary players.toFinset assign) := by
   dsimp only
   constructor
-  · rw [root, run_of_distinct_favorites observers _ _ _ _ (fun i ↦ ⟨choice i, 0⟩) hf hd, Prog.eval_pure]
+  · rw [root, run_of_distinct_favorites observers _ _ _ _ (fun i ↦
+      ⟨choice i, 0⟩) hf hd, Prog.eval_pure]
   have member i (hi : i ∈ players) : choice i ∈ available := by
     simpa [Finset.mem_sort] using (favorite_spec (hf i hi)).1
   have best i (hi : i ∈ players) l (hl : l ∈ available) :

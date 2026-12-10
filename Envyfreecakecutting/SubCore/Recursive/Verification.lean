@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Program
@@ -51,7 +56,8 @@ variable [DecidableEq α] [DecidableEq ι]
     (history.record matched).value e agent = (history.value e agent).extend 0 := by
   simp [History.record, h]
 
-public theorem History.value_record (hist : History α ι) (matched : List (α × Entry ι)) (e) (i : α) :
+public theorem History.value_record (hist : History α ι)
+    (matched : List (α × Entry ι)) (e) (i : α) :
     ∃ q, (hist.record matched).value e i = (hist.value e i).extend q := ⟨_, by rfl⟩
 
 /-- Equality at the old benchmark becomes strict for the owner at recursive entry. -/
@@ -66,8 +72,10 @@ variable (a : AllocInstance α UnitI) (observers : Finset α)
 /-- A successful history insertion returns a reference valued at the extended target
 by its own marker, and increments the shared depth exactly once. -/
 public theorem mark_spec {history next : History α ι} {agent : α} {margin e : Entry ι}
-    {target : SymbolicValue} (h : Value[a, history.mark agent observers margin target] = some (next, e)) :
-    e.label = margin.label ∧ next.depth = history.depth + 1 ∧ next.value e agent = target.extend 0 := by
+    {target : SymbolicValue} (h : Value[a, history.mark agent observers margin target] =
+      some (next, e)) :
+    e.label = margin.label ∧ next.depth = history.depth + 1 ∧ next.value e agent =
+      target.extend 0 := by
   simp only [History.mark] at h
   split at h
   · simp at h

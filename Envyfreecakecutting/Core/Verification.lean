@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Core.Offers
@@ -42,14 +47,27 @@ public theorem IsAllocation.residue_value_le {a : AllocInstance (Fin n) UnitI} {
     let μ : Measure UnitI := (a.valFuns agent).val
     μ.real (carrier r.residue) ≤ μ.real (carrier cs) - 2 * (μ.real (carrier cs) / n) := by
   obtain ⟨i, hi, whole⟩ := h.otherWhole hn
-  have inside : (r.allocation.alloc agent ∪ r.allocation.alloc i) ∪ carrier r.residue ⊆ carrier cs := by
+  have inside : (r.allocation.alloc agent ∪ r.allocation.alloc i) ∪ carrier r.residue
+      ⊆ carrier cs := by
     rw [← h.covers]
-    exact Set.union_subset_union_left _ (Set.union_subset (Set.subset_iUnion _ agent) (Set.subset_iUnion _ i))
+    exact Set.union_subset_union_left _ (Set.union_subset (Set.subset_iUnion _ agent)
+      (Set.subset_iUnion _ i))
   have mass := measureReal_mono (μ := ((a.valFuns agent).val : Measure UnitI)) inside
   rw [measureReal_union (disjoint_sup_left.mpr ⟨h.disjointResidue agent, h.disjointResidue i⟩)
-    (measurableSet_carrier _), measureReal_union (h.disjoint hi.symm) (r.allocation.allocMeasurable i),
+    (measurableSet_carrier _), measureReal_union (h.disjoint hi.symm)
+      (r.allocation.allocMeasurable i),
     h.cutterWhole, whole, h.equalValue, h.equalValue] at mass
   linarith
+
+/-- The two whole awards leave at most the fraction `(n - 2) / n` in the cutter's measure. -/
+public theorem IsAllocation.residue_value_le_mul {a : AllocInstance (Fin n) UnitI} {agent : Fin n}
+    {cs : List Component} {r : Result n}
+    (h : IsAllocation a agent cs r) (hn : 1 < n) :
+    let μ : Measure UnitI := (a.valFuns agent).val
+    μ.real (carrier r.residue) ≤ (((n : ℝ) - 2) / n) * μ.real (carrier cs) := by
+  apply (h.residue_value_le hn).trans_eq
+  have pos : (0 : ℝ) < n := by exact_mod_cast Nat.zero_lt_of_lt hn
+  field_simp
 
 /-- On an ordered input with correct cached values, the Core query program always returns
 an envy-free allocation and a residue satisfying the same input conditions. -/
@@ -60,7 +78,8 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
   let agents := List.finRange n
   let hn := Nat.zero_lt_of_lt agent.isLt
   generalize hd : Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn] = division
-  have eq := EqualPieces.pieces_equalPiecesWithCache a agent agents (List.mem_finRange agent) cache cs n hn
+  have eq := EqualPieces.pieces_equalPiecesWithCache a agent agents
+      (List.mem_finRange agent) cache cs n hn
   rw [hd] at eq
   have partition : EqualPieces.IsPartition cs division.1 := by
     exact eq ▸ EqualPieces.partition_equalPieces a agent _ cs n hn ordered
@@ -68,10 +87,12 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) / n := by
     rw [eq]
     exact EqualPieces.measureReal_equalPieces a agent (cache agent) cs n hn ordered (cached agent) l
-  have rows l i (_ : i ∈ (Finset.univ : Finset (Fin n))) := EqualPieces.cacheCorrect_equalPiecesWithCache
+  have rows l i (_ : i ∈ (Finset.univ : Finset (Fin n))) :=
+      EqualPieces.cacheCorrect_equalPiecesWithCache
     a agent agents cache cs n hn i (List.mem_finRange i) (cached i) l
   simp only [hd] at rows
-  obtain ⟨r, hr, h⟩ := offer_spec a agent division.2 division.1 partition.ordered (fun l i ↦ rows l i (by simp))
+  obtain ⟨r, hr, h⟩ := offer_spec a agent division.2 division.1 partition.ordered (fun l i ↦
+    rows l i (by simp))
     (fun l j ↦ (value l).trans (value j).symm)
   refine ⟨r, ?_, ?_⟩
   · simp only [run, Prog.eval_bind]
@@ -80,9 +101,12 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
     exact hr
   have part := h.input.symm ▸ partition
   have valid := h.input.symm ▸ h.valid
-  exact ⟨h.envyFree, part, h.input.symm ▸ value, h.labels, fun i ↦ valid.physical.suffix_subset (r.award i),
-    h.input.symm ▸ h.cutterWhole, h.input.symm ▸ h.otherWhole, r.disjoint_shares valid part h.labels.1,
-    r.disjoint_residue valid part h.labels.1, r.covers part (h.input.symm ▸ h.coversLabel) h.labels.2,
+  exact ⟨h.envyFree, part, h.input.symm ▸ value, h.labels, fun i ↦
+    valid.physical.suffix_subset (r.award i),
+    h.input.symm ▸ h.cutterWhole, h.input.symm ▸ h.otherWhole,
+      r.disjoint_shares valid part h.labels.1,
+    r.disjoint_residue valid part h.labels.1, r.covers part
+      (h.input.symm ▸ h.coversLabel) h.labels.2,
     r.ordered_residue valid part h.labels.1, r.cacheCorrect_residue valid.physical⟩
 
 end EnvyFreeCake.Core

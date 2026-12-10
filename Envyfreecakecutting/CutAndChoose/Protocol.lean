@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.IntervalCut.Verification
@@ -69,8 +74,9 @@ public theorem ef_choose [∀ i, NullSingletonClass ((a.valFuns i).val : Measure
   change (a.valFuns i).val _ ≤ (a.valFuns i).val _
   rw [← NNReal.coe_le_coe]
   fin_cases agent <;> split <;> rename_i hchoice <;> fin_cases i <;> fin_cases j <;>
-    simp_all [allocation, coe_val_Ioc, ← intervalValue_eq]
-  all_goals exact hchoice.le
+    first
+    | solve | simp_all [allocation, coe_val_Ioc, ← intervalValue_eq]
+    | simpa [allocation, coe_val_Ioc, ← intervalValue_eq] using le_of_not_ge hchoice
 
 private noncomputable def cutPoint (x y : UnitI) (agent : Fin 2) : UnitI :=
   Value[a, cutWithin agent.rev x y (intervalValue (a.valFuns agent.rev) x y / 2)]

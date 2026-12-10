@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Gaps
@@ -57,7 +62,8 @@ private theorem grow_preserves (players : List α) (contested : List (Entry ι))
     (hc : ∀ group h m b hist r, P hist → Value[a, child group h m b hist] = some r → P r.history)
     (outsiders : List α) (hs : outsiders ⊆ players) (matched : List (α × Entry ι))
     (b : α → SymbolicValue) (hist : History α ι) (hP : P hist) (r : Result α ι)
-    (hr : Value[a, grow players contested marks outside child outsiders hs matched b hist] = some r) :
+    (hr : Value[a, grow players contested marks outside child outsiders hs matched b hist] =
+      some r) :
     P r.history := by
   match outsiders with
   | [] => simp [grow.eq_def] at hr
@@ -92,9 +98,11 @@ termination_by outsiders.length
 decreasing_by simp_all [List.length_erase_of_mem]
 
 private theorem contest_preserves (players : List α) (available : List (Entry ι))
-    (b : α → SymbolicValue) (prev : Result α ι) (hP : P prev.history) (child : SmallerCalls α ι players.length)
+    (b : α → SymbolicValue) (prev : Result α ι) (hP : P prev.history)
+      (child : SmallerCalls α ι players.length)
     (hc : ∀ group h m b hist r, P hist → Value[a, child group h m b hist] = some r → P r.history)
-    (r : Result α ι) (hr : Value[a, contest observers players available b prev child] = some r) : P r.history := by
+    (r : Result α ι) (hr : Value[a, contest observers players available b prev child] =
+      some r) : P r.history := by
   simp only [contest, Prog.eval_bind] at hr
   split at hr
   · simp at hr
@@ -107,7 +115,8 @@ private theorem insertAgents_preserves {n : ℕ} (available : List (Entry ι)) (
     (hc : ∀ group h m b hist r, P hist → Value[a, child group h m b hist] = some r → P r.history)
     (holders todo : List α) (hn : holders.length + todo.length ≤ n)
     (prev : Result α ι) (hP : P prev.history) (r : Result α ι)
-    (hr : Value[a, insertAgents observers available b fav child holders todo hn prev] = some r) : P r.history := by
+    (hr : Value[a, insertAgents observers available b fav child holders todo hn prev] =
+      some r) : P r.history := by
   induction todo generalizing holders prev with
   | nil => exact (by simpa [insertAgents] using hr : prev = r) ▸ hP
   | cons i todo ih =>
@@ -121,7 +130,8 @@ private theorem insertAgents_preserves {n : ℕ} (available : List (Entry ι)) (
         split at hr
         · simp at hr
         · rename_i h
-          exact ih _ _ _ (contest_preserves inv _ _ _ prev hP _ (fun g hg m b s r ↦ hc g _ m b s r) _ h) hr
+          exact ih _ _ _ (contest_preserves inv _ _ _ prev hP _ (fun g hg m b s r ↦
+            hc g _ m b s r) _ h) hr
 
 /-- Induction principle for every history returned by the full program. -/
 public theorem History.Invariant.run {players : List α} {available : List (Entry ι)}
@@ -137,14 +147,16 @@ omit inv
 /-- Successful nested calls preserve the ordered keys on every input label. -/
 public theorem History.OrderedKeys.run {hist : History α ι} (h : hist.OrderedKeys)
     {players : List α} {available : List (Entry ι)} {b : α → SymbolicValue} {r : Result α ι}
-    (hr : Value[a, Recursive.run observers players available b hist] = some r) : r.history.OrderedKeys := by
+    (hr : Value[a, Recursive.run observers players available b hist] =
+      some r) : r.history.OrderedKeys := by
   apply History.Invariant.run (P := History.OrderedKeys) _ h hr
   exact ⟨fun h matched ↦ h.record matched, fun h i _ _ _ _ hm ↦ (h.mark a i observers hm).1⟩
 
 /-- A margin saved at launch remains available by the same key after a recursive call. -/
 public theorem History.IsMargin.run {hist : History α ι} {e : Entry ι} (h : hist.IsMargin e)
     {players : List α} {available : List (Entry ι)} {b : α → SymbolicValue} {r : Result α ι}
-    (hr : Value[a, Recursive.run observers players available b hist] = some r) : r.history.IsMargin e := by
+    (hr : Value[a, Recursive.run observers players available b hist] =
+      some r) : r.history.IsMargin e := by
   apply History.Invariant.run (P := fun hist ↦ hist.IsMargin e) _ h hr
   exact ⟨fun h matched ↦ (History.isMargin_record _ matched e).2 h,
     fun h i _ _ _ _ hm ↦ (isMargin_mark a i observers hm).2 e h⟩

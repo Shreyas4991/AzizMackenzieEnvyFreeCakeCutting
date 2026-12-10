@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Margins
@@ -47,7 +52,8 @@ public theorem Result.Preferences.append_free (h : r.Preferences ms b) {agent : 
     (mem : e ∈ ms) (saved : r.history.IsMargin e) (free : ∀ p ∈ r.awards, p.2.label ≠ e.label)
     (hb : atDepth r.history.depth (b agent) ≤ r.history.value e agent)
     (held : ∀ p ∈ r.awards, r.history.value p.2 agent ≤ r.history.value e agent)
-    (best : ∀ m ∈ ms, (∀ q ∈ r.awards, q.2.label ≠ m.label) → r.history.value m agent ≤ r.history.value e agent) :
+    (best : ∀ m ∈ ms, (∀ q ∈ r.awards, q.2.label ≠ m.label) → r.history.value m agent ≤
+      r.history.value e agent) :
     ({r with awards := r.awards ++ [(agent,e)]} : Result α ι).Preferences ms b := by
   have cases' (p : α × Entry ι) (hp : p ∈ r.awards ++ [(agent,e)]) :
       p ∈ r.awards ∨ p = (agent,e) := by simpa using hp
@@ -66,6 +72,7 @@ public theorem Result.Preferences.append_free (h : r.Preferences ms b) {agent : 
     · exact le_rfl
   · intro p hp m hm hf
     have old q (hq : q ∈ r.awards) := hf q (List.mem_append_left _ hq)
-    exact (cases' p hp).elim (fun hp ↦ h.unallocated p hp m hm old) (fun he ↦ by subst p; exact best m hm old)
+    exact (cases' p hp).elim (fun hp ↦ h.unallocated p hp m hm old) (fun he ↦
+      by subst p; exact best m hm old)
 
 end EnvyFreeCake.SubCore.Recursive

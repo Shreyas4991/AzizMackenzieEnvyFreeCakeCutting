@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Basic
@@ -36,8 +41,7 @@ public def Component.whole : Component :=
 
 @[simp] public theorem Component.carrier_whole : Component.whole.carrier = univ := by
   ext x
-  simp [Component.whole]
-  exact ⟨x.property.1, x.property.2⟩
+  exact iff_of_true ⟨x.property.1, x.property.2⟩ (Set.mem_univ _)
 
 /-- The points of all components of a residue. -/
 public def carrier (cs : List Component) : Set UnitI :=
@@ -120,7 +124,9 @@ public theorem ordered_mergeSort {cs : List Component}
   have sort := List.pairwise_mergeSort (le := fun c d : Component ↦ decide (c.right ≤ d.right))
     (fun _ _ _ h₁ h₂ ↦ decide_eq_true ((of_decide_eq_true h₁).trans (of_decide_eq_true h₂)))
     (fun a b ↦ by simpa using le_total a.right b.right) cs
-  have dis := ((List.mergeSort_perm cs (fun c d ↦ decide (c.right ≤ d.right))).pairwise_iff (fun h ↦ Disjoint.symm h)).mpr h
+  have dis :=
+      ((List.mergeSort_perm cs (fun c d ↦ decide (c.right ≤ d.right))).pairwise_iff (fun h ↦
+      Disjoint.symm h)).mpr h
   apply ordered_iff_pairwise.mpr
   apply (List.pairwise_and_iff.mpr ⟨sort,dis⟩).imp
   intro c d ⟨le,sep⟩ x hx y hy
@@ -157,7 +163,8 @@ public theorem ordered_append_iff {xs ys : List Component} :
     rw [carrier_append] at ht
     exact ht.elim (hc z hz t) (hb z (Or.inl hz) t)
 
-/-- A cut before the residue, after a whole component and part of its tail, or inside a component. -/
+/-- A cut before the residue, after a whole component and part of its tail, or inside a component.
+-/
 public inductive PrefixCut : List Component → Type where
   | start {cs} : PrefixCut cs
   | skip (c : Component) {cs} (tail : PrefixCut cs) : PrefixCut (c :: cs)

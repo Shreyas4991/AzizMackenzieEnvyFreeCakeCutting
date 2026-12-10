@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Gaps
@@ -36,7 +41,8 @@ public theorem atDepth_atDepth {d n : ℕ} {x : SymbolicValue}
     (hx : (ofLex x).2.length ≤ d) (hd : d ≤ n) : atDepth n (atDepth d x) = atDepth n x := by
   induction n, hd using Nat.le_induction with
   | base => simpa only [length_atDepth hx] using atDepth_length (atDepth d x)
-  | succ n hn ih => rw [atDepth_succ (by simpa [length_atDepth hx] using hn), ih, ← atDepth_succ (hx.trans hn)]
+  | succ n hn ih => rw [atDepth_succ (by simpa [length_atDepth hx] using hn), ih,
+    ← atDepth_succ (hx.trans hn)]
 
 variable {α ι : Type} [DecidableEq α] [DecidableEq ι]
 variable {a : AllocInstance α UnitI} {observers : Finset α}
@@ -110,7 +116,8 @@ private structure Eligible (h : History α ι) (b : α → SymbolicValue) (p : �
   terminalDepth : (ofLex (h.value ⟨p.2.label, 1⟩ p.1)).2.length = h.depth
   positive : h.value ⟨p.2.label, 1⟩ p.1 < atDepth h.depth (b p.1)
 
-private theorem Eligible.mark {hist next : History α ι} (keys : hist.OrderedKeys) {b : α → SymbolicValue}
+private theorem Eligible.mark {hist next : History α ι} (keys : hist.OrderedKeys)
+    {b : α → SymbolicValue}
     {p : α × Entry ι} (old : Eligible hist b p) {agent : α} {margin e} {v}
     (h : Value[a, hist.mark agent observers margin v] = some (next, e)) : Eligible next b p := by
   have hd := (mark_spec a observers h).2.1

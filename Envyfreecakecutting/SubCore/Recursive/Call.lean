@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Benchmarks
@@ -19,9 +24,11 @@ namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
 
-variable {α ι : Type} {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι → List Component}
+variable {α ι : Type} {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι →
+    List Component}
 
-/-- Preconditions at launch, including the feasibility of benchmarks inherited from a parent call. -/
+/-- Preconditions at launch, including the feasibility of benchmarks inherited from a parent call.
+-/
 public structure CallInput (a : AllocInstance α UnitI) (observers : Finset α)
     (pieces : ι → List Component) (players : List α) (ms : List (Entry ι))
     (b : α → SymbolicValue) (s : History α ι) : Prop where
@@ -47,7 +54,8 @@ variable {r : Result α ι}
 
 /-- Envy-freeness in the agents' original measures, evaluated on the returned physical suffixes. -/
 public theorem CallResult.physical_envyFree (h : CallResult a observers pieces players ms b s r)
-    (observed : ∀ i ∈ players, i ∈ observers) {p q : α × Entry ι} (hp : p ∈ r.awards) (hq : q ∈ r.awards) :
+    (observed : ∀ i ∈ players, i ∈ observers) {p q : α × Entry ι} (hp : p ∈ r.awards)
+      (hq : q ∈ r.awards) :
     ((a.valFuns p.1).val : Measure UnitI).real (carrier (r.history.suffix q.2)) ≤
       ((a.valFuns p.1).val : Measure UnitI).real (carrier (r.history.suffix p.2)) :=
   h.preferences.physical_envyFree h.valid hp hq
@@ -60,18 +68,24 @@ public theorem CallResult.physical_unallocated (h : CallResult a observers piece
     {m : Entry ι} (hm : m ∈ ms) (free : ∀ q ∈ r.awards, q.2.label ≠ m.label) :
     ((a.valFuns p.1).val : Measure UnitI).real (carrier (s.suffix m)) ≤
       ((a.valFuns p.1).val : Measure UnitI).real (carrier (r.history.suffix p.2)) := by
-  have ha := input.observed p.1 (h.awards.participants.mem_iff.mp (List.mem_map_of_mem (f := Prod.fst) hp))
+  have ha := input.observed p.1 (h.awards.participants.mem_iff.mp
+      (List.mem_map_of_mem (f := Prod.fst) hp))
   obtain ⟨qs,eq⟩ := h.refines.extendsValue (input.margins _ hm) p.1
-  simpa only [eq,ofLex_toLex,input.valid.valued.physical_suffix input.valid.keys input.valid.disjoint
+  simpa only [eq,ofLex_toLex,input.valid.valued.physical_suffix input.valid.keys
+    input.valid.disjoint
     (input.margins m hm) ha,h.valid.valued.physical_suffix h.valid.keys h.valid.disjoint
-    (h.preferences.saved p hp) ha] using Prod.Lex.monotone_fst _ _ (h.preferences.unallocated _ hp _ hm free)
+    (h.preferences.saved p hp) ha] using
+      Prod.Lex.monotone_fst _ _ (h.preferences.unallocated _ hp _ hm free)
 
 /-- The physical value of every award meets the real coordinate of its incoming benchmark. -/
 public theorem CallResult.physical_meets (h : CallResult a observers pieces players ms b s r)
     (observed : ∀ i ∈ players, i ∈ observers) {p : α × Entry ι} (hp : p ∈ r.awards) :
-    (ofLex (b p.1)).1 ≤ ((a.valFuns p.1).val : Measure UnitI).real (carrier (r.history.suffix p.2)) := by
-  have ha := observed p.1 (h.awards.participants.mem_iff.mp (List.mem_map_of_mem (f := Prod.fst) hp))
-  simpa only [physical_atDepth,h.valid.valued.physical_suffix h.valid.keys h.valid.disjoint (h.preferences.saved p hp) ha]
+    (ofLex (b p.1)).1 ≤
+      ((a.valFuns p.1).val : Measure UnitI).real (carrier (r.history.suffix p.2)) := by
+  have ha := observed p.1 (h.awards.participants.mem_iff.mp (List.mem_map_of_mem
+      (f := Prod.fst) hp))
+  simpa only [physical_atDepth,h.valid.valued.physical_suffix h.valid.keys h.valid.disjoint
+    (h.preferences.saved p hp) ha]
     using Prod.Lex.monotone_fst _ _ (h.preferences.meets _ hp)
 
 private theorem CallResult.empty (valid : s.Valid a observers pieces) :
@@ -91,13 +105,15 @@ private theorem CallInput.prefix (h : CallInput a observers pieces players ms b 
       · exact ⟨len,.inl h⟩
       · exact ⟨len,.inr ⟨e,he,hin,hb, fun j hm ↦ hj j (List.mem_append_left _ hm)⟩⟩ }
 
-private theorem CallResult.append_favorite {agent : α} (prev : CallResult a observers pieces holders ms b s r)
+private theorem CallResult.append_favorite {agent : α}
+    (prev : CallResult a observers pieces holders ms b s r)
     (input : CallInput a observers pieces (holders ++ [agent]) ms b s)
     {e : Entry ι} (hf : s.favorite agent ms = some e) (free : ∀ p ∈ r.awards, p.2.label ≠ e.label) :
     CallResult a observers pieces (holders ++ [agent]) ms b s
       {r with awards := r.awards ++ [(agent,e)]} := by
   have ha := input.observed agent (by simp)
-  have new : agent ∉ holders := fun hm ↦ (List.nodup_append.mp input.agents).2.2 _ hm _ (by simp) rfl
+  have new : agent ∉ holders := fun hm ↦
+      (List.nodup_append.mp input.agents).2.2 _ hm _ (by simp) rfl
   have fixed (m) (hm : m ∈ ms) :=
     prev.refines.fixed (input.margins _ hm) agent (by simp [new])
       (input.valid.valued.depth_margin (input.margins _ hm) ha)
@@ -108,10 +124,14 @@ private theorem CallResult.append_favorite {agent : α} (prev : CallResult a obs
       (input.valid.valued.depth_margin (input.margins _ mem) ha).symm) (best m hm) _
   have no : e.label ∉ r.awards.map (fun p ↦ p.2.label) := by simpa using free
   refine ⟨prev.valid, prev.refines.mono (fun i l h ↦ ⟨List.mem_append_left _ h.1,h.2⟩),
-    append_whole prev.awards.participants (List.Perm.refl _) prev.awards.distinct prev.awards.labels mem no,
-    prev.preferences.append_free mem (prev.refines.margin (input.margins _ mem)) free ?_ ?_ (fun m hm _ ↦ maximal m hm)⟩
-  · exact (prev.refines.benchmark_lt (input.margins _ mem) (input.valid.valued.depth_margin (input.margins _ mem) ha)
-      (input.feasible _ (by simp)).1 (input.feasible.lt_favorite input.valid input.margins (by simp) ha hf)).le
+    append_whole prev.awards.participants (List.Perm.refl _) prev.awards.distinct
+      prev.awards.labels mem no,
+    prev.preferences.append_free mem (prev.refines.margin (input.margins _ mem)) free ?_ ?_
+      (fun m hm _ ↦ maximal m hm)⟩
+  · exact (prev.refines.benchmark_lt (input.margins _ mem) (input.valid.valued.depth_margin
+      (input.margins _ mem) ha)
+      (input.feasible _ (by simp)).1 (input.feasible.lt_favorite input.valid input.margins
+        (by simp) ha hf)).le
   · intro p hp
     obtain ⟨m,hm,hw⟩ := prev.preferences.within p hp
     exact (prev.valid.valued.value_le_of_within prev.valid.keys (prev.preferences.saved _ hp)
@@ -130,7 +150,8 @@ private theorem insertAgents_spec {n : ℕ} (child : SmallerCalls α ι n)
       ∃ next, Value[a, contest observers (holders ++ [agent]) ms b prev
         (fun group h ↦ child group (by omega))] = some next ∧
         CallResult a observers pieces (holders ++ [agent]) ms b s next) :
-    ∃ next, Value[a, insertAgents observers ms b (fun i ↦ s.favorite i ms) child holders todo hn r] = some next ∧
+    ∃ next, Value[a, insertAgents observers ms b (fun i ↦
+      s.favorite i ms) child holders todo hn r] = some next ∧
       CallResult a observers pieces (holders ++ todo) ms b s next := by
   induction todo generalizing holders r with
   | nil => exact ⟨r,by simp [insertAgents],by simpa using prev⟩

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Program
@@ -70,7 +75,8 @@ public theorem disjoint_unused (s : Selection gs k) (ord : ∀ g ∈ gs, Ordered
   induction s with
   | done => simp [pieces]
   | skip g tail ih =>
-    have sub := subset_union_left (s := carrier tail.pieces.flatten) (t := carrier tail.unused.flatten)
+    have sub := subset_union_left (s := carrier tail.pieces.flatten) (t :=
+        carrier tail.unused.flatten)
     rw [tail.covers] at sub
     simp only [pieces, unused, List.flatten_cons, carrier_append, disjoint_union_right]
     exact ⟨(disjoint_flatten (List.pairwise_cons.mp sep).1).symm.mono_left sub,
@@ -78,7 +84,8 @@ public theorem disjoint_unused (s : Selection gs k) (ord : ∀ g ∈ gs, Ordered
   | take cut tail ih =>
     obtain ⟨ho, rest⟩ := List.forall_mem_cons.mp ord
     obtain ⟨hd, sep⟩ := List.pairwise_cons.mp sep
-    have sub := subset_union_right (s := carrier tail.pieces.flatten) (t := carrier tail.unused.flatten)
+    have sub := subset_union_right (s := carrier tail.pieces.flatten) (t :=
+        carrier tail.unused.flatten)
     rw [tail.covers] at sub
     have pre := (disjoint_flatten hd).mono_left cut.carrier_prefix_subset
     simp only [pieces, unused, List.flatten_cons, carrier_append, disjoint_union_left]
@@ -102,7 +109,8 @@ public theorem pieces_spec (s : Selection gs k)
     obtain ⟨all, dis⟩ := ih (List.forall_mem_cons.mpr ⟨⟨cut.ordered_suffix ord, parts.2⟩,
       (List.forall_mem_cons.mp ok).2⟩) (List.pairwise_cons.mpr
         ⟨fun d hd ↦ (head d hd).mono_left cut.carrier_suffix_subset, rest⟩)
-    refine ⟨List.forall_mem_cons.mpr ⟨⟨cut.ordered_prefix ord, parts.1⟩, all⟩, List.pairwise_cons.mpr ⟨?_, dis⟩⟩
+    refine ⟨List.forall_mem_cons.mpr ⟨⟨cut.ordered_prefix ord, parts.1⟩, all⟩,
+      List.pairwise_cons.mpr ⟨?_, dis⟩⟩
     intro p hp
     obtain ⟨d, hd, sub⟩ := tail.piece_subset_gap hp
     obtain rfl | hd := List.mem_cons.mp hd

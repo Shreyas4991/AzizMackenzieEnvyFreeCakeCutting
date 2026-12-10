@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Verification
@@ -33,7 +38,8 @@ private theorem allowance_add {c d : RWCosts} {rows i j : ℕ}
   ⟨by change c.evals + d.evals ≤ rows * (i + j); rw [Nat.mul_add]; exact Nat.add_le_add hc.1 hd.1,
     Nat.add_le_add hc.2 hd.2⟩
 
-public theorem time_mark_le (history : History α ι) (agent : α) (margin : Entry ι) (b : SymbolicValue) :
+public theorem time_mark_le (history : History α ι) (agent : α) (margin : Entry ι)
+    (b : SymbolicValue) :
     Complexity[a, history.mark agent observers margin b] ≤ ⟨observers.card, 1⟩ := by
   simp only [History.mark]
   split
@@ -120,7 +126,8 @@ private theorem time_contest (players : List α) (available : List (Entry ι))
         hc g h m b s (hm.trans (List.length_filter_le ..))) _ _ _ _ _).trans
       exact allowance_mono (Nat.mul_le_mul_right k (List.length_filter_le ..)) _
 
-private theorem time_insertAgents {n labels : ℕ} (available : List (Entry ι)) (ha : available.length ≤ labels)
+private theorem time_insertAgents {n labels : ℕ} (available : List (Entry ι))
+    (ha : available.length ≤ labels)
     (b : α → SymbolicValue) (fav : α → Option (Entry ι)) (child : SmallerCalls α ι n)
     (k : ℕ) (hc : ∀ group h margins b hist, margins.length ≤ labels →
       Complexity[a, child group h margins b hist] ≤ allowance observers.card k)
@@ -137,7 +144,8 @@ private theorem time_insertAgents {n labels : ℕ} (available : List (Entry ι))
       · exact (ih ..).trans (allowance_mono (Nat.mul_le_mul_right _ (by simp)) _)
       · rw [Prog.time_bind, List.length_cons, Nat.succ_mul, Nat.add_comm]
         apply allowance_add
-        · apply (time_contest a observers _ _ _ _ _ k (fun g h m b s hm ↦ hc g _ m b s (hm.trans ha))).trans
+        · apply (time_contest a observers _ _ _ _ _ k (fun g h m b s hm ↦
+            hc g _ m b s (hm.trans ha))).trans
           have hp : (holders ++ [i]).length ≤ n := by simp at hn ⊢; omega
           exact allowance_mono (Nat.add_le_add (Nat.mul_le_mul hp ha) (Nat.mul_le_mul_right _ hp)) _
         · split

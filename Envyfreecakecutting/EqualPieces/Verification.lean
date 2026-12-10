@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.EqualPieces.Program
@@ -30,7 +35,8 @@ public theorem physicalLength_nonneg (cs : List Component) : 0 ≤ physicalLengt
   | nil => simp
   | cons c cs ih => exact physicalLength_cons c cs ▸ add_nonneg (sub_nonneg.mpr c.le) ih
 
-public theorem physicalLength_eq_zero_of_carrier_eq_empty {cs : List Component} (he : carrier cs = ∅) :
+public theorem physicalLength_eq_zero_of_carrier_eq_empty {cs : List Component}
+    (he : carrier cs = ∅) :
     physicalLength cs = 0 := by
   induction cs with
   | nil => simp
@@ -58,7 +64,8 @@ namespace EnvyFreeCake.EqualPieces
 open Algolean.Algorithms Residue MeasureTheory Set
 
 /-- The output labels carry ordered residues whose physical sets partition the input. -/
-public structure IsPartition {n : ℕ} (cs : List Component) (pieces : Fin n → List Component) : Prop where
+public structure IsPartition {n : ℕ} (cs : List Component)
+    (pieces : Fin n → List Component) : Prop where
   ordered : ∀ i, Ordered (pieces i)
   disjoint : Pairwise fun i j ↦ Disjoint (carrier (pieces i)) (carrier (pieces j))
   covers : ⋃ i, carrier (pieces i) = carrier cs
@@ -89,7 +96,8 @@ private theorem lengthCut_prefix {cs : List Component} {t : ℝ} (ht : 0 ≤ t)
     · simp [lengthCut, hz, hl, pointAt, physicalLength_cons, physicalLength_nil]
     by_cases he : t = (c.right : ℝ) - c.left
     · simp only [lengthCut, dite_eq_right hz, dite_eq_right hl, ite_eq_left he,
-        PrefixCut.prefix_skip, PrefixCut.prefix_start, physicalLength_cons, physicalLength_nil, add_zero]
+        PrefixCut.prefix_skip, PrefixCut.prefix_start, physicalLength_cons,
+          physicalLength_nil, add_zero]
       exact he.symm
     simp only [lengthCut, dite_eq_right hz, dite_eq_right hl, ite_eq_right he,
       PrefixCut.prefix_skip, physicalLength_cons]
@@ -303,7 +311,6 @@ public theorem time_equalPiecesFromScratch :
     obtain ⟨m, hm, h⟩ := time_equalPieces a agent
       Value[a, initCache agent cs] cs (k + 2) hn
     refine ⟨m, hm, ?_⟩
-    simp [equalPiecesFromScratch, h]
-    ext <;> simp
+    ext <;> simp [equalPiecesFromScratch, h]
 
 end EnvyFreeCake.EqualPieces

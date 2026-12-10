@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Mathlib.Basic.Real.Basic
@@ -14,7 +19,8 @@ namespace EnvyFreeCake.ConnectedPieces
 
 variable {α P : Type}
 
-/-- An unassigned agent compares pieces with the target. A holder compares them with their own piece. -/
+/-- An unassigned agent compares pieces with the target. A holder compares them with their own
+piece. -/
 public def benchmark (value : α → P → ℝ) (target : α → ℝ) (old : α → Option P) (i : α) : ℝ :=
   match old i with
   | none => target i
@@ -27,7 +33,8 @@ public structure Fair (value : α → P → ℝ) (target : α → ℝ) (old : α
   prefers : ∀ i j p, old j = some p → value i p ≤ benchmark value target old i
 
 /-- A waiting agent values every held piece at most at their target. -/
-public theorem Fair.le_target_of_unassigned {value : α → P → ℝ} {target : α → ℝ} {old : α → Option P}
+public theorem Fair.le_target_of_unassigned {value : α → P → ℝ} {target : α → ℝ}
+    {old : α → Option P}
     (h : Fair value target old) {i j p} (hi : old i = none) (hj : old j = some p) :
     value i p ≤ target i := by simpa [benchmark, hi] using h.prefers i j p hj
 

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Refinement
@@ -21,7 +26,8 @@ namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
 
-variable {α ι : Type} {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι → List Component}
+variable {α ι : Type} {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι →
+    List Component}
 
 /-- The geometric partition, cache and symbolic value table agree throughout the call. -/
 public structure History.Valid (a : AllocInstance α UnitI) (observers : Finset α)
@@ -35,19 +41,22 @@ public theorem History.valid_root [∀ i, NullSingletonClass ((a.valFuns i).val 
     {cache : α → Component → ℝ} (ho : ∀ l, Ordered (pieces l))
     (hc : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l)) :
     (History.root cache pieces).Valid a observers pieces :=
-  ⟨History.orderedKeys_root cache pieces, History.physical_root a observers ho hc, History.valued_root ho hc, History.disjointGaps_root cache pieces⟩
+  ⟨History.orderedKeys_root cache pieces, History.physical_root a observers ho hc,
+    History.valued_root ho hc, History.disjointGaps_root cache pieces⟩
 
 variable [DecidableEq α] [DecidableEq ι]
 
 public theorem History.Valid.record {s : History α ι} (h : s.Valid a observers pieces)
     {matched : List (α × Entry ι)} (hm : ∀ p ∈ matched, s.IsMargin p.2) :
     (s.record matched).Valid a observers pieces :=
-  ⟨h.keys.record _, ⟨h.physical.subset, h.physical.ordered, h.physical.cacheCorrect⟩, h.valued.record h.keys hm, h.disjoint⟩
+  ⟨h.keys.record _, ⟨h.physical.subset, h.physical.ordered, h.physical.cacheCorrect⟩,
+    h.valued.record h.keys hm, h.disjoint⟩
 
 public theorem History.Valid.mark [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {s t : History α ι} (h : s.Valid a observers pieces) {agent : α} (ha : agent ∈ observers)
     {m e : Entry ι} {b : SymbolicValue} (hd : (ofLex b).2.length = s.depth)
-    (hb : s.value ⟨m.label,1⟩ agent < b) (he : Value[a, s.mark agent observers m b] = some (t,e)) :
+    (hb : s.value ⟨m.label, 1⟩ agent < b) (he : Value[a, s.mark agent observers m b] =
+      some (t, e)) :
     t.Valid a observers pieces :=
   ⟨(h.keys.mark a agent observers he).1, physical_mark h.physical _ _ _ _ _ he,
     h.valued.mark h.keys h.physical ha hd hb he, h.disjoint.mark h.keys h.physical he⟩
@@ -93,10 +102,12 @@ private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : M
         exact ⟨m, List.mem_cons_of_mem _ hm, hl, hr⟩
       · intro p hp
         rcases List.mem_cons.mp hp with rfl | hp
-        · exact Or.inl (hs.frame.lt_benchmark hm.margin (valid.valued.depth_margin hm.margin ha) hm.fits hlt)
+        · exact Or.inl (hs.frame.lt_benchmark hm.margin
+            (valid.valued.depth_margin hm.margin ha) hm.fits hlt)
         · exact hs.covers p hp
     · rename_i hle
-      obtain ⟨u,e,he⟩ := valid.keys.mark_exists a agent observers m _ hm.margin (of_decide_eq_true hle) hm.positive
+      obtain ⟨u,e,he⟩ := valid.keys.mark_exists a agent observers m _ hm.margin
+        (of_decide_eq_true hle) hm.positive
       obtain ⟨hlabel,hdepth,hval⟩ := mark_spec a observers he
       have hu := valid.mark ha (length_atDepth hm.fits) hm.positive he
       have step := History.Refines.mark valid.keys he
@@ -130,7 +141,8 @@ private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : M
         · change t.value e agent = _
           have no : (agent,e.label) ∉ tail.map taskKey := hlabel ▸ huniq
           rw [hs.frame.fixed saved _ no (hu.valued.depth_margin saved ha), hval,
-            ← atDepth_succ hm.fits, ← hdepth, atDepth_atDepth (hm.fits.trans step.depth) hs.frame.depth]
+            ← atDepth_succ hm.fits, ← hdepth, atDepth_atDepth
+              (hm.fits.trans step.depth) hs.frame.depth]
         · exact hs.exactTarget p hp
       · intro p hp
         rcases List.mem_cons.mp hp with rfl | hp

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Core.Sweep.Program
@@ -38,15 +43,18 @@ private theorem combine_spec {agent : Fin n} {cs : List Component} {round : Core
   have p : Allocation.Partitions round.allocation (carrier round.residue) (carrier cs) :=
     ⟨h.disjoint, h.disjointResidue, h.covers⟩
   have sep i := (h.disjointResidue i).mono_right (ht.share_subset i)
-  refine ⟨p.union ht.toPartitions, Allocation.ef_union h.envyFree ht.envyFree sep, ht.ordered, ht.cached, ?_⟩
+  refine ⟨p.union ht.toPartitions, Allocation.ef_union h.envyFree ht.envyFree sep,
+    ht.ordered, ht.cached, ?_⟩
   intro i hi
   simp only [combine, Allocation.alloc_union]
   rcases List.mem_cons.mp hi with rfl | hi
   · rw [← h.equalValue (round.award i).label, ← h.cutterWhole]
     exact measureReal_mono subset_union_left
-  · rw [← h.covers, measureReal_union (disjoint_iUnion_left.mpr h.disjointResidue) (measurableSet_carrier _),
+  · rw [← h.covers, measureReal_union (disjoint_iUnion_left.mpr h.disjointResidue)
+      (measurableSet_carrier _),
       add_div, measureReal_union (sep i) (tail.allocation.allocMeasurable i)]
-    exact add_le_add (by simpa using Allocation.average_le_of_ef h.envyFree i) (ht.proportional i hi)
+    exact add_le_add (by simpa using Allocation.average_le_of_ef h.envyFree i)
+      (ht.proportional i hi)
 
 /-- Iterating Core on a valid cache succeeds for any list of cutters, including repeated cutters. -/
 public theorem iterate_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -55,20 +63,12 @@ public theorem iterate_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Meas
     ∃ r, Value[a, iterate cutters cache cs] = some r ∧ IsAllocation a (carrier cs) cutters r := by
   induction cutters generalizing cache cs with
   | nil =>
-    refine ⟨start cache cs, rfl, ⟨⟨?_, ?_, ?_⟩, ?_, ordered, cached, ?_⟩⟩ <;> simp [start, Pairwise, EF, EFAgents]
+    refine ⟨start cache cs, rfl, ⟨⟨?_, ?_, ?_⟩, ?_, ordered, cached, ?_⟩⟩ <;>
+      simp [start, Pairwise, EF, EFAgents]
   | cons agent rest ih =>
     obtain ⟨round, hr, h⟩ := Core.run_spec a agent cache cs ordered cached
     obtain ⟨tail, ht, spec⟩ := ih round.history.cache round.residue h.ordered h.cached
     exact ⟨combine round tail, by simp [iterate, hr, ht], combine_spec h spec⟩
-
-private theorem cached_initialRows (agents : List (Fin n)) {i : Fin n} (hi : i ∈ agents) :
-    CacheCorrect (a.valFuns i) (Value[a, initialRows agents] i) [Component.whole] := by
-  induction agents with
-  | nil => simp at hi
-  | cons agent rest ih =>
-    by_cases h : i = agent
-    · simpa [initialRows, h] using cacheCorrect_initCache a agent [Component.whole]
-    · simpa [initialRows, h] using ih ((List.mem_cons.mp hi).resolve_left h)
 
 /-- A full sweep on the unit interval succeeds and gives every agent a proportional,
 envy-free share while accounting for the unallocated cake. -/
@@ -76,6 +76,6 @@ public theorem run_spec (a : AllocInstance (Fin n) UnitI)
     [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] :
     ∃ r, Value[a, run n] = some r ∧ IsAllocation a univ (List.finRange n) r := by
   simpa [run] using iterate_spec (List.finRange n) _ [Component.whole] (by simp)
-    (fun i ↦ cached_initialRows (a := a) _ (List.mem_finRange i))
+    (fun i ↦ cacheCorrect_initRows a i _ _ (List.mem_finRange i))
 
 end EnvyFreeCake.Core.Sweep

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Round
@@ -52,7 +57,8 @@ private theorem tasksFor_nodup {players : List α} {ms : List (Entry ι)} (hp : 
     obtain ⟨hi, hd⟩ := List.nodup_cons.mp hp
     rw [tasksFor, List.flatMap_cons, List.map_append, List.nodup_append]
     refine ⟨?_, ih hd, ?_⟩
-    · simpa [List.map_map, Function.comp_def, taskKey] using hm.map (f := Prod.mk i) (fun _ _ h ↦ congrArg Prod.snd h)
+    · simpa [List.map_map, Function.comp_def, taskKey] using hm.map (f :=
+        Prod.mk i) (fun _ _ h ↦ congrArg Prod.snd h)
     · intro x hx y hy he
       obtain ⟨m, _, rfl⟩ := List.mem_map.mp hx
       obtain ⟨e, _, rfl⟩ := List.mem_map.mp ‹m ∈ _›
@@ -65,7 +71,8 @@ variable [DecidableEq α] [DecidableEq ι]
 private abbrev outsiderMarks (marks : List (α × Entry ι)) (outside : List α) :=
   marks.filter fun p ↦ p.1 ∈ outside
 
-private noncomputable abbrev outsiderMargin (marks : List (α × Entry ι)) (outside : List α) (m : Entry ι) :=
+private noncomputable abbrev outsiderMargin (marks : List (α × Entry ι))
+    (outside : List α) (m : Entry ι) :=
   ((rightmost (outsiderMarks marks outside) m).map Prod.snd).getD m
 
 omit [DecidableEq α] in
@@ -74,7 +81,8 @@ private theorem rightmost_spec {ms : List (α × Entry ι)} {m : Entry ι} {p : 
     p ∈ ms ∧ p.2.label = m.label ∧ ∀ q ∈ ms, q.2.label = m.label → q.2.position ≤ p.2.position := by
   have hm := List.mem_filter.mp (List.argmax_mem (by exact h))
   exact ⟨hm.1, of_decide_eq_true hm.2, fun q hq hl ↦
-    List.le_of_mem_argmax (f := fun p : α × Entry ι ↦ p.2.position) (List.mem_filter.mpr ⟨hq, decide_eq_true hl⟩) (by exact h)⟩
+    List.le_of_mem_argmax (f := fun p : α × Entry ι ↦
+      p.2.position) (List.mem_filter.mpr ⟨hq, decide_eq_true hl⟩) (by exact h)⟩
 
 omit [DecidableEq α] in
 private theorem rightmost_none {ms : List (α × Entry ι)} {m : Entry ι} :
@@ -113,8 +121,9 @@ private theorem MarksFor.outsider_le (h : MarksFor b (tasksFor players ms) s t m
     t.value (outsiderMargin marks outsiders m) i ≤ atDepth t.depth (b i) := by
   obtain ⟨saved,within⟩ := h.margin_within (outsiders := outsiders) hd hm hs
   rcases h.covers (i,m) (mem_tasksFor.mpr ⟨hi, hm⟩) with small | ⟨e,he,hl⟩
-  · exact (valid.valued.value_le_of_within valid.keys saved (h.frame.margin hs) within ha).trans small.le
-  · have hh : (i,e) ∈ outsiderMarks marks outsiders := List.mem_filter.mpr ⟨he, by simpa using ho⟩
+  · exact (valid.valued.value_le_of_within valid.keys saved
+      (h.frame.margin hs) within ha).trans small.le
+  · have hh : (i, e) ∈ outsiderMarks marks outsiders := List.mem_filter.mpr ⟨he, by simpa using ho⟩
     cases hr : rightmost (outsiderMarks marks outsiders) m with
     | none => exact (rightmost_none.mp hr _ hh hl).elim
     | some p =>
@@ -138,7 +147,8 @@ private theorem MarksFor.trim_beyond (h : MarksFor b (tasksFor players ms) s t m
     ∃ d, (i,d) ∈ marks ∧ d.label = m.label ∧ e.position < d.position := by
   rcases h.covers (i,m) (mem_tasksFor.mpr ⟨hi,hm⟩) with small | ⟨d,hd,hl⟩
   · exact ((hb.trans_le (v.valued.value_le_of_within v.keys saved input hw ha)).not_gt small).elim
-  · exact ⟨d,hd,hl,(v.valued.lt_iff_position v.keys (h.saved _ hd) saved (hl.trans hw.label.symm) ha).mp
+  · exact ⟨d,hd,hl,
+      (v.valued.lt_iff_position v.keys (h.saved _ hd) saved (hl.trans hw.label.symm) ha).mp
       ((h.exactTarget (i,d) hd).trans_lt hb)⟩
 
 omit [DecidableEq α] in

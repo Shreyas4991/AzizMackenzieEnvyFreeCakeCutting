@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Program
@@ -40,16 +45,19 @@ private theorem time_collect (mode : Bool) (target : ℝ) (k : ℕ) (gs : List (
       have tail := time_collect mode target k (cut.suffix :: gs) rows
       simp only [Prog.time_bind, Prog.time_pure, add_zero]
       constructor
-      · simpa [Nat.succ_mul, Nat.add_comm] using Nat.add_le_add step.1 (Nat.add_le_add refresh.1 tail.1)
+      · simpa [Nat.succ_mul, Nat.add_comm] using
+          Nat.add_le_add step.1 (Nat.add_le_add refresh.1 tail.1)
       · have marks := Nat.add_le_add step.2 (Nat.add_le_add refresh.2 tail.2)
         exact marks.trans_eq (by cases mode <;> simp [Nat.add_comm])
-    · simpa only [Prog.time_bind, Prog.time_pure, add_zero] using time_collect mode target (k + 1) gs cache
+    · simpa only [Prog.time_bind, Prog.time_pure, add_zero] using
+        time_collect mode target (k + 1) gs cache
 termination_by (k, gs.length)
 
 /-- Preparing the `n` candidates uses at most `n²` evaluations and `n` marks. -/
 public theorem time_candidates_le {cs : List Component} (h : Holdings cs) (total : ℝ)
     (cache : Fin n → Component → ℝ) :
     Complexity[a, candidates agent h total cache] ≤ ⟨n ^ 2, if total = 0 then 0 else n⟩ := by
-  simpa [candidates, sq] using time_collect a agent (decide (total = 0)) (targetShare n cs total) n h.gaps cache
+  simpa [candidates, sq] using time_collect a agent (decide (total =
+    0)) (targetShare n cs total) n h.gaps cache
 
 end EnvyFreeCake.ConnectedPieces

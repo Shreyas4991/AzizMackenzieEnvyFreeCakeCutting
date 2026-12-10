@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Trim.Program
@@ -91,7 +96,8 @@ public theorem trimGap_cacheCorrect (i : α) (hi : i ∈ agents)
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows, Finset.mem_toList, ite_eq_left hi]
+  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows,
+    Finset.mem_toList, ite_eq_left hi]
   exact PrefixCut.cacheCorrect_refreshCache a i _ _ hc
 
 variable (lo hi : α → SymbolicValue) (b : SymbolicValue)
@@ -147,7 +153,8 @@ public theorem placeTrim_cacheCorrect_of_cacheCorrect (i : α) (hi' : i ∈ agen
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows, Finset.mem_toList, ite_eq_left hi']
+  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows,
+    Finset.mem_toList, ite_eq_left hi']
   exact PrefixCut.cacheCorrect_refreshCache_of_cacheCorrect a i _ _ hc hd
 
 /-- The refreshed cache computes the value of the suffix left by a physical trim. -/
@@ -155,7 +162,8 @@ public theorem sum_suffix_trimGap (i : α) (hi : i ∈ agents)
     [NullSingletonClass ((a.valFuns i).val : Measure UnitI)] (ho : Ordered gap)
     (hc : CacheCorrect (a.valFuns i) (cache i) gap) :
     let r := Value[a, trimGap agent agents cache gap lower target]
-    (r.cut.suffix.map (r.cache i)).sum = ((a.valFuns i).val : Measure UnitI).real (carrier r.cut.suffix) :=
+    (r.cut.suffix.map (r.cache i)).sum =
+      ((a.valFuns i).val : Measure UnitI).real (carrier r.cut.suffix) :=
   sum_cache_eq_measureReal _ (PrefixCut.ordered_suffix _ ho)
     (cacheCorrect_append.mp (trimGap_cacheCorrect a agent agents cache gap lower target i hi hc)).2
 
@@ -197,7 +205,8 @@ public theorem placeTrim_between (i : α) (hi' : i ∈ agents)
     exact ⟨SymbolicValue.extend_lt_extend (hd.trans hdb.symm) hl _ _,
       SymbolicValue.extend_lt_refine hdb hu⟩
   · let r := Value[a, trimGap agent agents cache gap (ofLex (lo agent)).1 (ofLex b).1]
-    have hs := sum_suffix_trimGap a agent agents cache gap (ofLex (lo agent)).1 (ofLex b).1 i hi' ho hc
+    have hs := sum_suffix_trimGap a agent agents cache gap (ofLex (lo agent)).1
+        (ofLex b).1 i hi' ho hc
     simp only [placeTrim, Prog.eval_bind, Prog.eval_pure, retained, ite_eq_right he]
     apply SymbolicValue.between_spec hd horder
     · rw [hs]; exact le_add_of_nonneg_left measureReal_nonneg

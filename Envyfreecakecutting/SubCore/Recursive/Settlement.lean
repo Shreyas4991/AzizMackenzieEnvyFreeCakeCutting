@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Growth
@@ -40,39 +45,51 @@ private theorem Growing.child_meets_goal {p : α × Entry ι} (hp : p ∈ r.awar
   have hw := child.awards.participants.mem_iff.mp (List.mem_map_of_mem (f := Prod.fst) hp)
   have goalFits := (ready.goalFits p.1 (List.mem_of_mem_filter hw)).trans h.frame.depth
   exact (atDepth_le_atDepth_of_le goalFits (h.fits _ hw)
-    ((Nat.le_succ s.depth).trans child.refines.depth) (h.above _ hw)).trans (child.preferences.meets _ hp)
+    ((Nat.le_succ s.depth).trans child.refines.depth) (h.above _ hw)).trans
+      (child.preferences.meets _ hp)
 
 private theorem Growing.child_outsider_le {i : α} (ho : i ∈ out) (hi : i ∈ g.players)
-    {p : α × Entry ι} (hp : p ∈ r.awards) : r.history.value p.2 i ≤ atDepth r.history.depth (g.goal i) := by
+    {p : α × Entry ι} (hp : p ∈ r.awards) : r.history.value p.2 i ≤
+      atDepth r.history.depth (g.goal i) := by
   let frame := Growing.childFrame ready h child
   obtain ⟨m,hm,hw⟩ := child.preferences.within _ hp
   obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hm
   have hm' := (ready.restricted out _ hc).1
   have ha := ready.observed _ hi
-  exact (child.valid.valued.value_le_of_within child.valid.keys (child.preferences.saved _ hp) (frame.margin hm') hw ha).trans
-    (frame.le_fixed_benchmark hm' (by simp [activeOn,RoundData.ws,winners,ho]) (ready.valid.valued.depth_margin hm' ha)
+  exact (child.valid.valued.value_le_of_within child.valid.keys (child.preferences.saved _ hp)
+    (frame.margin hm') hw ha).trans
+    (frame.le_fixed_benchmark hm' (by simp [activeOn,RoundData.ws,winners,ho])
+      (ready.valid.valued.depth_margin hm' ha)
       (ready.goalFits _ hi) (ready.outsiderCap out i ho hi c hc))
 
 private theorem Growing.child_free_le {i : α} (hi : i ∈ g.players) {m : Entry ι} (hm : m ∈ g.fs) :
     r.history.value m i ≤ atDepth r.history.depth (g.goal i) := by
   have saved := ready.wholeSaved m (List.mem_of_mem_filter hm)
-  exact (Growing.childFrame ready h child).le_fixed_benchmark saved (fun mem ↦ round_mem_free hm mem.2)
-    (ready.valid.valued.depth_margin saved (ready.observed _ hi)) (ready.goalFits _ hi) (ready.freeCap _ hi _ hm)
+  exact (Growing.childFrame ready h child).le_fixed_benchmark saved (fun mem ↦
+    label_not_mem_contested_of_mem_free hm mem.2)
+    (ready.valid.valued.depth_margin saved (ready.observed _ hi)) (ready.goalFits _ hi)
+      (ready.freeCap _ hi _ hm)
 
 private theorem Growing.child_choice {i : α} (ho : i ∈ out) (hi : i ∈ g.players) :
-    ∃ f ∈ g.fs, g.outside i = some f ∧ r.history.value f i = atDepth r.history.depth (g.goal i) := by
+    ∃ f ∈ g.fs, g.outside i = some f ∧ r.history.value f i =
+      atDepth r.history.depth (g.goal i) := by
   obtain ⟨f,hf,choice,eq⟩ := ready.outsideExact i hi (h.unled i ho)
   have saved := ready.wholeSaved f (List.mem_of_mem_filter hf)
   let frame := Growing.childFrame ready h child
-  exact ⟨f,hf,choice,by rw [frame.fixed saved i (fun mem ↦ round_mem_free hf mem.2)
-    (ready.valid.valued.depth_margin saved (ready.observed _ hi)),eq,atDepth_atDepth (ready.goalFits _ hi) frame.depth]⟩
+  exact ⟨f,hf,choice,by rw [frame.fixed saved i (fun mem ↦
+    label_not_mem_contested_of_mem_free hf mem.2)
+    (ready.valid.valued.depth_margin saved (ready.observed _ hi)),eq,
+      atDepth_atDepth (ready.goalFits _ hi) frame.depth]⟩
 
 omit ready h child
 
-omit [DecidableEq α] in
-private theorem ValidAwards.all_labels {players : List α} {ms : List (Entry ι)} {awards : List (α × Entry ι)}
+omit [DecidableEq α] [DecidableEq ι] in
+/-- When the number of participants equals the number of available pieces, every label is used. -/
+public theorem ValidAwards.all_labels {players : List α} {ms : List (Entry ι)}
+    {awards : List (α × Entry ι)}
     (aw : ValidAwards players ms awards) (size : players.length = ms.length) :
     ∀ m ∈ ms, m.label ∈ awards.map fun p ↦ p.2.label := by
+  classical
   let used := (awards.map fun p ↦ p.2.label).toFinset
   let available := (ms.map Entry.label).toFinset
   have sub : used ⊆ available := by
@@ -108,17 +125,20 @@ private theorem settle (ready : g.Ready a observers pieces) {i : α}
     omega
   have memLabel p (hp : p ∈ r.awards) : p.2.label ∈ g.cs.map Entry.label :=
     Ready.margin_labels ready [i] ▸ child.awards.labels _ hp
-  have nonreserved m (empty : ∀ q ∈ r.awards, q.2.label ≠ m.label) (hm : m ∈ g.available) : m ∈ g.fs := by
+  have nonreserved m (empty : ∀ q ∈ r.awards, q.2.label ≠ m.label)
+      (hm : m ∈ g.available) : m ∈ g.fs := by
     apply List.mem_filter.mpr
     refine ⟨hm,?_⟩
     by_contra! hres
     have hc : m ∈ g.cs := List.mem_filter.mpr ⟨hm,by simpa using hres⟩
-    have hall := child.awards.all_labels equal _ (List.mem_map_of_mem (f := outsiderMargin g.marks [i]) hc)
+    have hall := child.awards.all_labels equal _ (List.mem_map_of_mem (f :=
+        outsiderMargin g.marks [i]) hc)
     rw [(ready.restricted [i] m hc).2.label] at hall
     obtain ⟨p,hp,he⟩ := List.mem_map.mp hall
     exact empty p hp he
   have lower i (hi : i ∈ g.players) :=
-    atDepth_le_atDepth_of_le (ready.benchFits i hi) (ready.goalFits i hi) frame.depth (ready.benchLe i hi)
+    atDepth_le_atDepth_of_le (ready.benchFits i hi) (ready.goalFits i hi) frame.depth
+      (ready.benchLe i hi)
   have pref : r.Preferences g.available g.benchmark := by
     refine ⟨child.preferences.saved,?_,?_,child.preferences.envyFree,?_⟩
     · intro p hp
@@ -130,17 +150,23 @@ private theorem settle (ready : g.Ready a observers pieces) {i : α}
       exact (lower _ (List.mem_of_mem_filter hw)).trans (Growing.child_meets_goal ready h child hp)
     · intro p hp m hm empty
       have hw := child.awards.participants.mem_iff.mp (List.mem_map_of_mem (f := Prod.fst) hp)
-      exact (Growing.child_free_le ready h child (List.mem_of_mem_filter hw) (nonreserved m empty hm)).trans
+      exact (Growing.child_free_le ready h child (List.mem_of_mem_filter hw)
+        (nonreserved m empty hm)).trans
         (Growing.child_meets_goal ready h child hp)
-  have notHeld q (hq : q ∈ r.awards) : q.2.label ≠ f.label := fun eq ↦ round_mem_free hf (eq ▸ memLabel q hq)
+  have notHeld q (hq : q ∈ r.awards) : q.2.label ≠ f.label := fun eq ↦
+      label_not_mem_contested_of_mem_free hf (eq ▸ memLabel q hq)
   have saved := frame.margin (ready.wholeSaved f (List.mem_of_mem_filter hf))
-  refine ⟨f,choice,child.valid,frame.mono ?_,?_,pref.append_free (List.mem_of_mem_filter hf) saved notHeld
-    ((lower _ hi).trans_eq hvalue.symm) (fun p hp ↦ (Growing.child_outsider_le ready h child (by simp) hi hp).trans_eq hvalue.symm)
-    (fun m hm empty ↦ (Growing.child_free_le ready h child hi (nonreserved m empty hm)).trans_eq hvalue.symm)⟩
+  refine ⟨f,choice,child.valid,frame.mono ?_,?_,pref.append_free
+    (List.mem_of_mem_filter hf) saved notHeld
+    ((lower _ hi).trans_eq hvalue.symm) (fun p hp ↦
+      (Growing.child_outsider_le ready h child (by simp) hi hp).trans_eq hvalue.symm)
+    (fun m hm empty ↦
+      (Growing.child_free_le ready h child hi (nonreserved m empty hm)).trans_eq hvalue.symm)⟩
   · intro j l h
     obtain ⟨m,hm,hl⟩ := List.mem_map.mp h.2
     exact ⟨List.mem_of_mem_filter h.1,List.mem_map.mpr ⟨m,List.mem_of_mem_filter hm,hl⟩⟩
-  · refine append_whole child.awards.participants domain child.awards.distinct ?_ (List.mem_of_mem_filter hf) ?_
+  · refine append_whole child.awards.participants domain child.awards.distinct ?_
+      (List.mem_of_mem_filter hf) ?_
     · intro p hp
       obtain ⟨m,hm,eq⟩ := List.mem_map.mp (memLabel p hp)
       exact List.mem_map.mpr ⟨m,List.mem_of_mem_filter hm,eq⟩

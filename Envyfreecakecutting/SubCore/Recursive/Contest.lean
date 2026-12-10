@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Call
@@ -26,13 +31,16 @@ open Algolean.Algorithms MeasureTheory Residue
 variable {α ι : Type} [DecidableEq α] [DecidableEq ι]
 variable {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι → List Component}
 
-private abbrev contested (ms : List (Entry ι)) (awards : List (α × Entry ι)) :=
+/-- The available pieces whose labels occur among the current awards. -/
+public abbrev contested (ms : List (Entry ι)) (awards : List (α × Entry ι)) :=
   ms.filter (reserved awards)
 
-private abbrev free (ms : List (Entry ι)) (awards : List (α × Entry ι)) :=
+/-- The available pieces whose labels do not occur among the current awards. -/
+public abbrev free (ms : List (Entry ι)) (awards : List (α × Entry ι)) :=
   ms.filter fun e ↦ !reserved awards e
 
-private noncomputable abbrev target (s : History α ι) (free : List (Entry ι)) (b : α → SymbolicValue) (i : α) :=
+private noncomputable abbrev target (s : History α ι) (free : List (Entry ι))
+    (b : α → SymbolicValue) (i : α) :=
   match s.favorite i free with
   | none => atDepth s.depth (b i)
   | some e => max (atDepth s.depth (b i)) (s.value e i)
@@ -41,7 +49,7 @@ variable {s : History α ι} {r : Result α ι} {holders : List α} {agent : α}
 variable {ms : List (Entry ι)} {b : α → SymbolicValue}
 
 omit [DecidableEq α] in
-private theorem reserved_iff {awards : List (α × Entry ι)} {e : Entry ι} :
+public theorem reserved_iff {awards : List (α × Entry ι)} {e : Entry ι} :
     reserved awards e = true ↔ e.label ∈ awards.map fun p ↦ p.2.label := by simp [reserved]
 
 omit [DecidableEq α] in
@@ -67,7 +75,8 @@ private theorem contested_length {players : List α} {awards : List (α × Entry
 
 omit [DecidableEq α] in
 private theorem exists_free {awards : List (α × Entry ι)} (aw : ValidAwards holders ms awards)
-    (hd : (ms.map Entry.label).Nodup) (room : holders.length < ms.length) : free ms awards ≠ [] := by
+    (hd : (ms.map Entry.label).Nodup) (room : holders.length < ms.length) : free
+      ms awards ≠ [] := by
   intro empty
   have full : contested ms awards = ms := List.filter_eq_self.mpr fun m hm ↦ by
     have := List.filter_eq_nil_iff.mp empty m hm
@@ -75,10 +84,12 @@ private theorem exists_free {awards : List (α × Entry ι)} (aw : ValidAwards h
   exact room.ne (full ▸ contested_length hd aw).symm
 
 omit [DecidableEq α] [DecidableEq ι] in
-private theorem target_spec {u : History α ι} (val : u.Valid a observers pieces) {ls : List (Entry ι)}
+private theorem target_spec {u : History α ι} (val : u.Valid a observers pieces)
+    {ls : List (Entry ι)}
     (hm : ∀ m ∈ ls, u.IsMargin m) (hne : ls ≠ []) (i : α) (hi : i ∈ observers)
     (fit : (ofLex (b i)).2.length ≤ u.depth) :
-    ∃ e, u.favorite i ls = some e ∧ e ∈ ls ∧ target u ls b i = max (atDepth u.depth (b i)) (u.value e i) ∧
+    ∃ e, u.favorite i ls = some e ∧ e ∈ ls ∧ target u ls b i =
+      max (atDepth u.depth (b i)) (u.value e i) ∧
       (ofLex (target u ls b i)).2.length = u.depth ∧
       ∀ m ∈ ls, u.value m i ≤ u.value e i := by
   obtain ⟨e,he⟩ : ∃ e, u.favorite i ls = some e :=
@@ -117,13 +128,15 @@ private theorem contest_marks [∀ i, NullSingletonClass ((a.valFuns i).val : Me
   have ha := input.observed _ hi
   have fit : (ofLex (b i)).2.length ≤ u.depth :=
     ((input.feasible _ hi).1.trans prev.refines.depth).step
-  obtain ⟨e,_,he,hgoal,hdepth,_⟩ := target_spec valid (fun m h ↦ margin m (List.mem_of_mem_filter h)) hfree i ha fit
+  obtain ⟨e,_,he,hgoal,hdepth,_⟩ := target_spec valid (fun m h ↦
+    margin m (List.mem_of_mem_filter h)) hfree i ha fit
   refine ⟨ha, margin m (List.mem_of_mem_filter hm), hdepth.le, ?_, ?_⟩
   · simp [valid.valued.terminal _ _ ha]
   · change u.value ⟨m.label,1⟩ i < atDepth u.depth (target u _ b i)
     rw [← hdepth, atDepth_length, hgoal]
     rw [valid.valued.terminal _ _ ha, ← valid.valued.terminal e.label i ha]
-    exact (valid.valued.terminal_lt_margin valid.keys (margin _ (List.mem_of_mem_filter he)) ha).trans_le (le_max_right ..)
+    exact (valid.valued.terminal_lt_margin valid.keys
+      (margin _ (List.mem_of_mem_filter he)) ha).trans_le (le_max_right ..)
 
 private theorem record_free {aw : List (α × Entry ι)} {m : Entry ι}
     (h : reserved aw m = false) (i : α) : (s.record aw).value m i = (s.value m i).extend 0 := by
@@ -142,7 +155,7 @@ private theorem record_free {aw : List (α × Entry ι)} {m : Entry ι}
 private theorem old_above_target
     (input : CallInput a observers pieces (holders ++ [agent]) ms b s)
     (prev : CallResult a observers pieces holders ms b s r)
-    {i : α} {e : Entry ι} (member : (i,e) ∈ r.awards) (look : r.awards.lookup i = some e) :
+    {i : α} {e : Entry ι} (member : (i, e) ∈ r.awards) (look : r.awards.lookup i = some e) :
     let u := r.history.record r.awards
     target u (free ms r.awards) b i < u.value e i := by
   let u := r.history.record r.awards
@@ -160,15 +173,18 @@ private theorem old_above_target
   obtain ⟨hf,hnot⟩ := List.mem_filter.mp hf
   have no : reserved r.awards f = false := by simpa using hnot
   have depth := prev.valid.valued.depth_margin (prev.preferences.saved _ member) ha
-  have boost := SymbolicValue.extend_lt_extend_same (r.history.value e i) (show (0 : ℚ) < 1 by decide)
+  have boost := SymbolicValue.extend_lt_extend_same (r.history.value e i)
+      (show (0 : ℚ) < 1 by decide)
   constructor
   · rw [show (r.history.record r.awards).depth = r.history.depth + 1 from rfl, atDepth_succ fit]
     exact (SymbolicValue.extend_le_extend ((length_atDepth fit).trans depth.symm)
       (prev.preferences.meets _ member) 0).trans_lt boost
   · rw [record_free no]
     apply lt_of_le_of_lt _ boost
-    apply SymbolicValue.extend_le_extend ((prev.valid.valued.depth_margin (margin _ hf) ha).trans depth.symm)
+    apply SymbolicValue.extend_le_extend ((prev.valid.valued.depth_margin
+      (margin _ hf) ha).trans depth.symm)
     apply prev.preferences.unallocated _ member f hf
-    exact fun q hq hl ↦ Bool.false_ne_true (no.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,hl⟩)))
+    exact fun q hq hl ↦
+      Bool.false_ne_true (no.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,hl⟩)))
 
 end EnvyFreeCake.SubCore.Recursive

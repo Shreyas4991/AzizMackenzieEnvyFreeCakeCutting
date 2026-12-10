@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Verification
@@ -103,7 +108,8 @@ private theorem Gap.Chain.right_le_end {lo hi : ℚ} {gs : List Gap} (chain : Ga
     · exact ih _ hd
 
 private theorem Gap.Chain.refine {lo hi : ℚ} {gaps : List Gap} (chain : Gap.Chain lo gaps hi)
-    (d : Gap) (left right : List Residue.Component) {pos : ℚ} (hl : d.left < pos) (hr : pos < d.right)
+    (d : Gap) (left right : List Residue.Component) {pos : ℚ} (hl : d.left < pos)
+      (hr : pos < d.right)
     (unique : ∀ g ∈ gaps, g.left = d.left → g = d) :
     Gap.Chain lo (gaps.flatMap fun old ↦ if old.left = d.left then
       [⟨d.left, pos, left⟩, ⟨pos, d.right, right⟩] else [old]) hi := by
@@ -164,10 +170,12 @@ public def History.IsMargin (hist : History α ι) (e : Entry ι) : Prop :=
 
 omit [DecidableEq α] [DecidableEq ι] in
 @[simp] public theorem History.isMargin_root (cache : α → Residue.Component → ℝ)
-    (pieces : ι → List Residue.Component) (label : ι) : (History.root cache pieces).IsMargin ⟨label, 0⟩ := by
+    (pieces : ι → List Residue.Component) (label : ι) :
+    (History.root cache pieces).IsMargin ⟨label, 0⟩ := by
   simp [History.IsMargin, History.root]
 
-@[simp] public theorem History.isMargin_record (hist : History α ι) (matched : List (α × Entry ι)) (e) :
+@[simp] public theorem History.isMargin_record (hist : History α ι)
+    (matched : List (α × Entry ι)) (e) :
     (hist.record matched).IsMargin e ↔ hist.IsMargin e := by rfl
 
 /-- Descendants can refer both to the new mark and to every earlier margin by its original key. -/
@@ -193,7 +201,8 @@ public theorem isMargin_mark {hist next : History α ι} (a : AllocInstance α U
       · obtain ⟨g, hgm, hpos⟩ := List.mem_map.mp h
         simp only [History.IsMargin, he, Function.update_self, List.mem_map, List.mem_flatMap]
         by_cases hl : g.left = gap.left
-        · exact ⟨⟨gap.left, pos, m.cut.prefix⟩, ⟨g, he ▸ hgm, by simp [hl, m, pos]⟩, hl.symm.trans hpos⟩
+        · exact ⟨⟨gap.left, pos, m.cut.prefix⟩, ⟨g, he ▸ hgm, by simp [hl, m, pos]⟩,
+            hl.symm.trans hpos⟩
         · exact ⟨g, ⟨g, he ▸ hgm, by simp [hl]⟩, hpos⟩
       · simpa [History.IsMargin, he] using h
 
@@ -223,7 +232,8 @@ public theorem History.OrderedKeys.value_mark {hist next : History α ι} (chain
 private def suffixFrom (s : ℚ) (gaps : List Gap) : List Residue.Component :=
   (gaps.filter fun g ↦ decide (s ≤ g.left)).flatMap Gap.components
 
-private theorem carrier_refine_suffix {s pos : ℚ} (gap : Gap) (cut : Residue.PrefixCut gap.components)
+private theorem carrier_refine_suffix {s pos : ℚ} (gap : Gap)
+    (cut : Residue.PrefixCut gap.components)
     (gaps : List Gap) (hl : gap.left < pos) (hr : pos < gap.right)
     (hs : s ≤ gap.left ∨ gap.right ≤ s) (hu : ∀ g ∈ gaps, g.left = gap.left → g = gap) :
     Residue.carrier (suffixFrom s (gaps.flatMap fun g ↦ if g.left = gap.left then
@@ -267,7 +277,8 @@ public theorem History.OrderedKeys.carrier_suffix_mark {hist next : History α �
 /-- A mark from a genuine margin always succeeds if the target is above the empty
 entry and at most the available whole value. -/
 public theorem History.OrderedKeys.mark_exists {history : History α ι} (chain : history.OrderedKeys)
-    (a : AllocInstance α UnitI) (agent : α) (observers : Finset α) (margin : Entry ι) (b : SymbolicValue)
+    (a : AllocInstance α UnitI) (agent : α) (observers : Finset α) (margin : Entry ι)
+      (b : SymbolicValue)
     (hm : history.IsMargin margin)
     (hb : b ≤ history.value margin agent) (he : history.value ⟨margin.label, 1⟩ agent < b) :
     ∃ next e, Value[a, history.mark agent observers margin b] = some (next, e) := by

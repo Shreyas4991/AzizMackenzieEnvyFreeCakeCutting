@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Gaps
@@ -20,7 +25,8 @@ open Algolean.Algorithms Residue
 public inductive Selection : List (List Component) → ℕ → Type where
   | done (gs) : Selection gs 0
   | skip {gs k} (g : List Component) (tail : Selection gs (k + 1)) : Selection (g :: gs) (k + 1)
-  | take {g gs k} (cut : PrefixCut g) (tail : Selection (cut.suffix :: gs) k) : Selection (g :: gs) (k + 1)
+  | take {g gs k} (cut : PrefixCut g) (tail : Selection (cut.suffix :: gs) k) : Selection
+    (g :: gs) (k + 1)
 
 /-- The selected pieces in physical order. -/
 public def Selection.pieces {gs k} (s : Selection gs k) : List (List Component) :=
@@ -36,7 +42,8 @@ public def Selection.unused {gs k} (s : Selection gs k) : List (List Component) 
   | .skip g tail => g :: tail.unused
   | .take _ tail => tail.unused
 
-private noncomputable def cachedMass (byLength : Bool) (row : Component → ℝ) (g : List Component) : ℝ :=
+private noncomputable def cachedMass (byLength : Bool) (row : Component → ℝ)
+    (g : List Component) : ℝ :=
   if byLength then physicalLength g else (g.map row).sum
 
 private noncomputable def collect {n : ℕ} (agent : Fin n) (byLength : Bool) (target : ℝ)

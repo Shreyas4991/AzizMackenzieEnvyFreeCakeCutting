@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Round.Ownership
@@ -25,7 +30,8 @@ namespace EnvyFreeCake.ConnectedPieces
 
 open Algolean.Algorithms MeasureTheory Residue SubCore.Recursive Set
 
-private theorem Layout.parts {α} (b : Layout α) {P : List Component → Prop} (hp : P b.cells)
+/-- A property inherited by both sides of a concatenation holds on every gap and holding. -/
+public theorem Layout.parts {α} (b : Layout α) {P : List Component → Prop} (hp : P b.cells)
     (apart : ∀ {xs ys}, P (xs ++ ys) → P xs ∧ P ys) :
     (∀ g ∈ b.gaps, P g) ∧ (∀ x ∈ b.entries, P x.2) := by
   induction b with
@@ -39,11 +45,14 @@ private theorem Layout.parts {α} (b : Layout α) {P : List Component → Prop} 
 namespace Round
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI} {agent : Fin n} {b : State n}
-variable {s : Selection b.layout.gaps n} {r : Core.Result n} {total : ℝ} {rows : Fin n → Component → ℝ}
+variable {s : Selection b.layout.gaps n} {r : Core.Result n} {total : ℝ}
+    {rows : Fin n → Component → ℝ}
 
 private theorem split_cells (h : Core.IsOffer a agent rows s.piece r) (i : Fin n) :
-    Core.trimmings r i ++ share r i = (r.history.gaps (r.award i).label).flatMap Gap.components := by
-  rw [Core.trimmings, share, History.suffix, ← List.flatMap_append, (h.valid.keys _).before_append_after]
+    Core.trimmings r i ++ share r i =
+      (r.history.gaps (r.award i).label).flatMap Gap.components := by
+  rw [Core.trimmings, share, History.suffix, ← List.flatMap_append,
+    (h.valid.keys _).before_append_after]
 
 private theorem split_facts (h : Core.IsOffer a agent rows s.piece r) (i : Fin n) :
     Refines (s.piece (r.award i).label) (Core.trimmings r i ++ share r i) ∧
@@ -54,20 +63,24 @@ private theorem split_facts (h : Core.IsOffer a agent rows s.piece r) (i : Fin n
   obtain ⟨g,hg,hc⟩ := List.mem_flatMap.mp hc
   exact cacheCorrect_iff.mp (h.valid.physical.cacheCorrect _ g hg j (Finset.mem_univ _)) c hc
 
-private theorem share_interval (prep : IsPreparation a agent (cs := b.layout.cells) total b.cache s rows)
+private theorem share_interval
+    (prep : IsPreparation a agent (cs := b.layout.cells) total b.cache s rows)
     (h : Core.IsOffer a agent rows s.piece r) (i : Fin n) :
     Ordered (share r i) ∧ OrdConnected (carrier (share r i)) := by
   have f := (split_facts h i).1
   obtain ⟨_,ord,before⟩ := ordered_append_iff.mp (f.ordered (prep.ordered _ (s.piece_mem _)))
   refine ⟨ord, (Holdings.connected_parts before ?_).2⟩
   rw [← carrier_append, f.carrier_eq]
-  exact (isPreconnected_iff_ordConnected (α := ↥unitInterval)).mp (prep.connected _ (s.piece_mem _)).2
+  exact (isPreconnected_iff_ordConnected (α := ↥unitInterval)).mp (prep.connected _
+    (s.piece_mem _)).2
 
-private theorem rebuild_geometry (prep : IsPreparation a agent (cs := b.layout.cells) total b.cache s rows)
+private theorem rebuild_geometry
+    (prep : IsPreparation a agent (cs := b.layout.cells) total b.cache s rows)
     (h : Core.IsOffer a agent rows s.piece r) (take : Fin n → Bool)
     (cached : ∀ i, CacheCorrect (a.valFuns i) (b.cache i) b.layout.cells) :
     let layout := Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take))
-    Refines b.layout.cells layout.cells ∧ ∀ i, CacheCorrect (a.valFuns i) (r.history.cache i) layout.cells := by
+    Refines b.layout.cells layout.cells ∧
+      ∀ i, CacheCorrect (a.valFuns i) (r.history.cache i) layout.cells := by
   have inverse l : (r.award (owner agent r l)).label = l := by
     obtain ⟨i,rfl⟩ := h.labels.2 l
     rw [owner_label agent h.labels.1]
@@ -108,7 +121,8 @@ private theorem rebuild_geometry (prep : IsPreparation a agent (cs := b.layout.c
         have old := (b.layout.parts (cached i) (fun h ↦ cacheCorrect_append.mp h)).2 _ hj
         exact cacheCorrect_iff.mp (h.preserves i _ (prep.preserves i _ old)) c hc
     · obtain ⟨g,hg,rfl⟩ := List.mem_map.mp hu
-      exact cacheCorrect_iff.mp (h.preserves i _ (prep.cached i _ (List.mem_append_right _ hg))) c hc
+      exact cacheCorrect_iff.mp (h.preserves i _ (prep.cached i _
+        (List.mem_append_right _ hg))) c hc
 
 end Round
 end EnvyFreeCake.ConnectedPieces

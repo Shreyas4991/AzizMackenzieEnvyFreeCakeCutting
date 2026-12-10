@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Round.Program
@@ -26,7 +31,8 @@ public theorem time_run_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : 
   let t := effectiveTotal (totals agent)
   let first := prepare agent b t
   have cut : Complexity[v, first] ≤ ⟨n * n,n⟩ := by
-    have hc := time_collect v agent (decide (t = 0)) (targetShare n b.layout.cells t) n b.layout.gaps b.cache
+    have hc := time_collect v agent (decide (t =
+        0)) (targetShare n b.layout.cells t) n b.layout.gaps b.cache
     exact ⟨hc.1, hc.2.trans (by change (if decide (t = 0) then 0 else n) ≤ n; split <;> omega)⟩
   let finishCall := allocate agent (effectiveTotal ∘ totals) b
   have tail (sr) : Complexity[v, finishCall sr] ≤ ⟨n * markBound n (n-1),markBound n (n-1)⟩ := by

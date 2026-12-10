@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Round.Geometry
@@ -26,11 +31,13 @@ open Algolean.Algorithms MeasureTheory Residue Set
 
 variable {n : ℕ}
 
-private noncomputable def mass (a : AllocInstance (Fin n) UnitI) (i : Fin n) (p : List Component) : ℝ :=
+private noncomputable def mass (a : AllocInstance (Fin n) UnitI) (i : Fin n)
+    (p : List Component) : ℝ :=
   ((a.valFuns i).val : Measure UnitI).real (carrier p)
 
 /-- The input and output invariant of a round, using the profile and totals for comparisons. -/
-public structure State.Valid (a : AllocInstance (Fin n) UnitI) (totals : Fin n → ℝ) (b : State n) : Prop where
+public structure State.Valid (a : AllocInstance (Fin n) UnitI) (totals : Fin n → ℝ)
+    (b : State n) : Prop where
   ordered : Ordered b.layout.cells
   covers : carrier b.layout.cells = univ
   accounted : b.Accounted
@@ -41,14 +48,17 @@ public structure State.Valid (a : AllocInstance (Fin n) UnitI) (totals : Fin n �
 
 private theorem effective_recorded (a : AllocInstance (Fin n) UnitI) (totals : Fin n → ℝ)
     (recorded : ∀ i, totals i = ((a.valFuns i).val : Measure UnitI).real univ) (i : Fin n) :
-    effectiveTotal (totals i) = (((effectiveProfile a totals).valFuns i).val : Measure UnitI).real univ ∧
+    effectiveTotal (totals i) =
+      (((effectiveProfile a totals).valFuns i).val : Measure UnitI).real univ ∧
       0 < effectiveTotal (totals i) := by
   by_cases hz : totals i = 0
   · simp [effectiveProfile, lengthValuation, effectiveTotal, hz, Measure.real]
   · have hn : 0 ≤ totals i := recorded i ▸ measureReal_nonneg
-    simpa only [effectiveProfile, effectiveTotal, hz, ite_false] using And.intro (recorded i) (lt_of_le_of_ne hn (Ne.symm hz))
+    simpa only [effectiveProfile, effectiveTotal, hz, ite_false] using
+      And.intro (recorded i) (lt_of_le_of_ne hn (Ne.symm hz))
 
-@[simp] public theorem State.held_start (totals : Fin n → ℝ) (i : Fin n) : (State.start totals).held i = none := by
+@[simp] public theorem State.held_start (totals : Fin n → ℝ) (i : Fin n) :
+    (State.start totals).held i = none := by
   simp [State.start]
 
 public theorem State.start_valid (a : AllocInstance (Fin n) UnitI) (totals : Fin n → ℝ)
@@ -65,10 +75,12 @@ public theorem State.start_valid (a : AllocInstance (Fin n) UnitI) (totals : Fin
 
 /-- The round's target and envy comparisons also hold for the original valuations. An agent
 who assigns zero to the whole cake assigns zero to every holding. -/
-public theorem State.Valid.fair_original {a : AllocInstance (Fin n) UnitI} {totals : Fin n → ℝ} {b : State n}
+public theorem State.Valid.fair_original {a : AllocInstance (Fin n) UnitI}
+    {totals : Fin n → ℝ} {b : State n}
     (h : b.Valid (effectiveProfile a totals) (effectiveTotal ∘ totals))
     (recorded : ∀ i, totals i = ((a.valFuns i).val : Measure UnitI).real univ) :
-    Fair (fun i p ↦ ((a.valFuns i).val : Measure UnitI).real (carrier p)) (fun i ↦ totals i / (3 * n)) b.held := by
+    Fair (fun i p ↦ ((a.valFuns i).val : Measure UnitI).real (carrier p)) (fun i ↦
+      totals i / (3 * n)) b.held := by
   have zero i (hz : totals i = 0) (p : List Component) :
       ((a.valFuns i).val : Measure UnitI).real (carrier p) = 0 :=
     measureReal_mono_null (subset_univ _) ((recorded i).symm.trans hz)
@@ -80,21 +92,26 @@ public theorem State.Valid.fair_original {a : AllocInstance (Fin n) UnitI} {tota
   · intro i j p hp
     by_cases hz : totals i = 0
     · cases e : b.held i <;> simp [benchmark, e, hz, zero i hz]
-    · cases e : b.held i <;> simpa [benchmark, e, effectiveProfile, effectiveTotal, hz] using h.fair.prefers i j p hp
+    · cases e : b.held i <;> simpa [benchmark, e, effectiveProfile, effectiveTotal, hz] using
+        h.fair.prefers i j p hp
 
 namespace Round
 
-variable (a : AllocInstance (Fin n) UnitI) [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
+variable (a : AllocInstance (Fin n) UnitI) [∀ i, NullSingletonClass
+    ((a.valFuns i).val : Measure UnitI)]
 variable (agent : Fin n) (totals : Fin n → ℝ) {b : State n}
 
 private theorem prepare_spec (h : b.Valid a totals) (free : b.held agent = none)
-    (recorded : totals agent = ((a.valFuns agent).val : Measure UnitI).real univ) (pos : 0 < totals agent) :
+    (recorded : totals agent = ((a.valFuns agent).val : Measure UnitI).real univ)
+      (pos : 0 < totals agent) :
     ∃ s rows, Value[a, prepare agent b (totals agent)] = some (s,rows) ∧
       IsPreparation a agent (cs := b.layout.cells) (totals agent) b.cache s rows := by
   have parts := b.layout.holdings_parts
-  have result := candidates_spec a agent b.layout.holdings b.cache (totals agent) (h.covers ▸ recorded)
+  have result := candidates_spec a agent b.layout.holdings b.cache (totals agent)
+      (h.covers ▸ recorded)
     h.ordered (h.covers ▸ ordConnected_univ) (fun hz ↦ (pos.ne' hz).elim)
-    (by rw [parts.1]; exact fun i ↦ (b.layout.parts (h.cached i) (fun h ↦ cacheCorrect_append.mp h)).1)
+    (by rw [parts.1]; exact fun i ↦
+      (b.layout.parts (h.cached i) (fun h ↦ cacheCorrect_append.mp h)).1)
     (by rw [parts.2, List.length_map]; exact h.accounted.room agent free)
     (by
       rw [parts.2]
@@ -107,11 +124,13 @@ private theorem prepare_spec (h : b.Valid a totals) (free : b.held agent = none)
   exact result
 
 private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
-    (recorded : ∀ i, totals i = ((a.valFuns i).val : Measure UnitI).real univ) (pos : ∀ i, 0 < totals i) :
+    (recorded : ∀ i, totals i =
+      ((a.valFuns i).val : Measure UnitI).real univ) (pos : ∀ i, 0 < totals i) :
     ∃ next, Value[a, step agent totals b] = some next ∧ next.Valid a totals ∧
       (next.held agent).isSome ∧ ∀ i, (b.held i).isSome → (next.held i).isSome := by
   obtain ⟨s,rows,he,prep⟩ := prepare_spec a agent totals h free (recorded agent) (pos agent)
-  obtain ⟨r,hr,offers⟩ := Core.offer_spec a agent rows s.piece (fun l ↦ prep.ordered _ (s.piece_mem l))
+  obtain ⟨r,hr,offers⟩ := Core.offer_spec a agent rows s.piece (fun l ↦
+    prep.ordered _ (s.piece_mem l))
     (fun l i ↦ prep.cached i _ (List.mem_append_left _ (s.piece_mem l)))
     (fun l j ↦ (prep.value _ (s.piece_mem l)).trans (prep.value _ (s.piece_mem j)).symm)
   let target (i : Fin n) := totals i / (3 * n)
@@ -119,18 +138,21 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
   have oldOrd := (b.layout.parts h.ordered (fun ho ↦ ⟨(ordered_append_iff.mp ho).1,
     (ordered_append_iff.mp ho).2.1⟩)).2
   have own i : ((share r i).map (r.history.cache i)).sum = mass a i (share r i) :=
-    sum_cache_eq_measureReal _ (share_interval prep offers i).1 (cacheCorrect_append.mp ((split_facts offers i).2 i)).2
+    sum_cache_eq_measureReal _ (share_interval prep offers i).1 (cacheCorrect_append.mp
+      ((split_facts offers i).2 i)).2
   have old i p (hm : b.held i = some p) : (p.map (r.history.cache i)).sum = mass a i p := by
     have mem := h.accounted.mem.mpr hm
     have hc := (b.layout.parts (h.cached i) (fun h ↦ cacheCorrect_append.mp h)).2 _ mem
     exact sum_cache_eq_measureReal _ (oldOrd _ mem) (offers.preserves i _ (prep.preserves i _ hc))
-  have test : accepts agent (fun i p ↦ (p.map (r.history.cache i)).sum) target b.held (share r) = take := by
+  have test : accepts agent (fun i p ↦
+      (p.map (r.history.cache i)).sum) target b.held (share r) = take := by
     funext i
     cases hm : b.held i with
     | none => simp [take, accepts, benchmark, hm, own]
     | some p => simp [take, accepts, benchmark, hm, own, old i _ hm]
   let next := finish agent totals b s r
-  have fields : next.layout = Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take)) ∧
+  have fields : next.layout =
+      Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take)) ∧
       next.held = update take b.held (share r) := by
     unfold next finish
     simp only [← test]
@@ -139,7 +161,8 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
     change ((a.valFuns agent).val : Measure UnitI).real (r.allocation.alloc agent) = _
     rw [offers.cutterWhole]
     exact prep.value _ (s.piece_mem _)
-  have fair := h.fair.after_offers agent (share r) free whole (Allocation.ef_iff_measureReal.mp offers.envyFree)
+  have fair := h.fair.after_offers agent (share r) free whole
+      (Allocation.ef_iff_measureReal.mp offers.envyFree)
   obtain ⟨refines,cached⟩ := rebuild_geometry prep offers take h.cached
   refine ⟨next, by simp [step, allocate, he, hr, next], ?_, ?_, ?_⟩
   · refine ⟨fields.1 ▸ refines.ordered h.ordered, fields.1 ▸ refines.carrier_eq.trans h.covers,
@@ -156,7 +179,8 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
         have hn : (0 : ℝ) < n := by exact_mod_cast Nat.zero_lt_of_lt agent.isLt
         have positive : 0 < mass a i (share r i) :=
           lt_of_lt_of_le (div_pos (pos i) (by positivity)) (fair.meets i _ hp)
-        refine ⟨?_, (isPreconnected_iff_ordConnected (α := ↥unitInterval)).mpr (share_interval prep offers i).2⟩
+        refine ⟨?_, (isPreconnected_iff_ordConnected (α := ↥unitInterval)).mpr
+          (share_interval prep offers i).2⟩
         by_contra! empty
         simp [mass, empty] at positive
   · simp [fields.2, update, take]
@@ -166,7 +190,8 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
 /-- Every unassigned agent can complete a round. The returned state satisfies the same
 invariant, the cutter now holds a piece, and all previous holders still hold pieces. -/
 public theorem run_spec (h : b.Valid (effectiveProfile a totals) (effectiveTotal ∘ totals))
-    (free : b.held agent = none) (recorded : ∀ i, totals i = ((a.valFuns i).val : Measure UnitI).real univ) :
+    (free : b.held agent = none) (recorded : ∀ i, totals i =
+      ((a.valFuns i).val : Measure UnitI).real univ) :
     ∃ next, Value[a, run agent totals b] = some next ∧
       next.Valid (effectiveProfile a totals) (effectiveTotal ∘ totals) ∧
       (next.held agent).isSome ∧ ∀ i, (b.held i).isSome → (next.held i).isSome := by

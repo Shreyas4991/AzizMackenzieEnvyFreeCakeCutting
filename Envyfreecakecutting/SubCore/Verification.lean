@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Program
@@ -43,7 +48,8 @@ private theorem favorite_spec (score : ι → SymbolicValue) :
 grind_pattern eval_oneAgent_mem => Value[a, oneAgent agent cache pieces available h secondary]
 
 @[simp] public theorem eval_oneAgent_singleton (label : ι) :
-    Value[a, oneAgent agent cache pieces {label} (Finset.singleton_nonempty label) secondary] = label :=
+    Value[a, oneAgent agent cache pieces {label} (Finset.singleton_nonempty label) secondary] =
+      label :=
   Finset.mem_singleton.mp (eval_oneAgent_mem a agent cache pieces _ _ secondary)
 
 /-- A second available label remains unallocated, even if its physical piece is empty. -/
@@ -63,7 +69,8 @@ public theorem oneAgent_spec [NullSingletonClass ((a.valFuns agent).val : Measur
     let chosen := Value[a, oneAgent agent cache pieces available h secondary]
     let value (l : ι) : SymbolicValue :=
       toLex (((a.valFuns agent).val : Measure UnitI).real (carrier (pieces l)), secondary l)
-    ∀ label ∈ available, value label ≤ value chosen ∧ (value label = value chosen → chosen ≤ label) := by
+    ∀ label ∈ available, value label ≤ value chosen ∧
+      (value label = value chosen → chosen ≤ label) := by
   let score l := cachedScore (cache agent) (pieces l) (secondary l)
   have he l (hl : l ∈ available) : score l =
       toLex (((a.valFuns agent).val : Measure UnitI).real (carrier (pieces l)), secondary l) := by
@@ -84,7 +91,8 @@ public theorem measureReal_le_oneAgent {label : ι} (hl : label ∈ available) :
     let chosen := Value[a, oneAgent agent cache pieces available h secondary]
     ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces label)) ≤
       ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces chosen)) :=
-  Prod.Lex.monotone_fst _ _ ((oneAgent_spec a agent cache pieces available h secondary ho hc label hl).1)
+  Prod.Lex.monotone_fst _ _
+    ((oneAgent_spec a agent cache pieces available h secondary ho hc label hl).1)
 
 /-- A feasible physical benchmark is attained by the assigned suffix. -/
 public theorem benchmark_le_oneAgent {benchmark : ℝ}
@@ -98,7 +106,8 @@ public theorem benchmark_le_oneAgent {benchmark : ℝ}
 /-- A recursive caller can likewise pass a benchmark with inherited secondary coordinates. -/
 public theorem symbolicBenchmark_le_oneAgent {benchmark : SymbolicValue}
     (hb : ∃ label ∈ available, benchmark ≤
-      toLex (((a.valFuns agent).val : Measure UnitI).real (carrier (pieces label)), secondary label)) :
+      toLex (((a.valFuns agent).val : Measure UnitI).real (carrier (pieces label)),
+        secondary label)) :
     let chosen := Value[a, oneAgent agent cache pieces available h secondary]
     benchmark ≤ toLex (((a.valFuns agent).val : Measure UnitI).real (carrier (pieces chosen)),
       secondary chosen) := by
@@ -184,14 +193,17 @@ public theorem insertIfFree_spec [NullSingletonClass ((a.valFuns agent).val : Me
   let chosen := Value[a, oneAgent agent cache pieces available h (secondary agent)]
   have hfree : chosen ∉ occupied agents assign := by
     intro hm
-    rw [eval_insertIfFree_of_mem a agent cache pieces available h secondary agents assign hm] at hrun
+    rw [eval_insertIfFree_of_mem a agent cache pieces available h secondary agents
+      assign hm] at hrun
     contradiction
-  have he := eval_insertIfFree_of_notMem a agent cache pieces available h secondary agents assign hfree
+  have he := eval_insertIfFree_of_notMem a agent cache pieces available h secondary
+      agents assign hfree
   rw [hrun] at he
   cases Insertion.assigned.inj he
   have hbest (l) (hl : l ∈ available) : (Share.whole pieces secondary l).value a agent ≤
       (Share.whole pieces secondary chosen).value a agent := by
-    simpa [chosen] using (oneAgent_spec a agent cache pieces available h (secondary agent) ho hc l hl).1
+    simpa [chosen] using
+      (oneAgent_spec a agent cache pieces available h (secondary agent) ho hc l hl).1
   refine ⟨hneat.insert_whole hfresh (eval_oneAgent_mem ..) hfree hbest hwhole, ?_, ?_⟩
   · apply meetsBenchmarks_iff.mpr
     intro i hi

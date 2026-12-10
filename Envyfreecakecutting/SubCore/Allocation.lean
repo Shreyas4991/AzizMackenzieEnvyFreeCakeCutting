@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Residue.Basic
@@ -47,7 +52,8 @@ public noncomputable def Share.value (share : Share α pieces) (a : AllocInstanc
 @[simp] public theorem Share.value_mk (a : AllocInstance α UnitI) (agent : α)
     (label : ι) (cut : PrefixCut (pieces label)) (secondary : α → List ℚ) :
     (Share.mk label cut secondary).value a agent =
-      toLex (((a.valFuns agent).val : Measure UnitI).real (carrier cut.suffix), secondary agent) := by rfl
+      toLex (((a.valFuns agent).val : Measure UnitI).real (carrier cut.suffix),
+        secondary agent) := by rfl
 
 @[simp] public theorem Share.value_whole (a : AllocInstance α UnitI) (agent : α)
     (secondary : α → ι → List ℚ) (label : ι) :

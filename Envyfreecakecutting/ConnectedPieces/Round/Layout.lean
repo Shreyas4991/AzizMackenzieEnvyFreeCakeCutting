@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Selection
@@ -92,12 +97,14 @@ public def ownerEntry (s : Slot α) : Option (α × List Component) :=
   s.1.map fun i ↦ (i,s.2)
 
 public theorem pack_parts (slots : List (Slot α)) :
-    (pack slots).cells = slots.flatMap Prod.snd ∧ (pack slots).entries = slots.filterMap ownerEntry := by
+    (pack slots).cells = slots.flatMap Prod.snd ∧
+      (pack slots).entries = slots.filterMap ownerEntry := by
   induction slots with
   | nil => exact ⟨rfl,rfl⟩
   | cons slot slots ih =>
     rcases slot with ⟨_ | i,p⟩
-    · have join (b : Layout α) : (b.prepend p).cells = p ++ b.cells ∧ (b.prepend p).entries = b.entries := by
+    · have join (b : Layout α) : (b.prepend p).cells = p ++ b.cells ∧
+        (b.prepend p).entries = b.entries := by
         cases b <;> simp [prepend, cells, entries, List.append_assoc]
       exact ⟨(join _).1.trans (congrArg (p ++ ·) ih.1), (join _).2.trans ih.2⟩
     · simp [pack, cells, entries, ownerEntry, ih.1, ih.2]

@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Residue.Program
@@ -32,7 +37,8 @@ public def CacheCorrect (v : ValFunction UnitI) (cache : Component → ℝ)
 public theorem cacheCorrect_iff {v cache cs} : CacheCorrect v cache cs ↔
     ∀ c ∈ cs, cache c = intervalValue v c.left c.right := by rfl
 
-@[simp] public theorem cacheCorrect_nil {v cache} : CacheCorrect v cache [] := by simp [CacheCorrect]
+@[simp] public theorem cacheCorrect_nil {v cache} : CacheCorrect v cache
+    [] := by simp [CacheCorrect]
 
 @[simp] public theorem cacheCorrect_append {v cache xs ys} :
     CacheCorrect v cache (xs ++ ys) ↔ CacheCorrect v cache xs ∧ CacheCorrect v cache ys := by
@@ -98,7 +104,8 @@ public theorem measureReal_prefix_splitPrefix
       ih hs hc (by linarith) (by linarith)
     simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_right heq,
       Prog.eval_bind, Prog.eval_pure, PrefixCut.prefix_skip, carrier_cons]
-    rw [measureReal_union (hb.disjoint.mono_right k.carrier_prefix_subset) (measurableSet_carrier _),
+    rw [measureReal_union (hb.disjoint.mono_right k.carrier_prefix_subset)
+      (measurableSet_carrier _),
       hmass, htail]
     ring
 
@@ -151,7 +158,8 @@ public theorem time_splitPrefix (cs : List Component) (target : ℝ) :
         Prog.time_pure, Prog.eval_pure, PrefixCut.hasSplit]
       rfl
     simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_right heq,
-      Prog.time_bind, Prog.time_pure, add_zero, Prog.eval_bind, Prog.eval_pure, PrefixCut.hasSplit, ih]
+      Prog.time_bind, Prog.time_pure, add_zero, Prog.eval_bind, Prog.eval_pure,
+        PrefixCut.hasSplit, ih]
 
 /-- The worst-case cost is one mark, regardless of the component count. -/
 public theorem time_splitPrefix_le (cs : List Component) (target : ℝ) :

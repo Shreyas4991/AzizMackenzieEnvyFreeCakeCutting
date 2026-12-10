@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Residue.Basic
@@ -15,10 +20,11 @@ by subtraction.
 
 namespace EnvyFreeCake.Residue
 
-open Algolean.Algorithms Set Classical
+open Algolean.Algorithms Set
 
 variable {α : Type}
 
+open Classical in
 /-- Populate an agent's row with one evaluation per input component. -/
 public noncomputable def initCache (agent : α) (cs : List Component) :
     Prog (RobertsonWebbQuery α) (Component → ℝ) :=
@@ -28,6 +34,16 @@ public noncomputable def initCache (agent : α) (cs : List Component) :
     let value : ℝ ← RobertsonWebbQuery.eval agent c.left c.right
     let row ← initCache agent cs
     return Function.update row c value
+
+/-- Measure the supplied components once for each listed agent. -/
+public noncomputable def initRows [DecidableEq α] (agents : List α) (cs : List Component) :
+    Prog (RobertsonWebbQuery α) (α → Component → ℝ) :=
+  match agents with
+  | [] => pure (fun _ _ ↦ 0)
+  | agent :: rest => do
+    let row ← initCache agent cs
+    let rows ← initRows rest cs
+    return Function.update rows agent row
 
 /-- Cut a left-to-right prefix of the residue with the requested value for `agent`. -/
 public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) (cs : List Component)
@@ -45,8 +61,10 @@ public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) (c
 
 namespace PrefixCut
 
+open Classical in
 /-- Refresh an agent's row after subdivision. Entries outside the two children are retained. -/
-public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {cs} (cut : PrefixCut cs) :
+public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {cs}
+    (cut : PrefixCut cs) :
     Prog (RobertsonWebbQuery α) (Component → ℝ) :=
   match cut with
   | .start => pure cache

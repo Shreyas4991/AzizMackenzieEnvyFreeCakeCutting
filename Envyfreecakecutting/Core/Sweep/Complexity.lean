@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Core.Sweep.Program
@@ -39,19 +44,14 @@ public theorem time_iterate_le (cutters : List (Fin n)) (cache : Fin n → Compo
       have tail := ih round.history.cache round.residue
       exact ⟨Nat.add_le_add step.1 tail.1, Nat.add_le_add step.2 tail.2⟩
 
-private theorem time_initialRows (agents : List (Fin n)) :
-    Complexity[a, initialRows agents] = ⟨agents.length, 0⟩ := by
-  induction agents with
-  | nil => rfl
-  | cons agent rest ih =>
-    ext <;> simp [initialRows, ih, Nat.add_comm]
-
 /-- From scratch the sweep uses at most `n` Core calls and `n` initial evaluations. -/
 public theorem time_run_le :
     let k := n - 1 + markBound n (n - 1)
     Complexity[a, run n] ≤ ⟨n + n * (n * k), n * k⟩ := by
-  simp only [run, Prog.time_bind, time_initialRows, List.length_finRange]
-  have h := time_iterate_le a (List.finRange n) Value[a, initialRows (List.finRange n)] [Component.whole]
+  simp only [run, Prog.time_bind, time_initRows, List.length_finRange,
+    List.length_singleton, Nat.mul_one]
+  have h := time_iterate_le a (List.finRange n) Value[a, initRows (List.finRange n)
+      [Component.whole]] [Component.whole]
   constructor
   · simpa using Nat.add_le_add_left h.1 n
   · simpa using h.2

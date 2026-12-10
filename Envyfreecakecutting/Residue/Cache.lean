@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Residue.SplitPrefix
@@ -13,7 +18,7 @@ needs just one new evaluation because the values of the two parts add up to the 
 
 namespace EnvyFreeCake.Residue
 
-open Algolean.Algorithms MeasureTheory Set Classical
+open Algolean.Algorithms MeasureTheory Set
 
 variable {α : Type}
 
@@ -21,6 +26,7 @@ variable (a : AllocInstance α UnitI) (agent : α)
 
 public theorem cacheCorrect_initCache (cs : List Component) :
     CacheCorrect (a.valFuns agent) Value[a, initCache agent cs] cs := by
+  classical
   induction cs with
   | nil => simp
   | cons c cs ih =>
@@ -40,6 +46,22 @@ public theorem cacheCorrect_initCache (cs : List Component) :
     simp only [initCache, Prog.time_bind, Prog.time_lift, Prog.time_pure, add_zero, ih]
     ext <;> simp [RobertsonWebbModel, Nat.add_comm]
 
+public theorem cacheCorrect_initRows [DecidableEq α] (agents : List α) (cs : List Component)
+    (hi : agent ∈ agents) : CacheCorrect (a.valFuns agent) (Value[a,
+      initRows agents cs] agent) cs := by
+  induction agents with
+  | nil => simp at hi
+  | cons i rest ih =>
+    by_cases h : agent = i
+    · simpa [initRows, h] using cacheCorrect_initCache a i cs
+    · simpa [initRows, h] using ih ((List.mem_cons.mp hi).resolve_left h)
+
+@[simp] public theorem time_initRows [DecidableEq α] (agents : List α) (cs : List Component) :
+    Complexity[a, initRows agents cs] = ⟨agents.length * cs.length, 0⟩ := by
+  induction agents with
+  | nil => ext <;> simp [initRows]
+  | cons i rest ih => ext <;> simp [initRows, ih, Nat.succ_mul, Nat.add_comm]
+
 namespace PrefixCut
 
 variable {cs : List Component} (k : PrefixCut cs) (cache : Component → ℝ)
@@ -49,6 +71,7 @@ private theorem refreshCache_correct_at [NullSingletonClass ((a.valFuns agent).v
     (hd : cache d = intervalValue (a.valFuns agent) d.left d.right ∨ d ∈ k.prefix ++ k.suffix) :
     Value[a, k.refreshCache agent cache] d =
       intervalValue (a.valFuns agent) d.left d.right := by
+  classical
   induction k with
   | start =>
     exact hd.elim id fun h ↦ cacheCorrect_iff.mp hc d (by simpa using h)
@@ -70,7 +93,8 @@ private theorem refreshCache_correct_at [NullSingletonClass ((a.valFuns agent).v
     exact hd.elim id fun h ↦ cacheCorrect_iff.mp ht d (by simpa [hl, hr] using h)
 
 /-- The refreshed row is valid on both outputs, so each can be split again. -/
-public theorem cacheCorrect_refreshCache [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
+public theorem cacheCorrect_refreshCache
+    [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns agent) cache cs) :
     CacheCorrect (a.valFuns agent) Value[a, k.refreshCache agent cache]
       (k.prefix ++ k.suffix) :=
@@ -111,11 +135,13 @@ public theorem eval_refreshRows (cut : PrefixCut cs) (i : α) :
     · simp [refreshRows, h, ih]
 
 public theorem time_refreshRows (cut : PrefixCut cs) :
-    Complexity[a, refreshRows cut agents cache] = ⟨if cut.hasSplit then agents.length else 0, 0⟩ := by
+    Complexity[a, refreshRows cut agents cache] =
+      ⟨if cut.hasSplit then agents.length else 0, 0⟩ := by
   induction agents with
   | nil => simp [refreshRows]; rfl
   | cons i agents ih =>
-    simp only [refreshRows, Prog.time_bind, Prog.time_pure, add_zero, PrefixCut.time_refreshCache, ih]
+    simp only [refreshRows, Prog.time_bind, Prog.time_pure, add_zero,
+      PrefixCut.time_refreshCache, ih]
     cases cut.hasSplit <;> ext <;> simp [Nat.add_comm]
 
 end Rows

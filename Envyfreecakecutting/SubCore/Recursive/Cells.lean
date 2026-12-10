@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Physical
@@ -25,7 +30,8 @@ variable {obs : Finset α} {pieces : ι → List Component} {cache : α → Comp
 private theorem refine_cells {xs : List Gap} (f : Gap → List Gap)
     (ord : Ordered (xs.flatMap Gap.components))
     (ok : ∀ g ∈ xs, Ordered (g.components) →
-      Ordered ((f g).flatMap Gap.components) ∧ carrier ((f g).flatMap Gap.components) = carrier g.components) :
+      Ordered ((f g).flatMap Gap.components) ∧ carrier ((f g).flatMap Gap.components) =
+        carrier g.components) :
     Ordered ((xs.flatMap f).flatMap Gap.components) ∧
       carrier ((xs.flatMap f).flatMap Gap.components) = carrier (xs.flatMap Gap.components) := by
   induction xs with
@@ -43,11 +49,12 @@ private structure Cells (a : AllocInstance α UnitI) (obs : Finset α) (pieces :
   keys : s.OrderedKeys
   physical : s.Physical a obs pieces
   ordered : ∀ l, Ordered ((s.gaps l).flatMap Gap.components)
-  keeps : ∀ i ∈ obs, ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds → CacheCorrect (a.valFuns i) (s.cache i) ds
+  keeps : ∀ i ∈ obs, ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds →
+    CacheCorrect (a.valFuns i) (s.cache i) ds
 
 private theorem cells_mark {s t : History α ι} (h : Cells a obs pieces cache s)
     (agent : α) (m : Entry ι) (b : SymbolicValue) (e : Entry ι)
-    (exec : Value[a, s.mark agent obs m b] = some (t,e)) : Cells a obs pieces cache t := by
+    (exec : Value[a, s.mark agent obs m b] = some (t, e)) : Cells a obs pieces cache t := by
   have keys := (h.keys.mark a agent obs exec).1
   have phys := physical_mark h.physical agent m b t e exec
   simp only [History.mark] at exec
@@ -82,18 +89,21 @@ public theorem cells_root {players : List α} [LinearOrder ι] {available : Fins
     (hc : ∀ l i, i ∈ obs → CacheCorrect (a.valFuns i) (cache i) (pieces l))
     {r : Result α ι} (hr : Value[a, root obs players cache pieces available] = some r) :
     (∀ l, Ordered ((r.history.gaps l).flatMap Gap.components)) ∧
-    ∀ i ∈ obs, ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds → CacheCorrect (a.valFuns i) (r.history.cache i) ds := by
+    ∀ i ∈ obs, ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds →
+      CacheCorrect (a.valFuns i) (r.history.cache i) ds := by
   let inv : History.Invariant a obs (Cells a obs pieces cache) :=
     ⟨fun h _ ↦ ⟨h.keys.record _, ⟨h.physical.subset, h.physical.ordered, h.physical.cacheCorrect⟩,
       h.ordered, h.keeps⟩, fun h i m b t e ↦ cells_mark h i m b e⟩
   have init : Cells a obs pieces cache (.root cache pieces) :=
-    ⟨History.orderedKeys_root cache pieces, History.physical_root a obs ho hc, fun l ↦ by simpa [History.root] using ho l,
+    ⟨History.orderedKeys_root cache pieces, History.physical_root a obs ho hc, fun l ↦
+      by simpa [History.root] using ho l,
       fun _ _ _ h ↦ h⟩
   have h := inv.run init (show Value[a, run ..] = some r from hr)
   exact ⟨h.ordered, h.keeps⟩
 
 /-- The gap keys before a boundary form an initial segment of the physical list. -/
-public theorem Gap.Chain.before_append_after {lo hi : ℚ} {gs : List Gap} (h : Gap.Chain lo gs hi) (p : ℚ) :
+public theorem Gap.Chain.before_append_after {lo hi : ℚ} {gs : List Gap}
+    (h : Gap.Chain lo gs hi) (p : ℚ) :
     gs.filter (fun g ↦ g.left < p) ++ gs.filter (fun g ↦ p ≤ g.left) = gs := by
   induction h with
   | nil => rfl

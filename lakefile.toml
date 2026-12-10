@@ -5,6 +5,8 @@ defaultTargets = ["Envyfreecakecutting"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+weak.linter.mathlibStandardSet = true
+weak.linter.style.header.license = ""
 
 [[require]]
 name = "Algolean"

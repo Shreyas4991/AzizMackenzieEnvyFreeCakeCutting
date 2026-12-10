@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Basic
@@ -73,11 +78,14 @@ public theorem intervalValue_eval_cutWithin
   · simp [ht₀]
   obtain ⟨z, -, hz⟩ := exists_intervalValue_eq _ hxy ht hty
   simp only [cutWithin, ite_eq_right ht₀, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift]
-  rw [(monotone_intervalValue _ x).map_min, intervalValue_mark_of_exists a agent ⟨z, hz⟩, min_eq_left hty]
+  rw [(monotone_intervalValue _ x).map_min, intervalValue_mark_of_exists a agent ⟨z, hz⟩,
+    min_eq_left hty]
 
 /-- The suffix after a feasible cut has the complementary value, including on plateaus. -/
-public theorem intervalValue_cutWithin_right [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
-    {x y : UnitI} {t : ℝ} (hxy : x ≤ y) (ht : 0 ≤ t) (hmax : t ≤ intervalValue (a.valFuns agent) x y) :
+public theorem intervalValue_cutWithin_right
+    [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
+    {x y : UnitI} {t : ℝ} (hxy : x ≤ y) (ht : 0 ≤ t) (hmax : t ≤
+      intervalValue (a.valFuns agent) x y) :
     intervalValue (a.valFuns agent) Value[a, cutWithin agent x y t] y =
       intervalValue (a.valFuns agent) x y - t := by
   obtain ⟨hx, hy⟩ := eval_cutWithin_mem a agent hxy t

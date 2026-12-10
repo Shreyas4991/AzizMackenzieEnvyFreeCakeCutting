@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Round.Layout
@@ -18,13 +23,15 @@ open Algolean.Algorithms Residue
 
 variable {α : Type}
 
-private def interleave (gs : List (List Component)) (edges : List (List (Slot α))) : List (Slot α) :=
+private def interleave (gs : List (List Component))
+    (edges : List (List (Slot α))) : List (Slot α) :=
   match gs with
   | [] => []
   | g :: gs => (none,g) :: (edges.headD [] ++ interleave gs edges.tail)
 
 /-- Replace each selected piece with its tagged subdivision, in label order. -/
-public def Selection.render {gs k} (s : Selection gs k) (blocks edges : List (List (Slot α))) : List (Slot α) :=
+public def Selection.render {gs k} (s : Selection gs k)
+    (blocks edges : List (List (Slot α))) : List (Slot α) :=
   match s with
   | .done gs => interleave gs edges
   | .skip g tail => (none,g) :: (edges.headD [] ++ tail.render blocks edges.tail)
@@ -43,7 +50,8 @@ public structure Refines (old new : List Component) : Prop where
 
 private theorem Refines.refl (p : List Component) : Refines p p := ⟨rfl,id⟩
 
-private theorem Refines.trans {u v w : List Component} (h : Refines u v) (j : Refines v w) : Refines u w :=
+private theorem Refines.trans {u v w : List Component} (h : Refines u v)
+    (j : Refines v w) : Refines u w :=
   ⟨j.carrier_eq.trans h.carrier_eq, j.ordered ∘ h.ordered⟩
 
 private theorem Refines.append {u v w x : List Component} (h : Refines u v) (j : Refines w x) :
@@ -55,18 +63,22 @@ private theorem Refines.append {u v w x : List Component} (h : Refines u v) (j :
 
 private theorem render_refines {gs k} (s : Selection gs k) (blocks edges : List (List (Slot α)))
     (ok : List.Forall₂ (fun p block ↦ Refines p (block.flatMap Prod.snd)) s.pieces blocks) :
-    Refines ((interleave gs edges).flatMap Prod.snd) ((s.render blocks edges).flatMap Prod.snd) := by
+    Refines ((interleave gs edges).flatMap Prod.snd)
+      ((s.render blocks edges).flatMap Prod.snd) := by
   induction s generalizing edges blocks with
   | done => exact .refl _
   | skip g tail ih =>
     simpa [Selection.render, interleave] using
-      (Refines.refl g).append ((Refines.refl ((edges.headD []).flatMap Prod.snd)).append (ih _ _ ok))
+      (Refines.refl g).append
+        ((Refines.refl ((edges.headD []).flatMap Prod.snd)).append (ih _ _ ok))
   | @take g gs k cut tail ih =>
     cases ok with
     | cons h ht =>
       have cutRef : Refines _ (cut.prefix ++ cut.suffix) :=
         ⟨by rw [carrier_append, cut.carrier_prefix_union_suffix], cut.ordered_append⟩
-      have step := cutRef.append (Refines.refl (((edges.headD []) ++ interleave gs edges.tail).flatMap Prod.snd))
+      have step :=
+          cutRef.append (Refines.refl
+          (((edges.headD []) ++ interleave gs edges.tail).flatMap Prod.snd))
       apply step.trans
       simpa [Selection.render, interleave, List.append_assoc] using h.append (ih _ edges ht)
 
@@ -95,9 +107,11 @@ private theorem interleave_perm (gs : List (List Component)) (edges : List (List
 
 /-- Every output slot comes from a selected piece, an old boundary or an unused gap,
 with exactly its original multiplicity. -/
-public theorem Selection.render_perm {gs k} (s : Selection gs k) (blocks edges : List (List (Slot α)))
+public theorem Selection.render_perm {gs k} (s : Selection gs k)
+    (blocks edges : List (List (Slot α)))
     (hb : blocks.length = k) (he : edges.length = gs.length) :
-    (s.render blocks edges).Perm (blocks.flatten ++ edges.flatten ++ s.unused.map (fun g ↦ (none,g))) := by
+    (s.render blocks edges).Perm (blocks.flatten ++ edges.flatten ++ s.unused.map (fun g ↦
+      (none,g))) := by
   induction s generalizing edges blocks with
   | done => obtain rfl := List.length_eq_zero_iff.mp hb; exact interleave_perm _ _ he.symm
   | skip g tail ih =>

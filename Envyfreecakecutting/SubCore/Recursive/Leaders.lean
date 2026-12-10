@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Advance
@@ -30,7 +35,7 @@ variable {r : Result α ι} {b : α → SymbolicValue} {marks : List (α × Entr
 private noncomputable abbrev leaders (cs : List (Entry ι)) (marks : List (α × Entry ι)) :=
   cs.filterMap (rightmost marks)
 
-private theorem atDepth_le_atDepth_of_le {x y : SymbolicValue} {d n : ℕ}
+public theorem atDepth_le_atDepth_of_le {x y : SymbolicValue} {d n : ℕ}
     (hx : (ofLex x).2.length ≤ d) (hy : (ofLex y).2.length ≤ d) (hd : d ≤ n)
     (h : atDepth d x ≤ atDepth d y) : atDepth n x ≤ atDepth n y := by
   rw [← atDepth_atDepth hx hd, ← atDepth_atDepth hy hd]
@@ -38,10 +43,12 @@ private theorem atDepth_le_atDepth_of_le {x y : SymbolicValue} {d n : ℕ}
 
 /-- Claim 7. An agent absent from the rightmost trims attains its inherited benchmark
 on its favorite free piece. This holds for nested calls with positive benchmarks. -/
-private theorem outside_attains {cs fs : List (Entry ι)} (partition : ∀ m ∈ ms, m ∈ cs ∨ m ∈ fs) (freeSub : fs ⊆ ms)
+private theorem outside_attains {cs fs : List (Entry ι)} (partition : ∀ m ∈ ms, m ∈ cs ∨ m ∈ fs)
+    (freeSub : fs ⊆ ms)
     (all : ∀ m ∈ ms, s.IsMargin m) (hm : ∀ m ∈ fs, s.IsMargin m)
     (observed : ∀ i ∈ players, i ∈ observers) (free_ne : fs ≠ [])
-    (valid : s.Valid a observers pieces) (next : t.Valid a observers pieces) (safe : s.Feasible players ms b)
+    (valid : s.Valid a observers pieces) (next : t.Valid a observers pieces)
+      (safe : s.Feasible players ms b)
     (h : MarksFor (target s fs b) (tasksFor players cs) s t marks)
     {i : α} (hi : i ∈ players) (outside : (leaders cs marks).lookup i = none) {f : Entry ι}
     (hf : s.favorite i fs = some f) :
@@ -57,8 +64,11 @@ private theorem outside_attains {cs fs : List (Entry ι)} (partition : ∀ m ∈
         obtain ⟨_,_,_,_,len,_⟩ := target_spec valid hm free_ne j (observed _ hj) (safe _ hj).1
         exact len.le
       have depth i' (h' : i' ∈ players) := valid.valued.depth_margin he (observed _ h')
-      have wins := h.wins_protected next observed hi hcs (h.frame.margin he) (h.frame.margin (all m hin)) hw
-        (by rw [goalEq,atDepth_atDepth len h.frame.depth]; exact h.frame.benchmark_lt he (depth i hi) len high)
+      have wins := h.wins_protected next observed hi hcs (h.frame.margin he)
+          (h.frame.margin (all m hin)) hw
+        (by
+          rw [goalEq, atDepth_atDepth len h.frame.depth]
+          exact h.frame.benchmark_lt he (depth i hi) len high)
         (by
           intro j hj ne
           apply h.frame.lt_benchmark he (depth j hj) (hFits j hj)
@@ -68,7 +78,8 @@ private theorem outside_attains {cs fs : List (Entry ι)} (partition : ∀ m ∈
       obtain ⟨d,hd⟩ := wins
       have member : (i,d) ∈ leaders cs marks := List.mem_filterMap.mpr ⟨m,hcs,hd⟩
       simpa using List.lookup_eq_none_iff.mp outside _ member
-    · exact (high.trans_le ((valid.valued.value_le_of_within valid.keys he (hm _ hfs) hw (observed _ hi)).trans
+    · exact (high.trans_le ((valid.valued.value_le_of_within valid.keys he (hm _ hfs) hw
+        (observed _ hi)).trans
         (hbest _ hfs))).not_gt less
 
 end EnvyFreeCake.SubCore.Recursive

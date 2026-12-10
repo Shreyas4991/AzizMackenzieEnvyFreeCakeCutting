@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.TwoAgent.Program
@@ -53,7 +58,8 @@ public theorem markBoth_cacheCorrect (cs ds : List Component) (target : α → S
   let top j := heldValue holder j (cs.map (cache j)).sum
   let first := Value[a, placeTrim holder agents cache cs (fun _ ↦ emptyValue) top (target holder)]
   obtain ⟨hp, hs⟩ := cacheCorrect_append.mp
-    (placeTrim_cacheCorrect a holder agents cache cs (fun _ ↦ emptyValue) top (target holder) i hi hc)
+    (placeTrim_cacheCorrect a holder agents cache cs (fun _ ↦
+      emptyValue) top (target holder) i hi hc)
   have old := placeTrim_cacheCorrect_of_cacheCorrect a holder agents cache cs
     (fun _ ↦ emptyValue) top (target holder) i hi hc hd
   simp only [markBoth, Prog.eval_bind]
@@ -75,11 +81,11 @@ private theorem root_positive {x : ℝ} (hx : 0 ≤ x) : emptyValue < outsideVal
   · exact Prod.Lex.lt_iff.mpr (.inl h)
   · exact Prod.Lex.lt_iff.mpr (.inr ⟨h, List.Lex.rel (by decide : (0 : ℚ) < 1)⟩)
 
-private theorem root_feasible {x y : ℝ} (h : x ≤ y) (i : α) : outsideValue x ≤ heldValue holder i y := by
+private theorem root_feasible {x y : ℝ} (h : x ≤ y)
+    (i : α) : outsideValue x ≤ heldValue holder i y := by
   apply Prod.Lex.toLex_mono
   refine ⟨h, ?_⟩
-  by_cases he : i = holder <;> simp [he]
-  decide
+  by_cases he : i = holder <;> simp only [he, ↓reduceIte] <;> decide
 
 /-- Both markers attain their targets. The ordered suffix table distinguishes their
 marks for every maintained agent, even when the physical endpoints coincide. -/
@@ -122,12 +128,14 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
   let top' i := retained holder i (top i) (target holder)
   let b := (target agent).extend 0
   have hpos i (h : i ∈ agents) : emptyValue < target i := root_positive (hn i h)
-  have htop i (h : i ∈ ({holder, agent} : Finset α)) : target i ≤ top i := root_feasible holder (hf i h) i
+  have htop i (h : i ∈ ({holder, agent} : Finset α)) : target i ≤ top i :=
+      root_feasible holder (hf i h) i
   have gap i (h : i ∈ agents) : (ofLex (top i)).1 = mass a i cs + (ofLex emptyValue).1 := by
     simpa [top, heldValue, emptyValue] using sum_cache_eq_measureReal _ ho (hc i h)
   have phys i (h : i ∈ agents) : (ofLex (first.value i)).1 = mass a i first.cut.suffix := by
     simpa [first, emptyValue] using placeTrim_physical a holder agents cache cs
-      (fun _ ↦ emptyValue) top (target holder) i h ho (hc i h) (gap i h) (hpos _ hh) (htop holder (by simp))
+      (fun _ ↦ emptyValue) top (target holder) i h ho (hc i h) (gap i h) (hpos _ hh)
+        (htop holder (by simp))
   have ordered i (h : i ∈ agents) : bot' i < first.value i ∧ first.value i < top' i := by
     have nonneg : 0 ≤ (cs.map (cache i)).sum := by
       rw [sum_cache_eq_measureReal _ ho (hc i h)]; exact measureReal_nonneg
@@ -135,13 +143,15 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
       (hc i h) (gap i h) rfl rfl ((root_positive nonneg).trans_le (root_feasible holder le_rfl i))
       (hpos _ hh) (htop holder (by simp))
   have rows i (h : i ∈ agents) := cacheCorrect_append.mp
-    (placeTrim_cacheCorrect a holder agents cache cs (fun _ ↦ emptyValue) top (target holder) i h (hc i h))
+    (placeTrim_cacheCorrect a holder agents cache cs (fun _ ↦
+      emptyValue) top (target holder) i h (hc i h))
   have dim i : (ofLex (first.value i)).2.length = 3 :=
     length_placeTrim a holder agents cache cs (fun _ ↦ emptyValue) top (target holder) i rfl rfl
   have botAgent : bot' agent < b := by
     simpa [bot', retained, hne, b] using SymbolicValue.extend_lt_extend (by rfl) (hpos agent ha) 0 0
   have topAgent : b ≤ top' agent := by
-    simpa [top', retained, hne, b] using SymbolicValue.extend_le_extend (by rfl) (htop agent (by simp)) 0
+    simpa [top', retained, hne, b] using SymbolicValue.extend_le_extend (by rfl)
+      (htop agent (by simp)) 0
   change (Value[a, markBoth holder agent agents cache cs target]).AtTargets _ _ _ _ _
   simp only [markBoth, Prog.eval_bind]
   by_cases left : first.value agent < b
@@ -158,7 +168,8 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
         first.value top' b i h (first.cut.ordered_prefix ho) (rows i h).1 (gap' i h) left topAgent
     · exact (placeTrim_between a agent agents first.cache first.cut.prefix first.value top' b
         i h (first.cut.ordered_prefix ho) (rows i h).1 (gap' i h)
-        (by simp [dim, top', top, heldValue]) (by simp [b, target, outsideValue, top', top, heldValue])
+        (by simp [dim, top', top, heldValue]) (by simp [b, target, outsideValue,
+          top', top, heldValue])
         (ordered i h).2 left topAgent).1
     · simp [Marks.winner, Marks.winningValue, retained, hne.symm, target]
   · dsimp only [first, top, b] at left
@@ -194,7 +205,8 @@ public theorem time_contested_le :
   cases marks <;> simp [Marks.winner, Marks.loser, Finset.pair_comm]
 
 omit [DecidableEq α] in
-public theorem Marks.winner_ne_loser {cs} (marks : Marks α cs) {holder agent : α} (hne : agent ≠ holder) :
+public theorem Marks.winner_ne_loser {cs} (marks : Marks α cs) {holder agent : α}
+    (hne : agent ≠ holder) :
     marks.winner holder agent ≠ marks.loser holder agent := by
   cases marks <;> simp [Marks.winner, Marks.loser, hne, hne.symm]
 
@@ -245,10 +257,12 @@ public theorem contested_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     let result := Value[a, contested holder agent agents cache pieces label available h]
     let secondary := result.secondary holder agent cache
     let assign := result.assign holder agent cache
-    let benchmark i := toLex (((a.valFuns i).val : Measure UnitI).real (carrier (pieces (result.outside i))),
+    let benchmark i := toLex (((a.valFuns i).val : Measure UnitI).real
+        (carrier (pieces (result.outside i))),
       outsideSecondary)
     Neat a secondary available {holder, agent} assign ∧
-      MeetsBenchmarks a benchmark {holder, agent} assign ∧ HasWhole secondary {holder, agent} assign := by
+      MeetsBenchmarks a benchmark {holder, agent} assign ∧
+        HasWhole secondary {holder, agent} assign := by
   let others := available.erase label
   let favorite i := Value[a, oneAgent i cache pieces others h]
   let outside i := if i = holder then favorite holder else favorite agent
@@ -288,7 +302,8 @@ public theorem contested_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     have best := measureReal_le_oneAgent a i cache pieces others h (fun _ ↦ [1])
       (fun k hk ↦ ho k (Finset.mem_of_mem_erase hk))
       (fun k hk ↦ hc i (obs hi) k (Finset.mem_of_mem_erase hk)) hj
-    simp only [Share.value_whole, secondary, Contest.secondary, ite_eq_right (Finset.ne_of_mem_erase hj), bench]
+    simp only [Share.value_whole, secondary, Contest.secondary,
+      ite_eq_right (Finset.ne_of_mem_erase hj), bench]
     apply Prod.Lex.toLex_mono
     refine ⟨?_, le_rfl⟩
     rwa [option hi]
@@ -297,9 +312,11 @@ public theorem contested_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     change (if l = w then _ else _) = _
     rw [ite_eq_right distinct.symm]
   have ll : (assign l).label = outside l := by rw [loser]; simp
-  have awarded i (hi : i ∈ agents) : (assign w).value a i = marks.marginValue agent (target agent) i := by
+  have awarded i (hi : i ∈ agents) : (assign w).value a i =
+      marks.marginValue agent (target agent) i := by
     simp only [assign, Contest.assign, result, w, ite_true, Share.value_mk]
-    change toLex (mass a i marks.margin.suffix, (ofLex (marks.marginValue agent (target agent) i)).2) = _
+    change toLex (mass a i marks.margin.suffix,
+      (ofLex (marks.marginValue agent (target agent) i)).2) = _
     exact congrArg toLex (Prod.ext (hmarks.physical_margin i hi).symm rfl)
   have payoff i (hi : i ∈ agents) : ((target i).extend 0).extend 0 = bench i := by
     apply ofLex.injective
@@ -367,9 +384,11 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
         (mem_iff.mpr same)).trans (congrArg Insertion.contested same)
     simp only [run, Prog.eval_bind]
     rw [branch]
-    simp only [Prog.eval_bind, Prog.eval_pure, Result.assign, Result.secondary, Result.zeroBenchmark]
+    simp only [Prog.eval_bind, Prog.eval_pure, Result.assign, Result.secondary,
+      Result.zeroBenchmark]
     have other := (Finset.one_lt_card_iff_nontrivial.mp hn).erase_nonempty (a := fav holder)
-    obtain ⟨neat, thresholds, whole⟩ := contested_spec a holder agent agents cache pieces (fav holder)
+    obtain ⟨neat, thresholds, whole⟩ :=
+      contested_spec a holder agent agents cache pieces (fav holder)
       available other hne hh ha (member _) ho hc (by
         intro i hi l hl
         obtain rfl | rfl : i = holder ∨ i = agent := by simpa using hi

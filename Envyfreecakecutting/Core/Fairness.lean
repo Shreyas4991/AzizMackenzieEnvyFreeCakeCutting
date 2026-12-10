@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Allocation
@@ -21,7 +26,8 @@ public theorem ef_of_whole {α ι : Type} (a : AllocInstance α UnitI) (agent : 
     (equal : ∀ l, ((a.valFuns agent).val : Measure UnitI).real (piece l) =
       ((a.valFuns agent).val : Measure UnitI).real (piece (label agent)))
     (inside : ∀ i, allocation.alloc i ⊆ piece (label i))
-    (fair : ∀ i ≠ agent, ∀ j ≠ agent, ((a.valFuns i).val : Measure UnitI).real (allocation.alloc j) ≤
+    (fair : ∀ i ≠ agent, ∀ j ≠ agent,
+      ((a.valFuns i).val : Measure UnitI).real (allocation.alloc j) ≤
       ((a.valFuns i).val : Measure UnitI).real (allocation.alloc i))
     (free : ∀ i ≠ agent, ((a.valFuns i).val : Measure UnitI).real (piece (label agent)) ≤
       ((a.valFuns i).val : Measure UnitI).real (allocation.alloc i)) :

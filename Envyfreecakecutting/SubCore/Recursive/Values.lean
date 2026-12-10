@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Marking
@@ -35,7 +40,8 @@ public structure Gap.Valued (gap : Gap) (v : ValFunction UnitI) (depth : ℕ)
 private theorem Gap.Valued.extend {gap : Gap} {v : ValFunction UnitI} {d : ℕ} {l r : SymbolicValue}
     (h : gap.Valued v d l r) (s t : ℚ) : gap.Valued v (d + 1) (l.extend s) (r.extend t) :=
   ⟨by simp [h.leftDepth], by simp [h.rightDepth],
-    SymbolicValue.extend_lt_extend (h.rightDepth.trans h.leftDepth.symm) h.strict _ _, by simpa using h.mass⟩
+    SymbolicValue.extend_lt_extend (h.rightDepth.trans h.leftDepth.symm) h.strict _ _,
+      by simpa using h.mass⟩
 
 /-- All recorded values have a common depth and represent the physical differences;
 the final endpoint on every label has value zero at that depth. -/
@@ -59,7 +65,8 @@ public theorem History.valued_root [∀ i, NullSingletonClass ((a.valFuns i).val
     · simp [History.root]
     · simp [History.root]
     · simp only [History.root, ite_true, one_ne_zero, ite_false, hm]
-      exact Prod.Lex.lt_iff.mpr (measureReal_nonneg.lt_or_eq.imp_right fun h ↦ ⟨h, (by decide : ([0] : List ℚ) < [1])⟩)
+      exact Prod.Lex.lt_iff.mpr (measureReal_nonneg.lt_or_eq.imp_right fun h ↦
+        ⟨h, (by decide : ([0] : List ℚ) < [1])⟩)
     · simpa [History.root] using hm
   · simp [History.root]
 
@@ -124,7 +131,8 @@ public theorem History.Valued.lt_iff_position {e f : Entry ι} (h : hist.Valued 
   exact ⟨fun hlt ↦ lt_of_not_ge fun hn ↦ hn.lt_or_eq.elim (fun hpq ↦ (cmp _ hp _ hq hpq).not_gt hlt)
     (fun heq ↦ by change p = q at heq; subst p; exact hlt.false), cmp _ hq _ hp⟩
 
-public theorem History.Valued.terminal_lt_margin (h : hist.Valued a observers) (keys : hist.OrderedKeys)
+public theorem History.Valued.terminal_lt_margin (h : hist.Valued a observers)
+    (keys : hist.OrderedKeys)
     {e : Entry ι} (he : hist.IsMargin e) {i : α} (hi : i ∈ observers) :
     hist.value ⟨e.label, 1⟩ i < hist.value e i := by
   obtain ⟨g, hg, hp⟩ := List.mem_map.mp he
@@ -165,7 +173,8 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
     (phys : hist.Physical a observers pieces) {agent : α} (ha : agent ∈ observers)
     {margin e : Entry ι} {b : SymbolicValue} (db : (ofLex b).2.length = hist.depth)
     (positive : hist.value ⟨margin.label, 1⟩ agent < b) {next : History α ι}
-    (hh : Value[a, hist.mark agent observers margin b] = some (next, e)) : next.Valued a observers := by
+    (hh : Value[a, hist.mark agent observers margin b] =
+      some (next, e)) : next.Valued a observers := by
   simp only [History.mark] at hh
   split at hh
   · simp at hh
@@ -210,10 +219,13 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
     have lower i : value ⟨l,g.right⟩ i = retained agent i (lo i) b := by
       simp [value, hright.ne', pred.1.trans hgap.le, lo]
     have middle i : value ⟨l,pos⟩ i = m.value i := by simp [value]
-    have between i (hx : i ∈ observers) := placeTrim_between a agent observers hist.cache g.components lo hi b i hx
-      ord (phys.cacheCorrect _ _ mem i hx) (val i hx).mass ((val i hx).rightDepth.trans (val i hx).leftDepth.symm)
+    have between i (hx : i ∈ observers) :=
+        placeTrim_between a agent observers hist.cache g.components lo hi b i hx
+      ord (phys.cacheCorrect _ _ mem i hx) (val i hx).mass ((val i hx).rightDepth.trans
+        (val i hx).leftDepth.symm)
       (db.trans (val agent ha).leftDepth.symm) (val i hx).strict pred.2.1 pred.2.2
-    have mass i (hx : i ∈ observers) := placeTrim_physical a agent observers hist.cache g.components lo hi b i hx
+    have mass i (hx : i ∈ observers) :=
+        placeTrim_physical a agent observers hist.cache g.components lo hi b i hx
       ord (phys.cacheCorrect _ _ mem i hx) (val i hx).mass pred.2.1 pred.2.2
     have size i (hx : i ∈ observers) : (ofLex (m.value i)).2.length = hist.depth + 1 := by
       rw [← db]
@@ -224,7 +236,8 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
     constructor
     · intro k d hd i hx
       change d.Valued _ (hist.depth + 1) (value ⟨k,d.left⟩ i) (value ⟨k,d.right⟩ i)
-      change d ∈ (Function.update hist.gaps l ((hist.gaps l).flatMap fun old ↦ if old.left = g.left then
+      change d ∈ (Function.update hist.gaps l ((hist.gaps l).flatMap fun old ↦
+        if old.left = g.left then
         [⟨g.left, pos, m.cut.prefix⟩, ⟨pos, g.right, m.cut.suffix⟩] else [old])) k at hd
       by_cases he : k = l
       · subst k
@@ -232,7 +245,8 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
         obtain ⟨orig, hm, hd⟩ := hd
         split at hd
         · rcases List.mem_cons.mp hd with rfl | hd
-          · change Gap.Valued (⟨g.left, pos, m.cut.prefix⟩) _ _ (value ⟨l,g.left⟩ i) (value ⟨l,pos⟩ i)
+          · change Gap.Valued (⟨g.left, pos, m.cut.prefix⟩) _ _ (value ⟨l,g.left⟩ i)
+              (value ⟨l,pos⟩ i)
             rw [upper, middle]
             refine ⟨by simpa using (val i hx).leftDepth, size i hx, (between i hx).2, ?_⟩
             rw [physical_retained]
@@ -241,7 +255,8 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
             rw [mass i hx, ← add_assoc, hadd]
             exact (val i hx).mass
           · obtain rfl := List.mem_singleton.mp hd
-            change Gap.Valued (⟨pos, g.right, m.cut.suffix⟩) _ _ (value ⟨l,pos⟩ i) (value ⟨l,g.right⟩ i)
+            change Gap.Valued (⟨pos, g.right, m.cut.suffix⟩) _ _ (value ⟨l,pos⟩ i)
+              (value ⟨l,g.right⟩ i)
             rw [middle, lower]
             exact ⟨size i hx, by simpa using (val i hx).rightDepth,
               (between i hx).1, by simpa using mass i hx⟩
@@ -258,7 +273,8 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
         obtain rfl := cond.1
         by_cases he : i = agent
         · subst i
-          have hn : toLex (0, List.replicate hist.depth 0) ≠ b := by simpa [h.terminal _ _ ha] using positive.ne
+          have hn : toLex (0, List.replicate hist.depth 0) ≠ b := by simpa [h.terminal _ _ ha] using
+              positive.ne
           simp [retained, hn, h.terminal _ _ ha,
             SymbolicValue.extend, List.replicate_succ']
         · simp [retained, he, h.terminal _ _ hx, SymbolicValue.extend, List.replicate_succ']

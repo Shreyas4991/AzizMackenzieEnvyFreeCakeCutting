@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Round.Program
@@ -23,7 +28,8 @@ private def claims (is : List (Fin n)) (held : Fin n → Option (List Component)
   is.filterMap fun i ↦ (held i).map (i, ·)
 
 /-- The ordered layout and the per-agent holdings describe the same owners and pieces. -/
-public def State.Accounted (b : State n) : Prop := b.layout.entries.Perm (claims (List.finRange n) b.held)
+public def State.Accounted (b : State n) : Prop := b.layout.entries.Perm
+    (claims (List.finRange n) b.held)
 
 private theorem claims_mem {is : List (Fin n)} {held : Fin n → Option (List Component)} {i p} :
     (i,p) ∈ claims is held ↔ i ∈ is ∧ held i = some p := by
@@ -34,7 +40,8 @@ public theorem State.Accounted.mem {b : State n} (h : b.Accounted) {i p} :
   rw [h.mem_iff, claims_mem]
   simp
 
-public theorem State.Accounted.room {b : State n} (h : b.Accounted) (agent : Fin n) (free : b.held agent = none) :
+public theorem State.Accounted.room {b : State n} (h : b.Accounted) (agent : Fin n)
+    (free : b.held agent = none) :
     b.layout.entries.length < n := by
   have erase (is : List (Fin n)) : claims (is.erase agent) b.held = claims is b.held := by
     induction is with
@@ -45,25 +52,31 @@ public theorem State.Accounted.room {b : State n} (h : b.Accounted) (agent : Fin
       · cases e : b.held i <;> simp_all [claims]
   have hn := agent.isLt
   rw [h.length_eq, ← erase]
-  exact (List.length_filterMap_le ..).trans_lt (by simp [List.length_erase_of_mem (List.mem_finRange agent)]; omega)
+  apply (List.length_filterMap_le ..).trans_lt
+  rw [List.length_erase_of_mem (List.mem_finRange agent), List.length_finRange]
+  omega
 
 namespace Round
 
-private theorem owner_label {r : Core.Result n} (agent : Fin n) (inj : Function.Injective fun i ↦ (r.award i).label)
+private theorem owner_label {r : Core.Result n} (agent : Fin n)
+    (inj : Function.Injective fun i ↦ (r.award i).label)
     (i : Fin n) : owner agent r (r.award i).label = i := by
   cases h : (List.finRange n).find? (fun j ↦ decide ((r.award j).label = (r.award i).label)) with
   | none => have := List.find?_eq_none.mp h i (List.mem_finRange i); simp at this
   | some j =>
-    have eq : j = i := inj (show (r.award j).label = (r.award i).label by simpa using List.find?_some h)
+    have eq : j = i := inj (show (r.award j).label =
+        (r.award i).label by simpa using List.find?_some h)
     simpa [owner, h] using eq
 
 private theorem boundary_parts (b : Layout (Fin n)) (take : Fin n → Bool) :
     (b.boundaries take).length = b.gaps.length ∧
-    (b.boundaries take).flatten.filterMap Layout.ownerEntry = b.entries.filter (fun x ↦ !(take x.1)) := by
+    (b.boundaries take).flatten.filterMap Layout.ownerEntry = b.entries.filter (fun x ↦
+      !(take x.1)) := by
   induction b with
   | free => exact ⟨rfl,rfl⟩
   | hold g i p rest ih =>
-    cases e : take i <;> simp [List.filterMap_cons, Layout.boundaries, Layout.ownerEntry, Layout.entries, Layout.gaps, e, ih.1, ih.2]
+    cases e : take i <;> simp [List.filterMap_cons, Layout.boundaries, Layout.ownerEntry,
+      Layout.entries, Layout.gaps, e, ih.1, ih.2]
 
 private theorem split_claims (is : List (Fin n)) (old : Fin n → Option (List Component))
     (offer : Fin n → List Component) (take : Fin n → Bool) :
@@ -78,7 +91,8 @@ private theorem split_claims (is : List (Fin n)) (old : Fin n → Option (List C
     all_goals first | exact ih | exact ih.cons _ | exact (List.perm_middle ..).trans (ih.cons _)
 
 private theorem rebuild_accounted {b : State n} (hb : b.Accounted) (agent : Fin n)
-    (s : Selection b.layout.gaps n) (r : Core.Result n) (bij : Function.Bijective fun i ↦ (r.award i).label)
+    (s : Selection b.layout.gaps n) (r : Core.Result n) (bij : Function.Bijective fun i ↦
+      (r.award i).label)
     (take : Fin n → Bool) :
     (Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take))).entries.Perm
       (claims (List.finRange n) (update take b.held (share r))) := by
@@ -87,8 +101,7 @@ private theorem rebuild_accounted {b : State n} (hb : b.Accounted) (agent : Fin 
   have perm : owners.Perm (List.finRange n) := by
     apply List.perm_ext_iff_of_nodup _ (List.nodup_finRange n) |>.mpr
     · intro i
-      simp [owners]
-      exact ⟨_, inverse i⟩
+      simpa [owners] using (show ∃ j, owner agent r j = i from ⟨_, inverse i⟩)
     · apply (List.nodup_finRange n).map
       intro x y he
       obtain ⟨i,rfl⟩ := bij.2 x
@@ -99,17 +112,22 @@ private theorem rebuild_accounted {b : State n} (hb : b.Accounted) (agent : Fin 
         is.filterMap (fun i ↦ if take i then some (i,share r i) else none) := by
     induction is with
     | nil => rfl
-    | cons i is ih => cases e : take i <;> simp [List.filterMap_cons, block, Layout.ownerEntry, e, ih]
+    | cons i is ih => cases e : take i <;> simp [List.filterMap_cons, block,
+      Layout.ownerEntry, e, ih]
   have count := boundary_parts b.layout take
-  have h := (s.render_perm (blocks agent r take) _ (by simp [blocks]) count.1).filterMap Layout.ownerEntry
+  have h := (s.render_perm (blocks agent r take) _ (by simp [blocks]) count.1).filterMap
+      Layout.ownerEntry
   rw [(Layout.pack_parts _).2]
   apply h.trans
   rw [List.filterMap_append, List.filterMap_append, count.2]
   have noneLeft (ps : List (List Component)) :
-      (ps.map (fun p ↦ (none,p) : List Component → Slot (Fin n))).filterMap Layout.ownerEntry = [] := by
+      (ps.map (fun p ↦ (none,p) : List Component → Slot (Fin n))).filterMap Layout.ownerEntry =
+        [] := by
     simp [Layout.ownerEntry]
   rw [noneLeft, List.append_nil]
-  have eq : (blocks agent r take).flatten = owners.flatMap (block r take) := by simp [blocks,owners,List.flatMap_def,List.map_map,Function.comp_def]
+  have eq : (blocks agent r take).flatten =
+      owners.flatMap (block r take) := by simp [blocks,owners,List.flatMap_def,
+      List.map_map,Function.comp_def]
   rw [eq, tagged]
   exact ((perm.filterMap _).append (hb.filter _)).trans (split_claims _ _ _ _)
 

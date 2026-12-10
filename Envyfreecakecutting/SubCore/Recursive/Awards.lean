@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Verification
@@ -69,7 +74,8 @@ private theorem filter_append_singleton {players : List α} (hd : players.Nodup)
 
 variable (a : AllocInstance α UnitI) (observers : Finset α)
 
-private theorem awards_grow (players : List α) (hp : players.Nodup) (contested available : List (Entry ι))
+private theorem awards_grow (players : List α) (hp : players.Nodup)
+    (contested available : List (Entry ι))
     (marks : List (α × Entry ι)) (outside : α → Option (Entry ι))
     (hlabel : contested ⊆ available)
     (hfree : ∀ i e, outside i = some e → e ∈ available ∧ e.label ∉ contested.map Entry.label)
@@ -78,7 +84,8 @@ private theorem awards_grow (players : List α) (hp : players.Nodup) (contested 
       Value[a, child group h margins b hist] = some r → ValidAwards group margins r.awards)
     (outsiders : List α) (hsub : outsiders ⊆ players) (matched : List (α × Entry ι))
     (b : α → SymbolicValue) (history : History α ι) (res : Result α ι)
-    (hr : Value[a, grow players contested marks outside child outsiders hsub matched b history] = some res) :
+    (hr : Value[a, grow players contested marks outside child outsiders hsub matched b history] =
+      some res) :
     ValidAwards players available res.awards := by
   match outsiders with
   | [] => simp [grow.eq_def] at hr
@@ -118,7 +125,8 @@ private theorem awards_grow (players : List α) (hp : players.Nodup) (contested 
         · simp at hr
         · rename_i h
           have hm := (List.mem_filter.mp (mem_of_rightmost h)).2
-          exact awards_grow players hp contested available marks outside hlabel hfree child hc _ _ _ _ _ res hr
+          exact awards_grow players hp contested available marks outside hlabel
+            hfree child hc _ _ _ _ _ res hr
 termination_by outsiders.length
 decreasing_by simp_all [List.length_erase_of_mem]
 
@@ -126,7 +134,8 @@ private theorem awards_contest (players : List α) (hp : players.Nodup) (availab
     (b : α → SymbolicValue) (prev : Result α ι) (child : SmallerCalls α ι players.length)
     (hc : ∀ group h margins b hist r, group.Nodup →
       Value[a, child group h margins b hist] = some r → ValidAwards group margins r.awards)
-    (res : Result α ι) (hr : Value[a, contest observers players available b prev child] = some res) :
+    (res : Result α ι) (hr : Value[a, contest observers players available b prev child] =
+      some res) :
     ValidAwards players available res.awards := by
   simp only [contest, Prog.eval_bind] at hr
   split at hr
@@ -149,7 +158,8 @@ private theorem awards_insertAgents {n : ℕ} (available : List (Entry ι)) (b :
       Value[a, child group h margins b hist] = some r → ValidAwards group margins r.awards)
     (holders todo : List α) (hn : holders.length + todo.length ≤ n) (hp : (holders ++ todo).Nodup)
     (prev : Result α ι) (hv : ValidAwards holders available prev.awards) (res : Result α ι)
-    (hr : Value[a, insertAgents observers available b favorite child holders todo hn prev] = some res) :
+    (hr : Value[a, insertAgents observers available b favorite child holders todo hn prev] =
+      some res) :
     ValidAwards (holders ++ todo) available res.awards := by
   induction todo generalizing holders prev with
   | nil => simpa [insertAgents] using (by simpa [insertAgents] using hr : prev = res) ▸ hv
@@ -164,7 +174,8 @@ private theorem awards_insertAgents {n : ℕ} (available : List (Entry ι)) (b :
         have hfree' : e.label ∉ prev.awards.map fun p ↦ p.2.label := by
           simpa [reserved] using hfree
         simpa using ih _ _ hp' _
-          (append_whole hv.participants (List.Perm.refl _) hv.distinct hv.labels (hf i e he) hfree') hr
+          (append_whole hv.participants (List.Perm.refl _) hv.distinct hv.labels
+            (hf i e he) hfree') hr
       · simp only [Prog.eval_bind] at hr
         split at hr
         · simp at hr
@@ -181,7 +192,8 @@ public theorem run_validAwards (players : List α) (hp : players.Nodup) (availab
     ValidAwards players available r.awards := by
   rw [run] at hr
   apply awards_insertAgents a observers available b _ (fun i e h ↦ (favorite_spec h).1)
-    _ (fun g h m b s _ hd he ↦ run_validAwards g hd m b s he) [] players _ (by simpa using hp) _ _ r hr
+    _ (fun g h m b s _ hd he ↦ run_validAwards g hd m b s he) [] players _
+      (by simpa using hp) _ _ r hr
   exact ⟨.nil, .nil, by simp, by simp⟩
 termination_by players.length
 

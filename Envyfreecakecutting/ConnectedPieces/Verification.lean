@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.ConnectedPieces.Selection
@@ -21,7 +26,8 @@ namespace EnvyFreeCake.ConnectedPieces
 open Algolean.Algorithms MeasureTheory Residue Set
 
 /-- The quantity used to size a candidate. An indifferent cutter uses interval length. -/
-public noncomputable def cuttingValue (v : ValFunction UnitI) (byLength : Bool) (g : List Component) : ℝ :=
+public noncomputable def cuttingValue (v : ValFunction UnitI) (byLength : Bool)
+    (g : List Component) : ℝ :=
   if byLength then physicalLength g else (v.val : Measure UnitI).real (carrier g)
 
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
@@ -66,7 +72,8 @@ private theorem collect_spec (mode : Bool) (target : ℝ) (ht : 0 < target) (k :
   match k, gs with
   | 0, gs =>
     exact ⟨.done gs, cache, by rw [collect, Prog.eval_pure],
-      ⟨by simp [Selection.pieces], by simpa [Selection.pieces, Selection.unused] using cached⟩, fun _ _ h ↦ h⟩
+      ⟨by simp [Selection.pieces], by simpa [Selection.pieces, Selection.unused] using
+        cached⟩, fun _ _ h ↦ h⟩
   | k + 1, [] =>
     simp only [List.length_nil, Nat.cast_zero, add_zero, List.map_nil, List.sum_nil] at room
     exact False.elim ((by positivity : 0 < ((k + 1 : ℕ) : ℝ) * target).not_ge room)
@@ -87,11 +94,13 @@ private theorem collect_spec (mode : Bool) (target : ℝ) (ht : 0 < target) (k :
       have keeps i ds (h : CacheCorrect (a.valFuns i) (cache i) ds) :
           CacheCorrect (a.valFuns i) (updated i) ds :=
         row i ▸ cut.cacheCorrect_refreshCache_of_cacheCorrect a i (cache i) (hc i) h
-      have pre : mass cut.prefix = target := cut_value a agent mode target _ ho (hc agent) ht.le (eq ▸ fit)
+      have pre : mass cut.prefix = target := cut_value a agent mode target _ ho
+          (hc agent) ht.le (eq ▸ fit)
       have sum := cuttingValue_add (a.valFuns agent) mode cut ho
       obtain ⟨s, rows, he, ok, saved⟩ := collect_spec mode target ht k (cut.suffix :: gs) updated
         (List.forall_mem_cons.mpr ⟨cut.ordered_suffix ho, tailOrd⟩)
-        (fun i ↦ List.forall_mem_cons.mpr ⟨row i ▸ (both i).2, fun d hd ↦ keeps i d (tailCache i d hd)⟩)
+        (fun i ↦ List.forall_mem_cons.mpr ⟨row i ▸ (both i).2, fun d hd ↦
+          keeps i d (tailCache i d hd)⟩)
         (by simp only [List.length_cons, Nat.cast_add, Nat.cast_one, List.map_cons, List.sum_cons]
             dsimp only [mass] at pre
             linarith)
@@ -104,7 +113,8 @@ private theorem collect_spec (mode : Bool) (target : ℝ) (ht : 0 < target) (k :
         obtain rfl | hm := List.mem_cons.mp hp
         · exact saved i _ (row i ▸ (both i).1)
         · exact ok.cached i p hm
-    · obtain ⟨s, rows, he, ok, saved⟩ := collect_spec mode target ht (k + 1) gs cache tailOrd tailCache
+    · obtain ⟨s, rows, he, ok, saved⟩ :=
+        collect_spec mode target ht (k + 1) gs cache tailOrd tailCache
         (by rw [eq] at fit; push_cast; linarith)
       refine ⟨.skip g s, rows, ?_, ⟨ok.value, ?_⟩, saved⟩
       · simp [collect, fit, he]
@@ -132,17 +142,21 @@ public structure IsPreparation {cs : List Component} (total : ℝ) (cache : Fin 
   connected : ∀ p ∈ s.pieces, IsConnected (carrier p)
   disjoint : s.pieces.Pairwise (fun p q ↦ Disjoint (carrier p) (carrier q))
   value : ∀ p ∈ s.pieces, ((a.valFuns agent).val : Measure UnitI).real (carrier p) = total / (3 * n)
-  effectiveValue : ∀ p ∈ s.pieces, cuttingValue (a.valFuns agent) (decide (total = 0)) p = targetShare n cs total
+  effectiveValue : ∀ p ∈ s.pieces, cuttingValue (a.valFuns agent) (decide (total = 0)) p =
+    targetShare n cs total
   cached : ∀ i p, p ∈ s.pieces ++ s.unused → CacheCorrect (a.valFuns i) (rows i) p
-  preserves : ∀ i ds, CacheCorrect (a.valFuns i) (cache i) ds → CacheCorrect (a.valFuns i) (rows i) ds
+  preserves : ∀ i ds, CacheCorrect (a.valFuns i) (cache i) ds →
+    CacheCorrect (a.valFuns i) (rows i) ds
 
 
 /-- An agent with no holding can produce all `n` candidates when each held piece is worth
 at most the target. Each candidate is a connected portion of a single free gap. Its value
 in the agent's original measure is exactly one third of a proportional share. -/
-public theorem candidates_spec {cs : List Component} (h : Holdings cs) (cache : Fin n → Component → ℝ)
+public theorem candidates_spec {cs : List Component} (h : Holdings cs)
+    (cache : Fin n → Component → ℝ)
     (total : ℝ) (recorded : total = ((a.valFuns agent).val : Measure UnitI).real (carrier cs))
-    (ho : Ordered cs) (hc : OrdConnected (carrier cs)) (length_pos : total = 0 → 0 < physicalLength cs)
+    (ho : Ordered cs) (hc : OrdConnected (carrier cs)) (length_pos : total = 0 →
+      0 < physicalLength cs)
     (cached : ∀ i g, g ∈ h.gaps → CacheCorrect (a.valFuns i) (cache i) g)
     (holders : h.held.length < n) (small : ∀ p ∈ h.held,
       cuttingValue (a.valFuns agent) (decide (total = 0)) p ≤ targetShare n cs total) :

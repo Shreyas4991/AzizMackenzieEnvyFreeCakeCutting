@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.EqualPieces.Program
@@ -35,7 +40,8 @@ private noncomputable def divideWithCache (agent : α) (observers : List α) (by
     return (Fin.cons cut.prefix tail, final)
 
 /-- Return equal pieces together with the updated rows for the observing agents. -/
-public noncomputable def equalPiecesWithCache (agent : α) (observers : List α) (cache : α → Component → ℝ)
+public noncomputable def equalPiecesWithCache (agent : α) (observers : List α)
+    (cache : α → Component → ℝ)
     (cs : List Component) (n : ℕ) (hn : 0 < n) :
     Prog (RobertsonWebbQuery α) ((Fin n → List Component) × (α → Component → ℝ)) :=
   match n, hn with

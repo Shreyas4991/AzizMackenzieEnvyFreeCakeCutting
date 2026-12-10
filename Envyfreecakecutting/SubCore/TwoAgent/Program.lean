@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Program
@@ -106,9 +111,11 @@ variable [LinearOrder ι]
 
 /-- Resolve a contest on a single label in a two-agent root call with a nonempty
 set of other labels. The cache includes the surrounding instance's agents. -/
-public noncomputable def contested (holder agent : α) (agents : Finset α) (cache : α → Component → ℝ)
+public noncomputable def contested (holder agent : α) (agents : Finset α)
+    (cache : α → Component → ℝ)
     (pieces : ι → List Component) (label : ι) (available : Finset ι)
-    (h : (available.erase label).Nonempty) : Prog (RobertsonWebbQuery α) (Contest α ι pieces label) := do
+    (h : (available.erase label).Nonempty) : Prog (RobertsonWebbQuery α)
+      (Contest α ι pieces label) := do
   let first ← oneAgent holder cache pieces (available.erase label) h
   let next ← oneAgent agent cache pieces (available.erase label) h
   let outside i := if i = holder then first else next
@@ -167,7 +174,8 @@ public noncomputable def run (holder agent : α) (agents : Finset α) (cache : �
   let nonempty := Finset.card_pos.mp (by omega : 0 < available.card)
   let first ← oneAgent holder cache pieces available nonempty
   let assignment := fun _ : α ↦ Share.whole pieces (fun _ _ ↦ [1]) first
-  match ← insertIfFree agent cache pieces available nonempty (fun _ _ ↦ [1]) {holder} assignment with
+  match ← insertIfFree agent cache pieces available nonempty (fun _ _ ↦
+    [1]) {holder} assignment with
   | .assigned assign => return .free assign
   | .contested label =>
     have other := (Finset.one_lt_card_iff_nontrivial.mp h).erase_nonempty (a := label)

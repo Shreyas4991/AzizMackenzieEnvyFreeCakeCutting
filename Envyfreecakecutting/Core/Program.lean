@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.EqualPieces.CachedProgram
@@ -31,7 +36,8 @@ public def Result.allocation (r : Result n) : Alloc (Fin n) UnitI where
   allocMeasurable _ := measurableSet_carrier _
 
 private def trimmings (r : Result n) (i : Fin n) : List Component :=
-  ((r.history.gaps (r.award i).label).filter fun gap ↦ gap.left < (r.award i).position).flatMap Gap.components
+  ((r.history.gaps (r.award i).label).filter fun gap ↦
+    gap.left < (r.award i).position).flatMap Gap.components
 
 /-- Collect the unawarded prefixes in physical order, including their endpoint ownership. -/
 public noncomputable def Result.residue (r : Result n) : List Component :=
@@ -59,7 +65,8 @@ private def assign (agent : Fin n) (pieces : Fin n → List Component)
 to the cutter. The caller supplies the cached values for these particular pieces. -/
 public noncomputable def offer (agent : Fin n) (cache : Fin n → Component → ℝ)
     (pieces : Fin n → List Component) : Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
-  let answer ← SubCore.Recursive.root Finset.univ ((List.finRange n).erase agent) cache pieces Finset.univ
+  let answer ← SubCore.Recursive.root Finset.univ ((List.finRange n).erase agent)
+      cache pieces Finset.univ
   return assign agent pieces answer
 
 /-- Run Core with a designated cutter, an ordered residue, and its stored interval values. -/

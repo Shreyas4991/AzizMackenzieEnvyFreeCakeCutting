@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Contest
@@ -24,12 +29,12 @@ variable {α ι : Type} [DecidableEq α] [DecidableEq ι]
 variable {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι → List Component}
 
 private theorem lookup_mem {β : Type} {awards : List (α × β)} {i : α} {e : β}
-    (h : awards.lookup i = some e) : (i,e) ∈ awards := by
+    (h : awards.lookup i = some e) : (i, e) ∈ awards := by
   obtain ⟨xs,ys,eq,_⟩ := List.lookup_eq_some_iff.mp h
   simp [eq]
 
 private theorem lookup_of_mem {β : Type} {awards : List (α × β)} (h : (awards.map Prod.fst).Nodup)
-    {i : α} {e : β} (hm : (i,e) ∈ awards) : awards.lookup i = some e := by
+    {i : α} {e : β} (hm : (i, e) ∈ awards) : awards.lookup i = some e := by
   cases eq : awards.lookup i with
   | none => simpa using List.lookup_eq_none_iff.mp eq (i,e) hm
   | some f =>
@@ -37,7 +42,8 @@ private theorem lookup_of_mem {β : Type} {awards : List (α × β)} (h : (award
       (List.inj_on_of_nodup_map h (lookup_mem eq) hm rfl)
 
 omit [DecidableEq ι] in
-private theorem awards_on {players : List α} {ms : List (Entry ι)} {awards : List (α × Entry ι)}
+/-- Each participant in a valid list of awards can look up their assigned piece. -/
+public theorem awards_on {players : List α} {ms : List (Entry ι)} {awards : List (α × Entry ι)}
     (aw : ValidAwards players ms awards) (dp : players.Nodup) {i : α} (hi : i ∈ players) :
     ∃ e, awards.lookup i = some e := by
   obtain ⟨⟨j,e⟩,hp,rfl⟩ := List.mem_map.mp (aw.participants.mem_iff.mpr hi)
@@ -45,7 +51,8 @@ private theorem awards_on {players : List α} {ms : List (Entry ι)} {awards : L
 
 private abbrev winners (players outsiders : List α) := players.filter fun i ↦ i ∉ outsiders
 
-private noncomputable abbrev margins (cs : List (Entry ι)) (marks : List (α × Entry ι)) (out : List α) :=
+private noncomputable abbrev margins (cs : List (Entry ι)) (marks : List (α × Entry ι))
+    (out : List α) :=
   cs.map (outsiderMargin marks out)
 
 variable {s : History α ι} {r : Result α ι} {ms cs : List (Entry ι)}
@@ -64,7 +71,7 @@ private theorem outsider_on_unused
     (marginSaved : ∀ m ∈ cs, r.history.IsMargin m)
     (oldWithin : ∀ p ∈ old, ∃ m ∈ ms, p.2.Within m)
     (oldOwn : ∀ p ∈ old, ∀ q ∈ old, p.1 ≠ q.1 → r.history.value q.2 p.1 < r.history.value p.2 p.1)
-    (trimmed : ∀ p ∈ old, ∃ d, (p.1,d) ∈ marks ∧ d.label = p.2.label ∧ p.2.position ≤ d.position)
+    (trimmed : ∀ p ∈ old, ∃ d, (p.1, d) ∈ marks ∧ d.label = p.2.label ∧ p.2.position ≤ d.position)
     (source : ∀ p ∈ marks, p.1 ∈ players)
     (marginLabel : ∀ m ∈ cs, (outsiderMargin marks out m).label = m.label)
     {m : Entry ι} (hm : m ∈ cs) (unused : reserved r.awards m = false) :
@@ -88,9 +95,11 @@ private theorem outsider_on_unused
       Option.ne_none_iff_exists'.mp fun hh ↦ List.find?_eq_none.mp hh q hq (by simp)
     obtain ⟨t,ht⟩ := findSome
     have lab : t.2.label = q.2.label := by simpa using List.find?_some ht
-    obtain rfl : t = q := List.inj_on_of_nodup_map oldAwards.distinct (List.mem_of_find?_eq_some ht) hq
+    obtain rfl : t = q := List.inj_on_of_nodup_map oldAwards.distinct
+      (List.mem_of_find?_eq_some ht) hq
       lab
-    exact ⟨by simp [owner,ht], by simp [own,lookup_of_mem (oldAwards.participants.nodup_iff.mpr holders') hq]⟩
+    exact ⟨by simp [owner,ht], by simp [own,
+      lookup_of_mem (oldAwards.participants.nodup_iff.mpr holders') hq]⟩
   have origin i (hi : i ∈ W) : ∃ q ∈ old, q.2.label = (new i).label := by
     obtain ⟨e,he,hin⟩ := pref.within _ (newMem _ hi)
     obtain ⟨c,hc,rfl⟩ := List.mem_map.mp he
@@ -105,7 +114,8 @@ private theorem outsider_on_unused
       rw [← hl, (owners q hq).1, (owners q hq).2]
       exact ⟨List.mem_toFinset.mpr (oldAwards.participants.mem_iff.mp (List.mem_map_of_mem hq)),rfl⟩
     · intro i hi j hj hl k hk
-      exact valid.valued.lt_iff_position valid.keys (oldSaved _ (ownMem _ hj)) (pref.saved _ (newMem _ hi))
+      exact valid.valued.lt_iff_position valid.keys (oldSaved _ (ownMem _ hj))
+        (pref.saved _ (newMem _ hi))
         hl.symm (ha k (List.mem_toFinset.mp hk))
     · intro i hi j hj ne
       exact oldOwn _ (ownMem i hi) _ (ownMem j hj) ne
@@ -123,7 +133,8 @@ private theorem outsider_on_unused
       simp only [outsiderMargin,hq,Option.map_some,Option.getD_some] at hpos
       exact hdpos.trans (((rightmost_spec hq).2.2 _ hh hdl').trans hpos)
     · exact fun i hi j hj ↦ pref.envyFree _ (newMem i hi) _ (newMem j hj)
-  have p_mem : p.1 ∈ H := List.mem_toFinset.mpr (oldAwards.participants.mem_iff.mp (List.mem_map_of_mem hp))
+  have p_mem : p.1 ∈ H := List.mem_toFinset.mpr (oldAwards.participants.mem_iff.mp
+      (List.mem_map_of_mem hp))
   have p_own := (owners p hp).2
   have unowned (q) (hq : q ∈ r.awards) : q.2.label ≠ m.label := by
     simpa [reserved] using fun he ↦ (Bool.false_ne_true (unused.symm.trans
@@ -148,7 +159,8 @@ private theorem outsider_on_unused
       subst c
       rw [p_own]
       exact (valid.valued.value_le_of_within valid.keys (oldSaved _ hp) (marginSaved _ hm) hin
-        (ha _ (List.mem_toFinset.mp p_mem))).trans (pref.unallocated _ (newMem _ hi) m whole unowned))
+        (ha _ (List.mem_toFinset.mp p_mem))).trans (pref.unallocated _
+          (newMem _ hi) m whole unowned))
   have jOut : j ∈ out := by
     by_contra hn
     exact hj (by simp [W,source _ he,hn])

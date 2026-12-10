@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Core.Fairness
@@ -27,7 +32,8 @@ open Algolean.Algorithms MeasureTheory Residue SubCore.Recursive
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
 
 /-- Facts about the actual offers, including the subdivisions made on each input label. -/
-public structure IsOffer (cache : Fin n → Component → ℝ) (pieces : Fin n → List Component) (r : Result n) : Prop where
+public structure IsOffer (cache : Fin n → Component → ℝ) (pieces : Fin n → List Component)
+    (r : Result n) : Prop where
   input : r.pieces = pieces
   valid : r.history.Valid a Finset.univ pieces
   envyFree : EF ⟨r.allocation, a.valFuns⟩
@@ -37,7 +43,8 @@ public structure IsOffer (cache : Fin n → Component → ℝ) (pieces : Fin n �
   coversLabel : ∀ l, carrier ((r.history.gaps l).flatMap Gap.components) = carrier (pieces l)
 
   cellsOrdered : ∀ l, Ordered ((r.history.gaps l).flatMap Gap.components)
-  preserves : ∀ i ds, CacheCorrect (a.valFuns i) (cache i) ds → CacheCorrect (a.valFuns i) (r.history.cache i) ds
+  preserves : ∀ i ds, CacheCorrect (a.valFuns i) (cache i) ds →
+    CacheCorrect (a.valFuns i) (r.history.cache i) ds
 
 private theorem freeLabel_spec {r : SubCore.Recursive.Result (Fin n) (Fin n)}
     (h : ∃ l, ∀ p ∈ r.awards, p.2.label ≠ l) :
@@ -45,10 +52,9 @@ private theorem freeLabel_spec {r : SubCore.Recursive.Result (Fin n) (Fin n)}
   cases eq : freeLabel r with
   | none =>
     obtain ⟨l,hl⟩ := h
-    have := List.find?_eq_none.mp eq l (List.mem_finRange l)
-    simp [List.any_eq_false] at this
-    obtain ⟨i,e,hp,eq⟩ := this
-    exact False.elim (hl (i,e) hp eq)
+    obtain ⟨i, e, hp, he⟩ : ∃ i e, (i, e) ∈ r.awards ∧ e.label = l := by
+      simpa [List.any_eq_false] using List.find?_eq_none.mp eq l (List.mem_finRange l)
+    exact False.elim (hl (i, e) hp he)
   | some l =>
     refine ⟨l,rfl,?_⟩
     simpa [List.any_eq_false] using List.find?_some eq
@@ -57,7 +63,8 @@ private theorem freeLabel_spec {r : SubCore.Recursive.Result (Fin n) (Fin n)}
 all the supplied pieces equally. -/
 public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (cache : Fin n → Component → ℝ) (pieces : Fin n → List Component)
-    (ordered : ∀ l, Ordered (pieces l)) (cached : ∀ l i, CacheCorrect (a.valFuns i) (cache i) (pieces l))
+    (ordered : ∀ l, Ordered (pieces l)) (cached : ∀ l i, CacheCorrect (a.valFuns i)
+      (cache i) (pieces l))
     (equal : ∀ l j, ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces l)) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces j))) :
     ∃ r, Value[a, offer agent cache pieces] = some r ∧ IsOffer a agent cache pieces r := by
@@ -67,9 +74,12 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
   have nd := (List.nodup_finRange n).erase agent
   have mem {i} : i ∈ players ↔ i ≠ agent := by
     simp [players,agents,(List.nodup_finRange n).erase_eq_filter]
-  have len : players.length = n - 1 := by simp [players,agents,List.length_erase_of_mem (List.mem_finRange agent)]
-  have room : players.length < (Finset.univ : Finset (Fin n)).card := by simpa [len] using Nat.sub_lt hn Nat.one_pos
-  have input := CallInput.root players nd (fun i _ ↦ Finset.mem_univ i) ordered (fun l i _ ↦ cached l i) Finset.univ room.le
+  have len : players.length = n - 1 := by simp [players,agents,
+      List.length_erase_of_mem (List.mem_finRange agent)]
+  have room : players.length < (Finset.univ : Finset (Fin n)).card := by
+    simpa [len] using Nat.sub_lt hn Nat.one_pos
+  have input := CallInput.root players nd (fun i _ ↦ Finset.mem_univ i) ordered (fun l i _ ↦
+      cached l i) Finset.univ room.le
   obtain ⟨r,he,contract⟩ := SubCore.Recursive.run_spec input
   have rootEq : Value[a, root Finset.univ players cache pieces Finset.univ] = some r := he
   obtain ⟨l,_,hl⟩ := root_exists_unallocated a _ _ _ _ _ nd room rootEq
@@ -91,11 +101,13 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
     · by_cases hj : j = agent
       · subst j
         exact False.elim (free _ (other i hi) (by simpa [cutter] using hij))
-      · exact congrArg Prod.fst (List.inj_on_of_nodup_map contract.awards.distinct (other i hi) (other j hj) hij)
+      · exact congrArg Prod.fst (List.inj_on_of_nodup_map contract.awards.distinct
+          (other i hi) (other j hj) hij)
   have whole (l) : carrier (r.history.suffix ⟨l,0⟩) = carrier (pieces l) := by
     simpa using (History.orderedKeys_root cache pieces).carrier_suffix_run
       (History.isMargin_root cache pieces l) he
-  have cutterWhole : result.allocation.alloc agent = carrier (pieces (result.award agent).label) := by
+  have cutterWhole : result.allocation.alloc agent =
+      carrier (pieces (result.award agent).label) := by
     change carrier (r.history.suffix (result.award agent)) = _
     rw [cutter]
     exact whole _
@@ -105,10 +117,12 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
     simpa [History.suffix,h] using whole l
   have onto := Finite.surjective_of_injective inj
   have cells := cells_root ordered (fun l i _ ↦ cached l i) rootEq
-  refine ⟨rfl, contract.valid, ?_, ⟨inj, onto⟩, cutterWhole, ?_, all, cells.1, fun i ↦ cells.2 i (by simp)⟩
+  refine ⟨rfl, contract.valid, ?_, ⟨inj, onto⟩, cutterWhole, ?_, all, cells.1, fun i ↦
+    cells.2 i (by simp)⟩
   · apply ef_of_whole a agent result.allocation (fun l ↦ carrier (pieces l))
       (fun i ↦ (result.award i).label) cutterWhole (fun l ↦ equal l _) inside
-    · exact fun i hi j hj ↦ contract.physical_envyFree (p := (i,result.award i)) (q := (j,result.award j))
+    · exact fun i hi j hj ↦ contract.physical_envyFree (p := (i,result.award i)) (q :=
+        (j,result.award j))
         input.observed (other i hi) (other j hj)
     · intro i hi
       rw [cutter]
@@ -121,7 +135,8 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
   · intro hn'
     have ne : players ≠ [] := by intro h; rw [h] at len; simp at len; omega
     obtain ⟨⟨i,e⟩,hp,_,hw⟩ := root_hasWhole a _ _ _ _ _ nd ne rootEq
-    have hi := mem.mp (contract.awards.participants.mem_iff.mp (List.mem_map_of_mem (f := Prod.fst) hp))
+    have hi := mem.mp (contract.awards.participants.mem_iff.mp (List.mem_map_of_mem
+        (f := Prod.fst) hp))
     have lookup := lookup_of_mem (contract.awards.participants.nodup_iff.mpr nd) hp
     have award : result.award i = e := by simp [result,finish,hi,lookup]
     refine ⟨i, hi, ?_⟩

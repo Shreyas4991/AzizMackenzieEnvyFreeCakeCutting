@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.EqualPieces.CachedProgram
@@ -35,7 +40,8 @@ private theorem pieces_divideWithCache (ha : agent ∈ observers) (mode : Bool) 
       exact congrArg (Fin.cons _) (ih _ _ _ (by simp))
     | false =>
       obtain rfl := hr rfl
-      simp only [divideWithCache,nextCut,Bool.false_eq_true,ite_false,valueStep,Prog.eval_bind,Prog.eval_pure]
+      simp only [divideWithCache,nextCut,Bool.false_eq_true,ite_false,valueStep,
+        Prog.eval_bind,Prog.eval_pure]
       apply congrArg (Fin.cons _)
       apply ih
       simp [PrefixCut.eval_refreshRows,ha]
@@ -57,7 +63,8 @@ private theorem cache_divideWithCache (mode : Bool) (share : ℝ) (k : ℕ)
     (hc : CacheCorrect (a.valFuns i) (cache i) cs) :
     let result := Value[a, divideWithCache agent observers mode share k cs cache]
     (∀ l, CacheCorrect (a.valFuns i) (result.2 i) (result.1 l)) ∧
-      ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds → CacheCorrect (a.valFuns i) (result.2 i) ds := by
+      ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds →
+        CacheCorrect (a.valFuns i) (result.2 i) ds := by
   induction k generalizing cs cache with
   | zero => exact ⟨fun _ ↦ hc,fun _ h ↦ h⟩
   | succ k ih =>
@@ -70,12 +77,14 @@ private theorem cache_divideWithCache (mode : Bool) (share : ℝ) (k : ℕ)
     simp only [divideWithCache,Prog.eval_bind,Prog.eval_pure]
     constructor
     · exact Fin.forall_fin_succ.mpr ⟨keeps _ (row ▸ both.1),pieces⟩
-    · exact fun ds hd ↦ keeps ds (row ▸ cut.cacheCorrect_refreshCache_of_cacheCorrect a i (cache i) hc hd)
+    · exact fun ds hd ↦ keeps ds (row ▸ cut.cacheCorrect_refreshCache_of_cacheCorrect a i
+        (cache i) hc hd)
 
 /-- A correct row on the incoming residue is correct on each returned piece. -/
 public theorem cacheCorrect_equalPiecesWithCache (cache : α → Component → ℝ) (cs : List Component)
     (n : ℕ) (hn : 0 < n) (i : α) (hi : i ∈ observers)
-    [NullSingletonClass ((a.valFuns i).val : Measure UnitI)] (hc : CacheCorrect (a.valFuns i) (cache i) cs) :
+    [NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
+    (hc : CacheCorrect (a.valFuns i) (cache i) cs) :
     let result := Value[a, equalPiecesWithCache agent observers cache cs n hn]
     ∀ l, CacheCorrect (a.valFuns i) (result.2 i) (result.1 l) := by
   obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
@@ -84,7 +93,8 @@ public theorem cacheCorrect_equalPiecesWithCache (cache : α → Component → �
 
 private theorem time_divideWithCache (mode : Bool) (share : ℝ) (k : ℕ) (cs : List Component)
     (cache : α → Component → ℝ) :
-    Complexity[a, divideWithCache agent observers mode share k cs cache] ≤ ⟨observers.length * k,k⟩ := by
+    Complexity[a, divideWithCache agent observers mode share k cs cache] ≤
+      ⟨observers.length * k,k⟩ := by
   induction k generalizing cs cache with
   | zero => simp [divideWithCache]
   | succ k ih =>

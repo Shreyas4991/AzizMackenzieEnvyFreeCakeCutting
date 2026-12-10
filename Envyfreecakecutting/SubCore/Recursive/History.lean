@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Trim.Program
@@ -85,7 +90,8 @@ public noncomputable def History.mark (history : History α ι) (agent : α) (ob
       value g.right agent < target ∧ target ≤ value g.left agent) with
   | none => return none
   | some g =>
-    let mark ← placeTrim agent observers history.cache g.components (value g.right) (value g.left) target
+    let mark ← placeTrim agent observers history.cache g.components (value g.right)
+        (value g.left) target
     let pos := (g.left + g.right) / 2
     let e : Entry ι := ⟨margin.label, pos⟩
     let refined := gaps.flatMap fun old ↦

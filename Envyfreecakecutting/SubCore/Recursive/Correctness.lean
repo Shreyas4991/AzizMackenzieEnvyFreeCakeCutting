@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Call
@@ -33,9 +38,11 @@ section Inherited
 
 variable [DecidableEq ι]
 
-private def Solves {n : ℕ} (a : AllocInstance α UnitI) (observers : Finset α) (pieces : ι → List Component)
+private def Solves {n : ℕ} (a : AllocInstance α UnitI) (observers : Finset α)
+    (pieces : ι → List Component)
     (child : SmallerCalls α ι n) : Prop :=
-  ∀ group h m b s, CallInput a observers pieces group m b s → ∃ r, Value[a, child group h m b s] = some r ∧
+  ∀ group h m b s, CallInput a observers pieces group m b s →
+    ∃ r, Value[a, child group h m b s] = some r ∧
     CallResult a observers pieces group m b s r
 
 private theorem grow_spec {g : RoundData α ι} (ready : g.Ready a observers pieces)
@@ -69,7 +76,8 @@ private theorem grow_spec {g : RoundData α ι} (ready : g.Ready a observers pie
     obtain ⟨m,⟨k,e⟩,free,trim⟩ := next_outsider ready h hr sub many
     have hk : k ∈ out := of_decide_eq_true (List.mem_filter.mp (rightmost_spec trim).1).2
     have hs : out.erase k ⊆ g.players := fun _ h ↦ sub (List.mem_of_mem_erase h)
-    obtain ⟨final,done,contract⟩ := grow_spec ready child solves (out.erase k) hs _ _ _ (promote ready h hr sub many free trim)
+    obtain ⟨final,done,contract⟩ := grow_spec ready child solves (out.erase k) hs _ _ _
+      (promote ready h hr sub many free trim)
     refine ⟨final,?_,contract⟩
     rw [grow.eq_def]
     simp only [Prog.eval_bind]
@@ -96,12 +104,14 @@ private theorem contest_spec {s : History α ι} {ms : List (Entry ι)} {holders
     {b : α → SymbolicValue} {prev : Result α ι}
     (input : CallInput a observers pieces (holders ++ [agent]) ms b s)
     (prior : CallResult a observers pieces holders ms b s prev)
-    (child : SmallerCalls α ι (holders ++ [agent]).length) (solves : Solves a observers pieces child) :
+    (child : SmallerCalls α ι (holders ++ [agent]).length)
+      (solves : Solves a observers pieces child) :
     ∃ r, Value[a, contest observers (holders ++ [agent]) ms b prev child] = some r ∧
       CallResult a observers pieces (holders ++ [agent]) ms b s r := by
   obtain ⟨t,marks,exec,valid,marked⟩ := contest_marks input prior
   obtain ⟨frame,ready⟩ := ready_of_marks input prior valid marked
-  obtain ⟨r,done,result⟩ := grow_spec ready child solves _ (fun _ hx ↦ List.mem_of_mem_filter hx) _ _ _ (initial_growing ready)
+  obtain ⟨r,done,result⟩ := grow_spec ready child solves _ (fun _ hx ↦
+    List.mem_of_mem_filter hx) _ _ _ (initial_growing ready)
   refine ⟨r,?_,{result with refines := frame.trans result.refines}⟩
   simp only [contest,Prog.eval_bind]
   split
@@ -113,9 +123,11 @@ private theorem contest_spec {s : History α ι} {ms : List (Entry ι)} {holders
 
 /-- SubCore returns a neat allocation at every valid inherited call. The same execution
 respects the benchmarks, preserves saved margins, and has the query bound of `time_run_le`. -/
-public theorem run_spec {players : List α} {ms : List (Entry ι)} {b : α → SymbolicValue} {s : History α ι}
+public theorem run_spec {players : List α} {ms : List (Entry ι)} {b : α → SymbolicValue}
+    {s : History α ι}
     (input : CallInput a observers pieces players ms b s) :
-    ∃ r, Value[a, run observers players ms b s] = some r ∧ CallResult a observers pieces players ms b s r := by
+    ∃ r, Value[a, run observers players ms b s] = some r ∧
+      CallResult a observers pieces players ms b s r := by
   rw [run]
   refine insertAgents_spec _ [] players _ (by simpa using input) (CallResult.empty input.valid) ?_
   intro holders agent prev bound prefixInput prior
@@ -132,7 +144,8 @@ variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 omit [DecidableEq α] in
 /-- Ordered whole pieces and correct cached values supply the initial benchmarks for SubCore. -/
 public theorem CallInput.root [LinearOrder ι] (players : List α) (hp : players.Nodup)
-    (ha : ∀ i ∈ players, i ∈ observers) {cache : α → Component → ℝ} (ordered : ∀ l, Ordered (pieces l))
+    (ha : ∀ i ∈ players, i ∈ observers) {cache : α → Component → ℝ}
+    (ordered : ∀ l, Ordered (pieces l))
     (cached : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l))
     (available : Finset ι) (room : players.length ≤ available.card) :
     CallInput a observers pieces players (available.sort.map fun l ↦ ⟨l,0⟩)
@@ -146,7 +159,8 @@ public theorem CallInput.root [LinearOrder ι] (players : List α) (hp : players
 Every participant receives a distinct label and weakly prefers its award both to every
 other award and to every unallocated whole piece. -/
 public theorem root_spec [LinearOrder ι] (players : List α) (hp : players.Nodup)
-    (ha : ∀ i ∈ players, i ∈ observers) {cache : α → Component → ℝ} (ordered : ∀ l, Ordered (pieces l))
+    (ha : ∀ i ∈ players, i ∈ observers) {cache : α → Component → ℝ}
+    (ordered : ∀ l, Ordered (pieces l))
     (cached : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l))
     (available : Finset ι) (room : players.length ≤ available.card) :
     ∃ r, Value[a, root observers players cache pieces available] = some r ∧

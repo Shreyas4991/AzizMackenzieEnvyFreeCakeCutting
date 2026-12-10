@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.Residue.Basic
@@ -56,7 +61,8 @@ private theorem connected_parts {s t : Set UnitI} (hb : Before s t) (hc : OrdCon
     exact (hc.out (Or.inr hx) (Or.inr hy) hz).resolve_left (fun h ↦ (before _ h _ hx).not_ge hz.1)
 
 /-- Cutting an interval into a prefix and suffix leaves both sides order-connected. -/
-public theorem ordConnected_cut (cut : PrefixCut cs) (ho : Ordered cs) (hc : OrdConnected (carrier cs)) :
+public theorem ordConnected_cut (cut : PrefixCut cs) (ho : Ordered cs)
+    (hc : OrdConnected (carrier cs)) :
     OrdConnected (carrier cut.prefix) ∧ OrdConnected (carrier cut.suffix) :=
   connected_parts (cut.before_prefix_suffix ho) (cut.carrier_prefix_union_suffix ▸ hc)
 
@@ -99,9 +105,12 @@ public theorem disjoint_held (h : Holdings cs) (ho : Ordered cs) :
   | hold gap award rest ih =>
     have gapSep := gap.disjoint_prefix_suffix ho
     have awardSep := award.disjoint_prefix_suffix (gap.ordered_suffix ho)
-    have freeSub : carrier rest.gaps.flatten ⊆ carrier award.suffix := rest.covers ▸ subset_union_left
-    have heldSub : carrier rest.held.flatten ⊆ carrier award.suffix := rest.covers ▸ subset_union_right
-    simp only [gaps, held, List.flatten_cons, carrier_append, disjoint_union_left, disjoint_union_right]
+    have freeSub : carrier rest.gaps.flatten ⊆ carrier award.suffix :=
+        rest.covers ▸ subset_union_left
+    have heldSub : carrier rest.held.flatten ⊆ carrier award.suffix :=
+        rest.covers ▸ subset_union_right
+    simp only [gaps, held, List.flatten_cons, carrier_append, disjoint_union_left,
+      disjoint_union_right]
     exact ⟨⟨gapSep.mono_right award.carrier_prefix_subset,
       awardSep.symm.mono_left freeSub⟩,
       ⟨gapSep.mono_right (heldSub.trans award.carrier_suffix_subset),
@@ -115,7 +124,8 @@ public theorem sum_gaps_add_held (h : Holdings cs) (ho : Ordered cs) (mass : Lis
   | free => simp [gaps, held]
   | hold gap award rest ih =>
     simp only [gaps, held, List.map_cons, List.sum_cons]
-    linarith [ih (award.ordered_suffix (gap.ordered_suffix ho)), add gap ho, add award (gap.ordered_suffix ho)]
+    linarith [ih (award.ordered_suffix (gap.ordered_suffix ho)), add gap ho,
+      add award (gap.ordered_suffix ho)]
 
 end Holdings
 end EnvyFreeCake.ConnectedPieces

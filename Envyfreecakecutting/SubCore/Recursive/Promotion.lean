@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.History
@@ -43,17 +48,20 @@ public theorem Promotion.lt_old_of_unallocated {history : History α ι} {holder
     history.value (new k) k < history.value (old k) k := by
   classical
   by_contra! hgain
-  let improved := holders.filter fun i ↦ i ∈ winners ∧ history.value (old i) i ≤ history.value (new i) i
+  let improved := holders.filter fun i ↦ i ∈ winners ∧ history.value (old i) i ≤
+      history.value (new i) i
   let f i := owner (new i).label
   have inside {i} (hi : i ∈ improved) := (Finset.mem_filter.mp hi).2.1
-  have label {i} (hi : i ∈ improved) : (old (f i)).label = (new i).label := (p.source _ (inside hi)).2
+  have label {i} (hi : i ∈ improved) : (old (f i)).label = (new i).label :=
+      (p.source _ (inside hi)).2
   have closed : Set.MapsTo f (↑improved : Set α) improved := by
     intro i hi
     obtain ⟨hih, hiw, hiGain⟩ := Finset.mem_filter.mp hi
     obtain ⟨hj, he⟩ := p.source i hiw
     by_cases h : i = f i
     · exact h ▸ hi
-    have hpos := (p.suffixOrder i hiw (f i) hj he.symm i hih).mp ((p.owns i hih _ hj h).trans_le hiGain)
+    have hpos :=
+        (p.suffixOrder i hiw (f i) hj he.symm i hih).mp ((p.owns i hih _ hj h).trans_le hiGain)
     have hw' : f i ∈ winners := by
       by_contra hn
       exact hpos.not_ge (p.restricted i hiw _ hj he.symm hn)

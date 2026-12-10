@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Shreyas Srinivas. All rights reserved.
+
+Authors: Shreyas Srinivas
+-/
 module
 
 public import Envyfreecakecutting.SubCore.Recursive.Values
@@ -28,7 +33,8 @@ private theorem append_lt {x y : SymbolicValue} (hd : (ofLex x).2.length = (ofLe
   · exact Prod.Lex.lt_iff.mpr (.inl h)
   · exact Prod.Lex.lt_iff.mpr (.inr ⟨he, (List.append_lt_append_iff_of_length_eq hd).2 (.inl h)⟩)
 
-public theorem atDepth_le_atDepth {x y : SymbolicValue} (hd : (ofLex x).2.length = (ofLex y).2.length)
+public theorem atDepth_le_atDepth {x y : SymbolicValue} (hd : (ofLex x).2.length =
+    (ofLex y).2.length)
     (h : x ≤ y) (d : ℕ) : atDepth d x ≤ atDepth d y := by
   rcases h.lt_or_eq with h | rfl
   · exact (append_lt hd h _ _).le
@@ -54,7 +60,8 @@ public theorem refl (s : History α ι) (active : α → ι → Prop) : s.Refine
   extendsValue _ _ := ⟨[], by simp⟩
   fixed _ i _ hd := by rw [← hd, atDepth_length]
 
-public theorem mono (h : s.Refines t active) (hm : ∀ i l, active i l → other i l) : s.Refines t other :=
+public theorem mono (h : s.Refines t active)
+    (hm : ∀ i l, active i l → other i l) : s.Refines t other :=
   { h with fixed := fun he i hno ↦ h.fixed he i (fun hh ↦ hno (hm _ _ hh)) }
 
 public theorem trans (h : s.Refines t active) (j : t.Refines u active) : s.Refines u active where
@@ -78,14 +85,16 @@ public theorem lt (h : s.Refines t active) {e f : Entry ι} (he : s.IsMargin e) 
   exact append_lt hd hlt x y
 
 public theorem lt_benchmark (h : s.Refines t active) {e : Entry ι} (he : s.IsMargin e) {i : α}
-    (hd : (ofLex (s.value e i)).2.length = s.depth) {b : SymbolicValue} (hb : (ofLex b).2.length ≤ s.depth)
+    (hd : (ofLex (s.value e i)).2.length = s.depth) {b : SymbolicValue}
+      (hb : (ofLex b).2.length ≤ s.depth)
     (hlt : s.value e i < atDepth s.depth b) : t.value e i < atDepth t.depth b := by
   obtain ⟨xs, hx⟩ := h.extendsValue he i
   rw [hx, ← atDepth_atDepth hb h.depth]
   exact append_lt (hd.trans (length_atDepth hb).symm) hlt xs _
 
 public theorem benchmark_lt (h : s.Refines t active) {e : Entry ι} (he : s.IsMargin e) {i : α}
-    (hd : (ofLex (s.value e i)).2.length = s.depth) {b : SymbolicValue} (hb : (ofLex b).2.length ≤ s.depth)
+    (hd : (ofLex (s.value e i)).2.length = s.depth) {b : SymbolicValue}
+      (hb : (ofLex b).2.length ≤ s.depth)
     (hlt : atDepth s.depth b < s.value e i) : atDepth t.depth b < t.value e i := by
   obtain ⟨xs, hx⟩ := h.extendsValue he i
   rw [hx, ← atDepth_atDepth hb h.depth]
@@ -93,7 +102,8 @@ public theorem benchmark_lt (h : s.Refines t active) {e : Entry ι} (he : s.IsMa
 
 public theorem le_fixed_benchmark (h : s.Refines t active) {e : Entry ι} (he : s.IsMargin e)
     {i : α} (fixed : ¬ active i e.label) (depth : (ofLex (s.value e i)).2.length = s.depth)
-    {b : SymbolicValue} (fits : (ofLex b).2.length ≤ s.depth) (le : s.value e i ≤ atDepth s.depth b) :
+    {b : SymbolicValue} (fits : (ofLex b).2.length ≤ s.depth) (le : s.value e i ≤
+      atDepth s.depth b) :
     t.value e i ≤ atDepth t.depth b := by
   rw [h.fixed he i fixed depth, ← atDepth_atDepth fits h.depth]
   exact atDepth_le_atDepth (depth.trans (length_atDepth fits).symm) le _
@@ -110,7 +120,8 @@ public theorem record (s : History α ι) (matched : List (α × Entry ι)) (act
     exact ⟨[q], hq⟩
   fixed := by
     intro e he i hno hd
-    rw [show (s.record matched).depth = s.depth + 1 from rfl, atDepth_succ hd.le, ← hd, atDepth_length]
+    rw [show (s.record matched).depth = s.depth + 1 from rfl, atDepth_succ hd.le,
+      ← hd, atDepth_length]
     cases hm : matched.lookup i with
     | none => exact record_spectator e hm
     | some m =>
@@ -125,7 +136,7 @@ public theorem record (s : History α ι) (matched : List (α × Entry ι)) (act
 
 public theorem mark {a : AllocInstance α UnitI} {observers : Finset α} (keys : s.OrderedKeys)
     {agent : α} {m e : Entry ι} {b : SymbolicValue}
-    (hh : Value[a, s.mark agent observers m b] = some (t,e)) :
+    (hh : Value[a, s.mark agent observers m b] = some (t, e)) :
     s.Refines t (fun i l ↦ i = agent ∧ l = m.label) where
   depth := (mark_spec a observers hh).2.1 ▸ Nat.le_succ _
   margin := (isMargin_mark a agent observers hh).2 _
