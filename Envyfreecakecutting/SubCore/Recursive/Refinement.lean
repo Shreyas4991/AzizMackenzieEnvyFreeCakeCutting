@@ -4,10 +4,13 @@ public import Envyfreecakecutting.SubCore.Recursive.Values
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # Comparisons carried across recursive calls
+/-!
+# Which preferences survive later cuts
 
-Only participating agents on contested labels can change ties between old entries.
-All other scores and every stored benchmark acquire trailing zeros.
+When a recursive SubCore call adds marks, it can break ties between portions that were already
+recorded. Every earlier strict preference survives, including a strict comparison with an
+agent's minimum required value. For an agent or piece outside the contest, earlier values simply
+gain zeros at the end of their tie-breaking lists.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

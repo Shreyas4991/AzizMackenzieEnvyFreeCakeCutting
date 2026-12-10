@@ -10,7 +10,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # Initializing a contested SubCore call -/
+/-!
+# Setting a target when a favorite is already taken
+
+When a new agent wants a piece someone holds, SubCore distinguishes the pieces held so far from
+those still free. Each agent's target is the larger of their inherited minimum value and the
+value of their favorite free piece. There is always a free piece to compare against, and every
+current holder can mark their own piece at their target.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

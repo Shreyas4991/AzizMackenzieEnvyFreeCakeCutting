@@ -7,10 +7,12 @@ public import Mathlib.Data.Finset.Card
 public import Mathlib.Logic.Function.Basic
 
 /-!
-# Tentative SubCore allocations
+# What counts as a fair SubCore allocation
 
-An assignment is a function from agents to shares, restricted to the finite set of current
-holders. Each share retains its input label even when its physical suffix is empty.
+SubCore tentatively gives each participant the right-hand part of a different input piece. Each
+piece keeps its label even if the share is empty. In a `Neat` allocation, each participant
+values their share at least as highly as anyone else's share or any unused piece. A benchmark is
+the minimum value the participant must receive.
 -/
 
 namespace EnvyFreeCake.SubCore

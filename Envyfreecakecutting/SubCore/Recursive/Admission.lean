@@ -9,7 +9,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Margins
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Admitting the outsider on an unused label -/
+/-!
+# Adding another agent to the group
+
+If at least two agents remain outside the smaller SubCore call, that call leaves a contested
+piece unused. The agent with the rightmost outside mark on that piece joins the group. The
+enlarged group still has distinct tentative pieces, and the minimum values passed to its next
+call are attainable.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

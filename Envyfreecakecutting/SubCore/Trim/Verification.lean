@@ -4,6 +4,15 @@ public import Envyfreecakecutting.SubCore.Trim.Program
 import all Envyfreecakecutting.SubCore.Trim.Program
 public import Envyfreecakecutting.Residue.Cache
 
+/-!
+# What one trim guarantees
+
+When SubCore places a mark, the agent making it values the right-hand portion at the target.
+Each observing agent ranks the new portion between the two neighboring portions once ties are
+taken into account. The stored interval values remain correct, and one trim costs at most one
+mark query and one evaluation per observing agent.
+-/
+
 namespace EnvyFreeCake.Residue.PrefixCut
 
 @[simp] public theorem prefix_finish (cs : List Component) : (finish cs).prefix = cs := by

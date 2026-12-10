@@ -6,7 +6,14 @@ import all Envyfreecakecutting.SubCore.Trim.Program
 public import Envyfreecakecutting.SubCore.Trim.Verification
 public import Envyfreecakecutting.SubCore.Verification
 
-/-! # Correctness and cost of a contested two-agent root insertion -/
+/-!
+# Fairness and query counts for two-agent SubCore
+
+Whether the agents choose different favorites or compete for one piece, each values their share
+at least as highly as the other's or any unused piece. At least one share is a whole input
+piece. With values already stored, different favorites require no queries, and a contest costs
+at most two marks and two evaluations per observing agent.
+-/
 
 namespace EnvyFreeCake.SubCore.TwoAgent
 

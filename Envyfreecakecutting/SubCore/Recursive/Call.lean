@@ -6,7 +6,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Awards
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # The SubCore contract at inherited margins -/
+/-!
+# What a SubCore call requires and guarantees
+
+`CallInput` describes the pieces, participants, and minimum values that a caller can pass to
+SubCore. `CallResult` describes the shares returned and the marks the caller can still use. The
+preference guarantees apply to the agents' measures of the actual cake, including the value of
+any piece left unused.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

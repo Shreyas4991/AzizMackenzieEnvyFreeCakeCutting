@@ -12,7 +12,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # Constructing the winner invariant at the first recursive call -/
+/-!
+# Choosing the first group in a contest
+
+After the agents mark the contested pieces, SubCore selects the rightmost mark on each piece. An
+agent who leads on several pieces is tentatively matched to one of them. These matches give the
+first group its starting shares and minimum values, and at least one agent remains outside the
+group.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

@@ -4,11 +4,12 @@ public import Envyfreecakecutting.Residue.Program
 public import Mathlib.Data.Fin.Tuple.Basic
 
 /-!
-# Equal pieces for a designated cutter
+# Dividing leftover cake equally for one agent
 
-The input cache is the cutter's row. Every iteration removes one prefix of the original
-target value. If the total value is zero, use physical lengths and endpoint arithmetic.
-The final label receives the entire remainder, including any zero-length components.
+To make a positive number of equal shares, `equalPieces` repeatedly takes the same value from
+the left and gives the last share all the remaining cake. If the agent values the entire cake at
+zero, it divides by length. The program can start with the agent's stored interval values or
+query them first.
 -/
 
 namespace EnvyFreeCake

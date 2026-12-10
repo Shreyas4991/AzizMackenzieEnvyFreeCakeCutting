@@ -4,10 +4,12 @@ public import Envyfreecakecutting.SubCore.Recursive.Verification
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import Mathlib.Data.List.Nodup
 
-/-! # Assignment invariants across recursive winner calls
+/-!
+# Which pieces a successful call assigns
 
-A successful call matches the participating agents to distinct input labels. At least
-one agent receives a whole input suffix relative to the margins at launch.
+A SubCore call may begin with pieces already trimmed by its caller. On success, every
+participating agent receives a share with a distinct input label. If anyone participates, at
+least one agent receives all of the cake that was available on their piece when the call began.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

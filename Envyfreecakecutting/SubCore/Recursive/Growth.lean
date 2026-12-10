@@ -9,7 +9,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Benchmarks
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # The invariant while the set of winners grows -/
+/-!
+# What the next group needs before it divides the cake
+
+In a SubCore contest, a smaller group divides the portions available after the other agents have
+marked. As agents join the group, its tentative assignments change. Before each recursive call,
+every member holds a different piece and can point to an available portion worth at least the
+minimum they must receive.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

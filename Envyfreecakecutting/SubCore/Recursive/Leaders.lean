@@ -9,7 +9,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Benchmarks
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Benchmarks and leaders after the initial marking round -/
+/-!
+# What an agent can take if they win no piece
+
+The agent with the rightmost mark on a contested piece leads on that piece. An agent who leads
+on none still has a free piece worth at least their inherited minimum value. The proof shows
+that if their favorite free piece fell short, they would have the rightmost mark on a contested
+piece.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

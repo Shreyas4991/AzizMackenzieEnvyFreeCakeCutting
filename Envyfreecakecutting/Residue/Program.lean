@@ -5,9 +5,12 @@ public import Envyfreecakecutting.IntervalCut.Program
 import Mathlib.Order.Interval.Set.ProjIcc
 
 /-!
-# Robertson–Webb programs on a residue
+# Cutting leftover cake using stored values
 
-Initialize an agent's cached values, split off a prefix, and refresh the row after the cut.
+When the remaining cake has several intervals, `initCache` asks one agent for the value of each
+interval. `splitPrefix` uses those values to count off the requested amount from the left. If
+the cut splits an interval, `refreshCache` asks for the value on one side and obtains the other
+by subtraction.
 -/
 
 namespace EnvyFreeCake.Residue

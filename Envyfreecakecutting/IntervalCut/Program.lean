@@ -3,11 +3,11 @@ module
 public import Algolean.Models.RobertsonWebb
 
 /-!
-# Cutting a prefix of one interval
+# Cutting a specified value from one interval
 
-`cutWithin` implements a cut on a bounded piece using Algolean's mark from a left endpoint.
-A zero target returns the left endpoint. For a positive feasible target, clipping the reply
-to the piece preserves its value even when the agent assigns zero value to some intervals.
+`cutWithin` takes an agent, an interval, and the value wanted from its left end. It returns the
+left endpoint for a zero target. Otherwise it asks the agent for a mark and caps the answer at
+the right endpoint, since a stretch of cake worth zero can extend past the interval.
 -/
 
 namespace EnvyFreeCake

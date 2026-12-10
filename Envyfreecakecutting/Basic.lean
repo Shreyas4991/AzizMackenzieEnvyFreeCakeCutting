@@ -7,10 +7,12 @@ import Mathlib.Order.CompleteLatticeIntervals
 import Mathlib.Topology.UnitInterval
 
 /-!
-# Interval values on the Robertson–Webb cake
+# Finding a cut of a given value
 
-A finite valuation function that vanishes on singletons attains every intermediate prefix value.
-This supplies the existence hypothesis needed by Algolean's mark interpreter.
+A Robertson–Webb mark asks an agent where to end an interval so that it has a specified value.
+If individual points have value zero, the value from a fixed left endpoint varies continuously
+with the right endpoint. Thus every value between zero and the value of the whole interval
+occurs at some cut.
 -/
 
 namespace EnvyFreeCake

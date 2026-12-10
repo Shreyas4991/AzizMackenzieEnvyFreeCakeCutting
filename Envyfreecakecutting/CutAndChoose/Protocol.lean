@@ -7,7 +7,12 @@ public import Mathlib.Topology.UnitInterval
 import Mathlib.Tactic.FinCases
 
 /-!
-# Correctness and query cost of cut-and-choose
+# Why cut-and-choose is envy-free
+
+The cutter values the two shares equally, and the chooser receives a share worth at least as
+much to them as the other one. The shares are disjoint and cover the original interval. The
+protocol asks three value queries and uses one mark exactly when the cutter gives the interval
+positive value.
 -/
 
 namespace EnvyFreeCake

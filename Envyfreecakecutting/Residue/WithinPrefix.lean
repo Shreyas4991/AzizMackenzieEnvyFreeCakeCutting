@@ -3,7 +3,14 @@ module
 public import Envyfreecakecutting.Residue.Basic
 import all Envyfreecakecutting.Residue.Basic
 
-/-! # Transporting a cut of a prefix back to its original piece -/
+/-!
+# Interpreting a second cut in the original piece
+
+Suppose one agent cuts a piece and another cuts the portion to the left of the first cut. The
+cake to the right of the second cut consists of the remainder of that left portion together with
+the original right portion. `withinPrefix` expresses the second cut on the original piece. The
+two parts of its remainder are disjoint, so their values add.
+-/
 
 namespace EnvyFreeCake.Residue.PrefixCut
 

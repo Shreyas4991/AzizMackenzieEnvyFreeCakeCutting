@@ -4,7 +4,14 @@ public import Envyfreecakecutting.SubCore.Recursive.Invariant
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Recursive.Program
 
-/-! # Physical intervals and cached values across recursive calls -/
+/-!
+# Keeping track of the cake through recursive calls
+
+SubCore may cut a piece several times before assigning it. The intervals between consecutive
+marks stay ordered and inside their original piece, and the stored value of each interval
+remains correct for every observing agent. These facts also apply to agents who sit out a
+recursive call.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

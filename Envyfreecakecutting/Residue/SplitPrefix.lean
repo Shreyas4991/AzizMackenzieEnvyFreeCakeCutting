@@ -6,10 +6,12 @@ public import Envyfreecakecutting.IntervalCut.Verification
 import Mathlib.Order.Interval.Set.ProjIcc
 
 /-!
-# Cutting a prefix of a disconnected residue
+# The value and cost of a cut across several intervals
 
-The cache contains one agent's value of each physical component. Whole components are
-consumed using arithmetic on the cache. Only a strictly interior target needs a mark.
+To take a specified value from the left of the remaining cake, `splitPrefix` first counts whole
+intervals using the agent's stored values. For an attainable target, the portion taken has
+exactly that value. A mark is needed only when the target falls strictly inside one interval's
+value.
 -/
 
 namespace EnvyFreeCake.Residue

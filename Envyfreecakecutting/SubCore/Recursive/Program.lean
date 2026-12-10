@@ -3,11 +3,13 @@ module
 public import Envyfreecakecutting.SubCore.Recursive.History
 import Mathlib.Data.Finset.Sort
 
-/-! # Recursive SubCore (Algorithm 2)
+/-!
+# Recursive SubCore
 
-The parent keeps its own trim references while a child changes the shared history.
-A child receives fewer agents. Within a contested round each promotion removes one
-agent from the list of outsiders. Neither recursion uses an arbitrary fuel parameter.
+Algorithm 2 of Aziz and Mackenzie considers the agents in order. An agent takes their favorite
+piece if it is free. If someone already holds it, the agents mark the contested pieces and
+SubCore calls itself on a smaller group to decide who keeps which portion. `root` starts with
+whole pieces, and `run` can start at marks made in an earlier call.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

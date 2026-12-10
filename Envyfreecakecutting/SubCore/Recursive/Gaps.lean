@@ -5,7 +5,14 @@ import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Program
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # Finding the physical gap to trim in a restricted suffix history -/
+/-!
+# Finding where to place the next mark
+
+SubCore stores the marks on each piece in order. To place a new one, it searches the part still
+available for two consecutive boundaries whose right-hand portions bracket the agent's target
+value. Such a pair exists for every eligible target, and inserting a mark between them preserves
+the cake denoted by every earlier boundary.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

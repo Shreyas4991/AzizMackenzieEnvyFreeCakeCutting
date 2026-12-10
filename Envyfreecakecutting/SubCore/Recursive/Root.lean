@@ -7,7 +7,14 @@ import all Envyfreecakecutting.SubCore.Recursive.History
 import Mathlib.Data.Finset.Sort
 import Mathlib.Data.List.Nodup
 
-/-! # Fresh-history SubCore allocations -/
+/-!
+# What SubCore assigns when it starts with whole pieces
+
+At the start of a root call, each label denotes an entire input piece. After a successful call,
+each share lies within its original piece, and at least one participant receives a whole piece
+if the group is nonempty. If the agents have distinct favorites, they all receive their favorite
+whole pieces.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

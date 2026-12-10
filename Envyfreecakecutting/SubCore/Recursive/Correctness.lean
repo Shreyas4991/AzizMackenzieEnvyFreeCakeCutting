@@ -12,10 +12,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Benchmarks
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Total correctness of recursive SubCore
+/-!
+# Why recursive SubCore succeeds
 
-The outer induction is on the number of participants. Within a contested round,
-every non-final child admits an outsider, so the second induction is on their number.
+Under the assumptions in `CallInput`, `run_spec` proves that SubCore gives each participant a
+share worth at least their required minimum. Each agent values their share at least as highly as
+every other share and every unused piece. The proof counts the agents in two places. Each
+recursive call has fewer participants, and each round that continues brings one waiting agent
+into the group.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

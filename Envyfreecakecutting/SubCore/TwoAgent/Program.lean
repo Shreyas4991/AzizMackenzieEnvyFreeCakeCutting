@@ -4,7 +4,13 @@ public import Envyfreecakecutting.SubCore.Program
 public import Envyfreecakecutting.SubCore.Trim.Program
 public import Envyfreecakecutting.Residue.WithinPrefix
 
-/-! # The contested insertion in a two-agent root SubCore call -/
+/-!
+# Resolving a shared favorite for two agents
+
+If both agents want the same piece, each marks where the portion on the right is worth as much
+as their best other piece. The agent with the rightmost mark receives the portion starting at
+the other agent's mark. The other agent takes their favorite remaining piece whole.
+-/
 
 namespace EnvyFreeCake.SubCore.TwoAgent
 

@@ -4,7 +4,13 @@ public import Envyfreecakecutting.SubCore.Recursive.Margins
 public import Envyfreecakecutting.SubCore.Recursive.Awards
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Preference clauses at a recursive SubCore call -/
+/-!
+# How agents compare the shares SubCore returns
+
+An agent must receive at least their benchmark, the minimum value set by the caller. They must
+also value their share at least as highly as every other share and every piece left unused. An
+unused piece is compared as it stood at the start of this call, including any earlier trims.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

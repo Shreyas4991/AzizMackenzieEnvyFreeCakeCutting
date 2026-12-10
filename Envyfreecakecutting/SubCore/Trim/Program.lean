@@ -4,11 +4,12 @@ public import Envyfreecakecutting.Residue.Program
 public import Envyfreecakecutting.SubCore.Trim.Symbolic
 
 /-!
-# Placing a trim between two consecutive suffix entries
+# Marking how much of a contested piece to keep
 
-The gap contains the elementary intervals between the two recorded left endpoints.
-The shorter suffix is worth `lower` to the marking agent. Reusing an endpoint makes
-no physical cut, even when the two suffixes have the same physical value.
+An agent wants the cake to the right of a new mark to have a specified value. SubCore finds two
+earlier boundaries where the portions on the right are worth at least and at most that value,
+respectively. Within that stretch of cake, `placeTrim` places the mark, reusing an endpoint when
+possible, and records the new portion's value for each agent.
 -/
 
 namespace EnvyFreeCake.Residue.PrefixCut

@@ -4,7 +4,14 @@ public import Envyfreecakecutting.SubCore.Recursive.Values
 import all Envyfreecakecutting.SubCore.Recursive.Gaps
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Physical values of recorded suffixes -/
+/-!
+# Recovering the physical value of a marked share
+
+A share consists of all the cake from its mark to the end of its piece. The intervals between
+consecutive marks are disjoint, so their values add up to the value of the share. This proves
+that the physical value stored alongside the tie-breaking numbers is the agent's measure of the
+actual cake.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

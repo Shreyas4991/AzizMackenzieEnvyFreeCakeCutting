@@ -5,7 +5,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 public import Envyfreecakecutting.SubCore.Trim.Verification
 
-/-! # Suffix history and uncontested executions of recursive SubCore -/
+/-!
+# Recording marks and assigning uncontested favorites
+
+SubCore remembers each mark and how much the agent who made it values the cake on its right.
+These lemmas describe what changes when the program records a mark or a tentative assignment. If
+all agents start with different favorite pieces, the program assigns those favorites whole and
+returns the original history.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

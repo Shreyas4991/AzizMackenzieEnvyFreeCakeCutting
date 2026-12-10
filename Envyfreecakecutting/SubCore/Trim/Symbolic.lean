@@ -3,10 +3,12 @@ module
 public import Envyfreecakecutting.SubCore.Allocation
 
 /-!
-# Refining the symbolic order at a trim
+# Ordering marks when cake values tie
 
-All entries in one history have the same number of rational coordinates. A new
-least-significant coordinate preserves strict comparisons at all previous coordinates.
+Two cuts can leave the same value of cake on their right. SubCore compares that value first,
+then compares a list of rational numbers to break ties. Appending a number can settle a tie
+while preserving earlier strict preferences. This lets a new mark rank strictly between its
+neighbors even when their physical values agree.
 -/
 
 namespace EnvyFreeCake.SubCore.SymbolicValue

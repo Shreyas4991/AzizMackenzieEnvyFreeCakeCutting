@@ -8,7 +8,14 @@ import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Program
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # The value table on consecutive suffixes -/
+/-!
+# Comparing the cake to the right of two marks
+
+On a single piece, the difference in physical value between two consecutive right-hand portions
+is the value of the cake between their boundaries. With SubCore's tie-breaking numbers, every
+agent strictly prefers the portion starting farther left, even if the intervening cake has value
+zero. Recording an assignment or placing a valid mark preserves these facts.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

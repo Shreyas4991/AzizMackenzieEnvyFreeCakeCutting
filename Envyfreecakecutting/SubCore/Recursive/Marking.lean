@@ -7,11 +7,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Trim.Program
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # The contested marking round
+/-!
+# Keeping an agent's target fixed while others mark
 
-Targets are fixed before the first mark. Later refinements append zeros to each target.
-A task either skips a piece that is too small or produces a distinct margin at its
-target. Later tasks preserve that equality for the marker.
+In a SubCore contest, each agent's target is the larger of their required minimum and the value
+of their favorite unclaimed piece. If a contested piece is worth enough, the agent marks where
+to start the portion on the right that has this value. Each mark adds a number for breaking
+ties. `atDepth` appends zeros to earlier targets so they can be compared with the updated
+values.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

@@ -5,7 +5,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Refinement
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
 
-/-! # Feasible numerical benchmarks in a nested SubCore call -/
+/-!
+# When a recursive call can meet an agent's benchmark
+
+A benchmark is the minimum value an agent must receive. One way to guarantee it is for every
+available piece to exceed it. Another is for one available right-hand portion to exceed this
+agent's benchmark while falling below every other participant's own benchmark. SubCore preserves
+these guarantees when it adds marks and passes benchmarks to a smaller group.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

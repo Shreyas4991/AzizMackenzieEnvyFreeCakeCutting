@@ -4,11 +4,11 @@ public import Envyfreecakecutting.Residue.SplitPrefix
 import all Envyfreecakecutting.Residue.Program
 
 /-!
-# Query costs of maintaining a residue's value table
+# Keeping interval values correct after a cut
 
-One row belongs to one agent. Initialize it once, then retain it between calls. A prefix cut
-moves whole components without changing their entries. When it subdivides a component,
-one child evaluation and subtraction from the cached parent value determine both new entries.
+A cache records one agent's value for each interval of leftover cake. Initializing it costs one
+evaluation per interval. A cut between intervals preserves the cache. A cut inside an interval
+needs just one new evaluation because the values of the two parts add up to the stored value.
 -/
 
 namespace EnvyFreeCake.Residue

@@ -3,12 +3,12 @@ module
 public import Envyfreecakecutting.Basic
 
 /-!
-# Ordered residues and their prefix cuts
+# Representing leftover cake and cutting it from the left
 
-A residue is a finite list of physical intervals in left-to-right order. A component owns
-its right endpoint and can own its left endpoint. Thus the whole cake can start closed and
-a cut can give the new boundary point to the prefix. A prefix cut records exactly which
-components move intact and which single component, if any, is subdivided.
+The cake left after an allocation can consist of several separate intervals. A residue lists
+these intervals from left to right and records which endpoints each one owns. A cut takes a
+prefix of that list, possibly splitting one interval. The two parts of an ordered residue are
+disjoint and together contain exactly the original cake.
 -/
 
 namespace EnvyFreeCake.Residue

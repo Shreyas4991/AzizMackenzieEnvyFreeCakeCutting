@@ -6,10 +6,11 @@ public import Envyfreecakecutting.Residue.Cache
 import Mathlib.Data.Fintype.Pi
 
 /-!
-# Correctness and cost of equal division
+# Why equal division gives a partition
 
-After taking one share, the remaining mass equals the number of remaining labels times
-the original share. The same induction applies to physical length and to the cutter's value.
+The shares cover the original cake without overlap, and the designated agent values each share
+equally. When the total value is zero, the shares also have equal length. With the interval
+values already stored, making `n` shares needs at most `n - 1` marks and as many evaluations.
 -/
 
 namespace EnvyFreeCake.Residue

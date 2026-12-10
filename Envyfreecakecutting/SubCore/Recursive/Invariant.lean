@@ -3,10 +3,13 @@ module
 public import Envyfreecakecutting.SubCore.Recursive.Gaps
 import all Envyfreecakecutting.SubCore.Recursive.Program
 
-/-! # History invariants of the recursive program
+/-!
+# What a recursive call preserves about earlier marks
 
-To carry an invariant across nested calls, prove it survives recording an assignment
-and inserting one trim. All other SubCore operations leave the history unchanged.
+SubCore changes its history in two ways. It records a tentative assignment or inserts a new
+mark. Any property preserved by both operations holds throughout a successful recursive call. In
+particular, an earlier mark still denotes the same set of cake points after the call, even if
+that cake is now divided into more intervals.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

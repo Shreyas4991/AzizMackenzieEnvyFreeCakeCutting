@@ -5,11 +5,13 @@ import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 import Mathlib.Data.Finset.Sort
 
-/-! # Query bounds for recursive SubCore
+/-!
+# How many queries recursive SubCore needs
 
-One gap insertion costs at most one mark and one evaluation per observer. A contest
-processes each agent–label pair once and makes at most one child call per outsider.
-The bound counts additional queries when the input values are already cached.
+SubCore starts with the agents' interval values already stored. Each trim costs at most one mark
+query and one value query per agent whose values are being tracked. For `n` participants and `k`
+available pieces, `markBound k n` bounds the total number of marks across the call and all its
+recursive calls.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

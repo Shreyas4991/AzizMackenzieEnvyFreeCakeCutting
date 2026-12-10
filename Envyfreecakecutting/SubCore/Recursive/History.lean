@@ -3,11 +3,13 @@ module
 public import Envyfreecakecutting.SubCore.Trim.Program
 public import Mathlib.Data.List.MinMax
 
-/-! # Suffix entries shared by recursive SubCore calls
+/-!
+# Remembering which part of a piece a mark denotes
 
-Positions are rational order keys within one label. Splitting a gap inserts its midpoint
-as a fresh key, even when the new physical cut coincides with one of its neighbors.
-A caller can therefore retain its margin and its trim keys across recursive calls.
+SubCore may return to a piece after a recursive call has cut it again. The history identifies
+each right-hand portion by the piece's label and an ordered position on that piece. A new mark
+gets a fresh position even if it falls at the same physical point as an earlier mark, so both
+calls can still refer to their marks.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

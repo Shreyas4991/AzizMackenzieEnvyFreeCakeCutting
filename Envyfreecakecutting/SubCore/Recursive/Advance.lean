@@ -7,7 +7,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Margins
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Selecting the next outsider after a smaller call -/
+/-!
+# Finding who marked a piece the smaller group left unused
+
+When a smaller SubCore call leaves a contested piece unused, the next agent to join must have
+marked that piece. This module applies the counting argument of Claim 8 to the assignments and
+marks stored by the program. It shows that the search for the rightmost mark from outside the
+group succeeds on any such piece.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

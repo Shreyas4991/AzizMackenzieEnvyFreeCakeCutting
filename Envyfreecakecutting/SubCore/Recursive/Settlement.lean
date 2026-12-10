@@ -9,7 +9,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Margins
 import all Envyfreecakecutting.SubCore.Recursive.Awards
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # The final outsider and the child allocation -/
+/-!
+# Assigning the last agent a free piece
+
+When only one agent remains outside the smaller SubCore call, that call assigns all the
+contested pieces. The remaining agent takes their favorite free piece whole. They value it at
+least as highly as every assigned share, and every member of the smaller group values their own
+share at least as highly as that free piece.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

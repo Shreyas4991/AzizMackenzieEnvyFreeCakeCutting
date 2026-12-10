@@ -2,11 +2,13 @@ module
 
 public import Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # The unallocated-label argument in a winner promotion
+/-!
+# Why an unused contested piece has an outsider's mark
 
-Proof 4.16 of Aziz–Mackenzie compares the old allocation with the child allocation.
-Among old owners who weakly improved, sending an owner to the old owner of its new
-label is an injection into the same finite set. Every member's label must be in use.
+A smaller SubCore call can leave a previously held piece unused. The proof compares each
+returning holder's old and new shares. If that holder's old piece is now unused, the holder must
+be strictly worse off. This is the counting argument behind Aziz and Mackenzie's Claim 8, which
+guarantees a mark on that piece from an agent outside the group.
 -/
 
 namespace EnvyFreeCake.SubCore.Recursive

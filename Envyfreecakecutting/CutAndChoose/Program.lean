@@ -5,8 +5,9 @@ public import Envyfreecakecutting.IntervalCut.Program
 /-!
 # Two-agent cut-and-choose
 
-The cutter bisects the interval by value. The designated agent chooses the more valuable share,
-taking the left share on a tie. The left share owns the cut point, even on a degenerate interval.
+One agent cuts an interval into two shares of equal value to that agent. The other agent chooses
+the share they value more and takes the left share on a tie. The left share includes the cut
+point, so each point goes to exactly one agent.
 -/
 
 namespace EnvyFreeCake

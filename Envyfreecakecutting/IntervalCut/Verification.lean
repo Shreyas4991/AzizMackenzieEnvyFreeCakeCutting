@@ -5,7 +5,12 @@ public import Envyfreecakecutting.IntervalCut.Program
 import all Envyfreecakecutting.IntervalCut.Program
 
 /-!
-# Correctness and query cost of an interval cut
+# What a bounded interval cut returns
+
+If the agent values individual points at zero, `cutWithin` attains any target between zero and
+the value of the interval. The returned point lies in the interval, and the value remaining on
+its right is the total minus the target. A zero target costs no queries, and any other target
+costs one mark.
 -/
 
 namespace EnvyFreeCake

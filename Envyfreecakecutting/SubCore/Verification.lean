@@ -7,12 +7,12 @@ import Mathlib.Data.Finset.Max
 import Mathlib.Data.Finset.Lattice.Fold
 
 /-!
-# Correctness and cost of SubCore selection and uncontested insertion
+# When SubCore can assign a favorite immediately
 
-Availability and the final tie rule concern labels. With valid cached values on the available
-pieces, the selected suffix maximizes the agent's symbolic value, hence also its physical
-value. Consequently it meets every benchmark attainable by an available suffix. If the favorite
-is free, assigning it whole preserves neatness and all benchmarks at zero additional query cost.
+With correct stored values, the selected piece meets every minimum value the agent could obtain
+from an available piece. If the favorite is free, the agent can take it whole while preserving
+the earlier participants' fairness guarantees. Choosing the favorite and assigning it in this
+case require no new queries.
 -/
 
 namespace EnvyFreeCake.SubCore

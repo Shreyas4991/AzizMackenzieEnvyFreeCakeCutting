@@ -8,7 +8,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Physical
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # Correctness of all trims in one contested round -/
+/-!
+# What a full round of marking achieves
+
+For each contested piece, SubCore asks each agent to mark where the cake on the right is worth
+their target, provided the available portion is worth enough. After all agents have had their
+turn, every mark still denotes a portion worth its maker's original target to that agent. The
+recorded positions and stored cake values remain consistent throughout.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 

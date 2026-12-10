@@ -5,11 +5,12 @@ import Mathlib.Data.Finset.Max
 import Mathlib.Data.Finset.Lattice.Fold
 
 /-!
-# SubCore selection and uncontested insertion
+# Choosing a favorite piece in SubCore
 
-A label names its currently available suffix, which may be physically empty. Compare the
-agent's cached physical values first, then the inherited rational coordinates. The fixed
-label order resolves ties between equal symbolic values.
+An agent compares the stored values of the available pieces. If values tie, the agent uses the
+tie-breaking information from earlier calls and then the order of the piece labels. `oneAgent`
+returns the favorite label. `insertIfFree` assigns that whole piece if it is free and reports a
+contest if someone already holds it.
 -/
 
 namespace EnvyFreeCake.SubCore

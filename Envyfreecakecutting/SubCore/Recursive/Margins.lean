@@ -6,7 +6,14 @@ import all Envyfreecakecutting.SubCore.Recursive.Marking
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
 
-/-! # The outsiders' margins in a contested call -/
+/-!
+# How much cake is available to the smaller group
+
+During a contest, SubCore temporarily sets some agents aside. On each contested piece, the
+smaller group may use the cake to the right of the rightmost mark made by those agents. If none
+of them marked the piece, its earlier boundary still applies. Each agent set aside values the
+portion available to the group at no more than their target.
+-/
 
 namespace EnvyFreeCake.SubCore.Recursive
 
