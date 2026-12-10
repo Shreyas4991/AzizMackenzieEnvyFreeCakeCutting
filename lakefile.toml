@@ -1,12 +1,12 @@
 name = "envyfreecakecutting"
 version = "0.1.0"
+license = "Apache-2.0"
 keywords = ["math"]
 defaultTargets = ["Envyfreecakecutting"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
 weak.linter.mathlibStandardSet = true
-weak.linter.style.header.license = ""
 
 [[require]]
 name = "Algolean"
