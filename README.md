@@ -22,6 +22,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Core | [run](Envyfreecakecutting/Core/Program.lean) | [Verification](Envyfreecakecutting/Core/Verification.lean), [Complexity](Envyfreecakecutting/Core/Complexity.lean) |
 | Core sweep | [iterate and run](Envyfreecakecutting/Core/Sweep/Program.lean) | [Verification](Envyfreecakecutting/Core/Sweep/Verification.lean), [Complexity](Envyfreecakecutting/Core/Sweep/Complexity.lean) |
 | Connected candidate intervals | [candidates](Envyfreecakecutting/ConnectedPieces/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Complexity.lean) |
+| ConnectedPieces round | [run](Envyfreecakecutting/ConnectedPieces/Round/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Round/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Round/Complexity.lean) |
 
 ## Target theorem
 
@@ -69,8 +70,10 @@ disjointness is a separate obligation, including at the endpoints.
    One turn as cutter for each agent gives a proportional, envy-free partial allocation of
    the whole cake. The sweep counts initial measurements and charges one Core bound per turn.
    The total is at most `n³ (n²)ⁿ` primitive queries. For ConnectedPieces, an unassigned agent
-   can cut `n` disjoint connected candidates of the required value. The next step is to run
-   SubCore on these candidates and verify which awards each agent keeps or returns.
+   can cut `n` disjoint connected candidates of the required value. SubCore offers portions of those
+   candidates. The cutter takes a whole piece, and the other agents keep or replace their holdings.
+   The round returns an ordered layout and cache that any remaining unassigned agent can use.
+   The outer loop and its total query bound remain to be formalized.
 4. **Domination and recursion (§§3.2–3.6).** Prove that allocating a residue to a dominated
    group preserves envy-freeness. Formalize snapshots, extraction, Discrepancy and GoLeft.
    Each routine must account for every allocated or returned piece. Prove the progress statement

@@ -18,27 +18,25 @@ namespace EnvyFreeCake.Core
 
 open Algolean.Algorithms Residue SubCore.Recursive
 
+/-- Offering already cut pieces pays only for the SubCore call. -/
+public theorem time_offer_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
+    (cache : Fin n → Component → ℝ) (pieces : Fin n → List Component) :
+    Complexity[a, offer agent cache pieces] ≤ ⟨n * markBound n (n - 1), markBound n (n - 1)⟩ := by
+  simpa [offer, Prog.time_bind, List.length_erase_of_mem (List.mem_finRange agent)] using
+    time_root_le a Finset.univ ((List.finRange n).erase agent) cache pieces Finset.univ
+
 /-- Count primitive evaluations and marks for one call with the input values already cached. -/
 public theorem time_run_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
     (cache : Fin n → Component → ℝ) (cs : List Component) :
     let k := (n - 1) + markBound n (n - 1)
     Complexity[a, run agent cache cs] ≤ ⟨n * k,k⟩ := by
-  dsimp only
   let agents := List.finRange n
-  let players := agents.erase agent
   let hn := Nat.zero_lt_of_lt agent.isLt
   let division := Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn]
-  let sub := root Finset.univ players division.2 division.1 Finset.univ
-  have len : players.length = n - 1 := by simp [players,agents,List.length_erase_of_mem (List.mem_finRange agent)]
   have first := EqualPieces.time_equalPiecesWithCache a agent agents cache cs n hn
-  have second : Complexity[a,sub] ≤ ⟨n * markBound n (n-1),markBound n (n-1)⟩ := by
-    simpa [sub,len] using time_root_le a Finset.univ players division.2 division.1 Finset.univ
-  suffices cost : Complexity[a,run agent cache cs] =
-      Complexity[a,EqualPieces.equalPiecesWithCache agent agents cache cs n hn] + Complexity[a,sub] by
-    rw [cost,Nat.mul_add]
-    exact ⟨by simpa [agents] using Nat.add_le_add first.1 second.1,Nat.add_le_add first.2 second.2⟩
-  simp only [run, Prog.time_bind, Prog.time_pure, add_zero]
-  rfl
+  have second := time_offer_le a agent division.2 division.1
+  simp only [run, Prog.time_bind, Nat.mul_add]
+  exact ⟨by simpa [agents] using Nat.add_le_add first.1 second.1, Nat.add_le_add first.2 second.2⟩
 
 /-- The closed bound for one Core call also leaves room for one initial evaluation
 per cutter when several agents take turns. -/

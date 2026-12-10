@@ -131,6 +131,32 @@ public theorem ordered_mergeSort {cs : List Component}
   apply Component.mem_carrier.mpr
   exact ⟨by cases h : d.closedLeft <;> simp [h] at dx ⊢ <;> grind,hx'⟩
 
+private theorem ordered_parts {xs ys : List Component} (h : Ordered (xs ++ ys)) :
+    Ordered xs ∧ Ordered ys ∧ Before (carrier xs) (carrier ys) := by
+  induction xs with
+  | nil => exact ⟨trivial, h, fun _ hx ↦ hx.elim⟩
+  | cons c cs ih =>
+    obtain ⟨hl, hr, hb⟩ := ih h.2
+    have hc : Before c.carrier (carrier (cs ++ ys)) := h.1
+    rw [carrier_append] at hc
+    exact ⟨⟨fun x hx y hy ↦ hc x hx y (Or.inl hy), hl⟩, hr,
+      fun x hx y hy ↦ hx.elim (fun h ↦ hc x h y (Or.inr hy)) (fun h ↦ hb x h y hy)⟩
+
+/-- Concatenating two cell lists preserves order exactly when every point in the first
+precedes every point in the second. -/
+public theorem ordered_append_iff {xs ys : List Component} :
+    Ordered (xs ++ ys) ↔ Ordered xs ∧ Ordered ys ∧ Before (carrier xs) (carrier ys) := by
+  refine ⟨ordered_parts, ?_⟩
+  induction xs with
+  | nil => exact fun h ↦ h.2.1
+  | cons c xs ih =>
+    rintro ⟨⟨hc, hx⟩, hy, hb⟩
+    refine ⟨?_, ih ⟨hx, hy, fun z hz ↦ hb z (Or.inr hz)⟩⟩
+    intro z hz t ht
+    change t ∈ carrier (xs ++ ys) at ht
+    rw [carrier_append] at ht
+    exact ht.elim (hc z hz t) (hb z (Or.inl hz) t)
+
 /-- A cut before the residue, after a whole component and part of its tail, or inside a component. -/
 public inductive PrefixCut : List Component → Type where
   | start {cs} : PrefixCut cs
@@ -228,17 +254,6 @@ public theorem ordered_append {cs} (k : PrefixCut cs) (hs : Ordered cs) :
       · exact hs.1 x (hu ▸ Or.inl hx) y hy
     · intro x hx
       exact hs.1 x (hu ▸ Or.inr hx)
-
-private theorem ordered_parts {xs ys : List Component} (h : Ordered (xs ++ ys)) :
-    Ordered xs ∧ Ordered ys ∧ Before (carrier xs) (carrier ys) := by
-  induction xs with
-  | nil => exact ⟨trivial, h, fun _ hx ↦ hx.elim⟩
-  | cons c cs ih =>
-    obtain ⟨hl, hr, hb⟩ := ih h.2
-    have hc : Before c.carrier (carrier (cs ++ ys)) := h.1
-    rw [carrier_append] at hc
-    exact ⟨⟨fun x hx y hy ↦ hc x hx y (Or.inl hy), hl⟩, hr,
-      fun x hx y hy ↦ hx.elim (fun h ↦ hc x h y (Or.inr hy)) (fun h ↦ hb x h y hy)⟩
 
 public theorem ordered_prefix {cs} (k : PrefixCut cs) (hs : Ordered cs) : Ordered k.prefix :=
   (ordered_parts (k.ordered_append hs)).1

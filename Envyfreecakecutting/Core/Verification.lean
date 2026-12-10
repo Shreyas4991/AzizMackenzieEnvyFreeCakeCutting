@@ -1,15 +1,8 @@
 module
 
-public import Envyfreecakecutting.Core.Fairness
-public import Envyfreecakecutting.Core.Residue
+public import Envyfreecakecutting.Core.Offers
 import Envyfreecakecutting.EqualPieces.CachedVerification
-import Envyfreecakecutting.SubCore.Recursive.Correctness
-import Envyfreecakecutting.SubCore.Recursive.Root
 import all Envyfreecakecutting.Core.Program
-import all Envyfreecakecutting.SubCore.Recursive.Advance
-import all Envyfreecakecutting.SubCore.Recursive.Program
-import all Envyfreecakecutting.SubCore.Recursive.History
-import all Envyfreecakecutting.SubCore.Recursive.Gaps
 
 /-!
 # Correctness of Core
@@ -58,20 +51,6 @@ public theorem IsAllocation.residue_value_le {a : AllocInstance (Fin n) UnitI} {
     h.cutterWhole, whole, h.equalValue, h.equalValue] at mass
   linarith
 
-private theorem freeLabel_spec {r : SubCore.Recursive.Result (Fin n) (Fin n)}
-    (h : ∃ l, ∀ p ∈ r.awards, p.2.label ≠ l) :
-    ∃ l, freeLabel r = some l ∧ ∀ p ∈ r.awards, p.2.label ≠ l := by
-  cases eq : freeLabel r with
-  | none =>
-    obtain ⟨l,hl⟩ := h
-    have := List.find?_eq_none.mp eq l (List.mem_finRange l)
-    simp [List.any_eq_false] at this
-    obtain ⟨i,e,hp,eq⟩ := this
-    exact False.elim (hl (i,e) hp eq)
-  | some l =>
-    refine ⟨l,rfl,?_⟩
-    simpa [List.any_eq_false] using List.find?_some eq
-
 /-- On an ordered input with correct cached values, the Core query program always returns
 an envy-free allocation and a residue satisfying the same input conditions. -/
 public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -79,7 +58,6 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
     (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs) :
     ∃ r, Value[a, run agent cache cs] = some r ∧ IsAllocation a agent cs r := by
   let agents := List.finRange n
-  let players := agents.erase agent
   let hn := Nat.zero_lt_of_lt agent.isLt
   generalize hd : Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn] = division
   have eq := EqualPieces.pieces_equalPiecesWithCache a agent agents (List.mem_finRange agent) cache cs n hn
@@ -93,73 +71,18 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
   have rows l i (_ : i ∈ (Finset.univ : Finset (Fin n))) := EqualPieces.cacheCorrect_equalPiecesWithCache
     a agent agents cache cs n hn i (List.mem_finRange i) (cached i) l
   simp only [hd] at rows
-  have nd := (List.nodup_finRange n).erase agent
-  have mem {i} : i ∈ players ↔ i ≠ agent := by
-    simp [players,agents,(List.nodup_finRange n).erase_eq_filter]
-  have len : players.length = n - 1 := by simp [players,agents,List.length_erase_of_mem (List.mem_finRange agent)]
-  have room : players.length < (Finset.univ : Finset (Fin n)).card := by simpa [len] using Nat.sub_lt hn Nat.one_pos
-  have input := CallInput.root players nd (fun i _ ↦ Finset.mem_univ i) partition.ordered rows Finset.univ room.le
-  obtain ⟨r,he,contract⟩ := SubCore.Recursive.run_spec input
-  have rootEq : Value[a, root Finset.univ players division.2 division.1 Finset.univ] = some r := he
-  obtain ⟨l,_,hl⟩ := root_exists_unallocated a _ _ _ _ _ nd room rootEq
-  obtain ⟨label,hlabel,free⟩ := freeLabel_spec ⟨l,hl⟩
-  let result := finish agent label division.1 r
-  refine ⟨result,?_,?_⟩
-  · simp only [run, Prog.eval_bind, Prog.eval_pure]
-    change assign agent _ Value[a,root Finset.univ players
-      (Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn]).2
-      (Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn]).1 Finset.univ] = some result
-    rw [hd,rootEq]
-    simp [assign,hlabel,result]
-  have cutter : result.award agent = ⟨label,0⟩ := by simp [result,finish]
-  have other (i) (hi : i ≠ agent) : (i,result.award i) ∈ r.awards := by
-    obtain ⟨e,he⟩ := awards_on contract.awards nd (mem.mpr hi)
-    simpa [result,finish,hi,he] using lookup_mem he
-  have inj : Function.Injective fun i ↦ (result.award i).label := by
-    intro i j hij
-    by_cases hi : i = agent
-    · subst i
-      by_contra hj
-      exact free _ (other j (Ne.symm hj)) (by simpa [cutter] using hij.symm)
-    · by_cases hj : j = agent
-      · subst j
-        exact False.elim (free _ (other i hi) (by simpa [cutter] using hij))
-      · exact congrArg Prod.fst (List.inj_on_of_nodup_map contract.awards.distinct (other i hi) (other j hj) hij)
-  have whole (l) : carrier (r.history.suffix ⟨l,0⟩) = carrier (division.1 l) := by
-    simpa using (History.orderedKeys_root division.2 division.1).carrier_suffix_run
-      (History.isMargin_root division.2 division.1 l) he
-  have cutterWhole : result.allocation.alloc agent = carrier (division.1 (result.award agent).label) := by
-    change carrier (r.history.suffix (result.award agent)) = _
-    rw [cutter]
-    exact whole _
-  have inside i := contract.valid.physical.suffix_subset (result.award i)
-  have all (l) : carrier ((r.history.gaps l).flatMap Gap.components) = carrier (division.1 l) := by
-    have h := List.filter_eq_self.mpr fun g hg ↦ decide_eq_true ((contract.valid.keys l).left_le hg)
-    simpa [History.suffix,h] using whole l
-  have onto := Finite.surjective_of_injective inj
-  refine ⟨?_,partition,value,⟨inj,onto⟩,inside,cutterWhole,?_,result.disjoint_shares contract.valid partition inj,
-    result.disjoint_residue contract.valid partition inj,result.covers partition all onto,
-    result.ordered_residue contract.valid partition inj,result.cacheCorrect_residue contract.valid.physical⟩
-  · apply ef_of_whole a agent result.allocation (fun l ↦ carrier (division.1 l))
-      (fun i ↦ (result.award i).label) cutterWhole (fun l ↦ (value l).trans (value _).symm) inside
-    · exact fun i hi j hj ↦ contract.physical_envyFree (p := (i,result.award i)) (q := (j,result.award j)) 
-        input.observed (other i hi) (other j hj)
-    · intro i hi
-      rw [cutter]
-      have hm : (⟨label,0⟩ : Entry _) ∈ (Finset.univ : Finset (Fin n)).sort.map (fun k ↦ ⟨k,0⟩) :=
-        List.mem_map.mpr ⟨label,by simp,rfl⟩
-      change ((a.valFuns i).val : Measure UnitI).real (carrier (division.1 label)) ≤
-        ((a.valFuns i).val : Measure UnitI).real (carrier (r.history.suffix (result.award i)))
-      simpa only [suffix_root_whole] using
-        contract.physical_unallocated (p := (i,result.award i)) input (other i hi) hm free
-  · intro hn'
-    have ne : players ≠ [] := by intro h; rw [h] at len; simp at len; omega
-    obtain ⟨⟨i,e⟩,hp,_,hw⟩ := root_hasWhole a _ _ _ _ _ nd ne rootEq
-    have hi := mem.mp (contract.awards.participants.mem_iff.mp (List.mem_map_of_mem (f := Prod.fst) hp))
-    have lookup := lookup_of_mem (contract.awards.participants.nodup_iff.mpr nd) hp
-    have award : result.award i = e := by simp [result,finish,hi,lookup]
-    refine ⟨i, hi, ?_⟩
-    change carrier (r.history.suffix (result.award i)) = carrier (division.1 (result.award i).label)
-    simpa only [award] using hw
+  obtain ⟨r, hr, h⟩ := offer_spec a agent division.2 division.1 partition.ordered (fun l i ↦ rows l i (by simp))
+    (fun l j ↦ (value l).trans (value j).symm)
+  refine ⟨r, ?_, ?_⟩
+  · simp only [run, Prog.eval_bind]
+    dsimp [agents] at hd
+    rw [hd]
+    exact hr
+  have part := h.input.symm ▸ partition
+  have valid := h.input.symm ▸ h.valid
+  exact ⟨h.envyFree, part, h.input.symm ▸ value, h.labels, fun i ↦ valid.physical.suffix_subset (r.award i),
+    h.input.symm ▸ h.cutterWhole, h.input.symm ▸ h.otherWhole, r.disjoint_shares valid part h.labels.1,
+    r.disjoint_residue valid part h.labels.1, r.covers part (h.input.symm ▸ h.coversLabel) h.labels.2,
+    r.ordered_residue valid part h.labels.1, r.cacheCorrect_residue valid.physical⟩
 
 end EnvyFreeCake.Core

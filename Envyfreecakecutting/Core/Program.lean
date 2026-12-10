@@ -55,12 +55,18 @@ private def assign (agent : Fin n) (pieces : Fin n → List Component)
     | none => none
     | some label => some (finish agent label pieces r)
 
+/-- Offer the supplied pieces to the other agents through SubCore and give the unused label
+to the cutter. The caller supplies the cached values for these particular pieces. -/
+public noncomputable def offer (agent : Fin n) (cache : Fin n → Component → ℝ)
+    (pieces : Fin n → List Component) : Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+  let answer ← SubCore.Recursive.root Finset.univ ((List.finRange n).erase agent) cache pieces Finset.univ
+  return assign agent pieces answer
+
 /-- Run Core with a designated cutter, an ordered residue, and its stored interval values. -/
 public noncomputable def run (agent : Fin n) (cache : Fin n → Component → ℝ) (cs : List Component) :
     Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
   let (pieces, updated) ← EqualPieces.equalPiecesWithCache agent (List.finRange n) cache cs n
     (Nat.zero_lt_of_lt agent.isLt)
-  let answer ← SubCore.Recursive.root Finset.univ ((List.finRange n).erase agent) updated pieces Finset.univ
-  return assign agent pieces answer
+  offer agent updated pieces
 
 end EnvyFreeCake.Core
