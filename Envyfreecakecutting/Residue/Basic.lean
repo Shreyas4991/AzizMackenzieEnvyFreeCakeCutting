@@ -40,6 +40,12 @@ public def carrier (cs : List Component) : Set UnitI :=
 @[simp] public theorem carrier_cons (c : Component) (cs : List Component) :
     carrier (c :: cs) = c.carrier ∪ carrier cs := by rfl
 
+public theorem carrier_append (cs ds : List Component) :
+    carrier (cs ++ ds) = carrier cs ∪ carrier ds := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih => simp [ih, union_assoc]
+
 public theorem Component.measurableSet_carrier (c : Component) : MeasurableSet c.carrier := by
   unfold Component.carrier
   split <;> measurability
@@ -154,12 +160,6 @@ public theorem carrier_prefix_subset {cs} (k : PrefixCut cs) : carrier k.prefix 
 
 public theorem carrier_suffix_subset {cs} (k : PrefixCut cs) : carrier k.suffix ⊆ carrier cs :=
   k.carrier_prefix_union_suffix ▸ subset_union_right
-
-private theorem carrier_append (cs ds : List Component) :
-    carrier (cs ++ ds) = carrier cs ∪ carrier ds := by
-  induction cs with
-  | nil => simp
-  | cons c cs ih => simp [ih, union_assoc]
 
 /-- Subdivision preserves order, including across the boundary between the two outputs. -/
 public theorem ordered_append {cs} (k : PrefixCut cs) (hs : Ordered cs) :
