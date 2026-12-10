@@ -82,6 +82,19 @@ private theorem Gap.Chain.valid_gap {lo hi : ℚ} {gaps : List Gap} (chain : Gap
   | nil => simp at hg
   | cons h _ ih => exact (List.mem_cons.mp hg).elim (fun he ↦ he ▸ h) ih
 
+private theorem Gap.Chain.right_le_end {lo hi : ℚ} {gs : List Gap} (chain : Gap.Chain lo gs hi) :
+    ∀ g ∈ gs, g.right ≤ hi := by
+  induction chain with
+  | nil => simp
+  | @cons g gs hi hg tail ih =>
+    intro d hd
+    rcases List.mem_cons.mp hd with rfl | hd
+    · rcases tail.start_or_end with hh | hh
+      · obtain ⟨t, ht, he⟩ := List.mem_map.mp hh
+        exact he ▸ ((tail.valid_gap ht).le.trans (ih _ ht))
+      · exact hh.le
+    · exact ih _ hd
+
 private theorem Gap.Chain.refine {lo hi : ℚ} {gaps : List Gap} (chain : Gap.Chain lo gaps hi)
     (d : Gap) (left right : List Residue.Component) {pos : ℚ} (hl : d.left < pos) (hr : pos < d.right)
     (unique : ∀ g ∈ gaps, g.left = d.left → g = d) :

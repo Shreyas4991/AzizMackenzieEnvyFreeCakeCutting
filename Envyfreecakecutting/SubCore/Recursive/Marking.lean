@@ -38,6 +38,22 @@ public theorem atDepth_atDepth {d n : ℕ} {x : SymbolicValue}
 variable {α ι : Type} [DecidableEq α] [DecidableEq ι]
 variable {a : AllocInstance α UnitI} {observers : Finset α}
 
+/-- The order key of a newly inserted mark differs from every saved margin at launch. -/
+public theorem History.OrderedKeys.mark_fresh {hist next : History α ι} (keys : hist.OrderedKeys)
+    {agent : α} {margin e : Entry ι} {b : SymbolicValue}
+    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) : ¬ hist.IsMargin e := by
+  simp only [History.mark] at h
+  split at h
+  · simp at h
+  · rename_i gap hg
+    have hm := List.mem_of_find?_eq_some hg
+    have hgap := (keys _).valid_gap hm
+    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    intro he
+    obtain ⟨d, hd, he⟩ := List.mem_map.mp he
+    rcases (keys _).outside_gap hm hd with h | h <;> dsimp at he <;> linarith
+
 /-- A mark made by another agent or on another label simply pads the value of a saved margin. -/
 public theorem History.OrderedKeys.mark_other {hist next : History α ι} (keys : hist.OrderedKeys)
     {agent i : α} {margin e old : Entry ι} {b : SymbolicValue} (ho : hist.IsMargin old)
@@ -64,25 +80,13 @@ private theorem terminal_mark {hist next : History α ι} (keys : hist.OrderedKe
     {agent : α} {margin e : Entry ι} {b : SymbolicValue}
     (h : Value[a, hist.mark agent observers margin b] = some (next, e)) (l : ι) (i : α) :
     ∃ q, next.value ⟨l, 1⟩ i = (hist.value ⟨l, 1⟩ i).extend q := by
-  have right_le {lo hi : ℚ} {gs : List Gap} (c : Gap.Chain lo gs hi) :
-      ∀ g ∈ gs, g.right ≤ hi := by
-    induction c with
-    | nil => simp
-    | @cons g gs hi hg tail ih =>
-      intro d hd
-      rcases List.mem_cons.mp hd with rfl | hd
-      · rcases tail.start_or_end with hh | hh
-        · obtain ⟨t, ht, he⟩ := List.mem_map.mp hh
-          exact he ▸ ((tail.valid_gap ht).le.trans (ih _ ht))
-        · exact hh.le
-      · exact ih _ hd
   simp only [History.mark] at h
   split at h
   · simp at h
   · rename_i gap hg
     have hm := List.mem_of_find?_eq_some hg
     have hv := (keys _).valid_gap hm
-    have hmax := right_le (keys _) gap hm
+    have hmax := (keys _).right_le_end gap hm
     simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have hne : (⟨l, 1⟩ : Entry ι) ≠ ⟨margin.label, (gap.left + gap.right) / 2⟩ := by
@@ -113,25 +117,5 @@ private theorem Eligible.mark {hist next : History α ι} (keys : hist.OrderedKe
   · rw [hq, hd, atDepth_succ old.fits]
     exact SymbolicValue.extend_lt_extend (old.terminalDepth.trans (length_atDepth old.fits).symm)
       old.positive _ _
-
-/-- Every marking task terminates successfully, including in the case of tied
-physical values. Skipping an under-valued piece consumes no witness. -/
-private theorem markStage_exists {hist : History α ι} (keys : hist.OrderedKeys)
-    (b : α → SymbolicValue) (tasks : List (α × Entry ι)) (ok : ∀ p ∈ tasks, Eligible hist b p) :
-    ∃ next marks, Value[a, markStage observers b tasks hist] = some (next, marks) := by
-  induction tasks generalizing hist with
-  | nil => exact ⟨hist, [], by simp [markStage]⟩
-  | cons p tail ih =>
-    obtain ⟨agent, margin⟩ := p
-    have first := ok (agent, margin) (by simp)
-    rw [markStage]
-    split
-    · exact ih keys (fun p hp ↦ ok p (by simp [hp]))
-    · rename_i hle
-      obtain ⟨next, e, he⟩ := keys.mark_exists a agent observers margin _ first.margin
-        (of_decide_eq_true hle) first.positive
-      obtain ⟨final, marks, hh⟩ := ih (keys.mark a agent observers he).1
-        (fun p hp ↦ (ok p (by simp [hp])).mark keys he)
-      exact ⟨final, (agent, e) :: marks, by simp [he, hh]⟩
 
 end EnvyFreeCake.SubCore.Recursive

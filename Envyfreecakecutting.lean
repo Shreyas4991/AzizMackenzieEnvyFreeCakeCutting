@@ -5,5 +5,5 @@ public import Envyfreecakecutting.Residue.Cache
 public import Envyfreecakecutting.EqualPieces.Verification
 public import Envyfreecakecutting.SubCore.TwoAgent.Verification
 public import Envyfreecakecutting.SubCore.Recursive.Complexity
-public import Envyfreecakecutting.SubCore.Recursive.Root
+public import Envyfreecakecutting.SubCore.Recursive.Correctness
 public import Envyfreecakecutting.SubCore.Recursive.Promotion

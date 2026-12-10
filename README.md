@@ -18,7 +18,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Equal division | [equalPieces and equalPiecesFromScratch](Envyfreecakecutting/EqualPieces/Program.lean) | [Verification](Envyfreecakecutting/EqualPieces/Verification.lean) |
 | One-agent SubCore | [oneAgent](Envyfreecakecutting/SubCore/Program.lean) | [Verification](Envyfreecakecutting/SubCore/Verification.lean) |
 | Two-agent root SubCore | [run](Envyfreecakecutting/SubCore/TwoAgent/Program.lean) | [Verification](Envyfreecakecutting/SubCore/TwoAgent/Verification.lean) |
-| Recursive SubCore | [root and run](Envyfreecakecutting/SubCore/Recursive/Program.lean) | [Awards](Envyfreecakecutting/SubCore/Recursive/Awards.lean), [Physical](Envyfreecakecutting/SubCore/Recursive/Physical.lean), [Complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) |
+| Recursive SubCore | [root and run](Envyfreecakecutting/SubCore/Recursive/Program.lean) | [Correctness](Envyfreecakecutting/SubCore/Recursive/Correctness.lean), [Physical preferences](Envyfreecakecutting/SubCore/Recursive/Call.lean), [Complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) |
 
 ## Target theorem
 
@@ -53,11 +53,13 @@ disjointness is a separate obligation, including at the endpoints.
    cache without queries. Its selected suffix meets every attainable physical or symbolic benchmark.
    Inherited rational coordinates resolve physical ties, then the least label resolves a remaining tie.
    The recursive program retains all suffix keys and cached interval values through child calls.
-   It has a componentwise query bound. Every successful call assigns distinct labels to its
-   participants and awards a whole available suffix. The finite injection argument for winner
-   promotion is in [Promotion](Envyfreecakecutting/SubCore/Recursive/Promotion.lean). The remaining
-   proof must show that valid root calls always succeed and that all contested awards meet their
-   benchmarks and satisfy the two preference clauses of neatness.
+   [Recursive correctness](Envyfreecakecutting/SubCore/Recursive/Correctness.lean) proves that
+   SubCore succeeds with feasible inherited benchmarks. At the root, distinct observed agents
+   and enough labels suffice when the input pieces are ordered and their cached values are correct.
+   Each participant meets its benchmark and weakly prefers its award both to every other award
+   and to every unallocated input piece. A nonempty call awards a whole available suffix.
+   [Query complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) bounds the
+   evaluations and marks of the same program.
    Derive Core's envy-freeness, whole shares, residue invariant and recurrence for primitive
    queries. Use repeated Core and ConnectedPieces to prove the two partial-allocation theorems
    with the published `n³ (n²)ⁿ` bound.
