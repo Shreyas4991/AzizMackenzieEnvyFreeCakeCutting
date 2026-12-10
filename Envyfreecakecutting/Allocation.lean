@@ -28,6 +28,12 @@ public def union (A B : Alloc α X) : Alloc α X where
 
 @[simp] public theorem alloc_union (i : α) : (union A B).alloc i = A.alloc i ∪ B.alloc i := by rfl
 
+/-- An agent's shares from two disjoint awards have additive value in any finite measure. -/
+public theorem measureReal_alloc_union (μ : Measure X) [IsFiniteMeasure μ] {i : α}
+    (h : Disjoint (A.alloc i) (B.alloc i)) :
+    μ.real ((union A B).alloc i) = μ.real (A.alloc i) + μ.real (B.alloc i) := by
+  rw [alloc_union, measureReal_union h (B.allocMeasurable i)]
+
 /-- Each point of the input lies in exactly one share or in the residue. -/
 public structure Partitions (A : Alloc α X) (residue cake : Set X) : Prop where
   disjoint : Pairwise fun i j ↦ Disjoint (A.alloc i) (A.alloc j)
@@ -71,8 +77,7 @@ public theorem efAgents_union {i j : α} (hA : EFAgents ⟨A, v⟩ i j) (hB : EF
     (hi : Disjoint (A.alloc i) (B.alloc i)) (hj : Disjoint (A.alloc j) (B.alloc j)) :
     EFAgents ⟨union A B, v⟩ i j := by
   apply efAgents_iff_measureReal.mpr
-  rw [alloc_union, alloc_union, measureReal_union hj (B.allocMeasurable j),
-    measureReal_union hi (B.allocMeasurable i)]
+  rw [measureReal_alloc_union _ hj, measureReal_alloc_union _ hi]
   exact add_le_add (efAgents_iff_measureReal.mp hA) (efAgents_iff_measureReal.mp hB)
 
 /-- Envy-freeness is preserved when the two shares of each agent are disjoint. -/

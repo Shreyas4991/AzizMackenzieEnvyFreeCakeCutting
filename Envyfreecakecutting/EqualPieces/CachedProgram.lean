@@ -22,12 +22,15 @@ open Algolean.Algorithms Residue
 
 variable {α : Type} [DecidableEq α]
 
+/-- Cut the next equal share using the chosen division by length or by cached value. -/
 private noncomputable def nextCut (agent : α) (byLength : Bool) (share : ℝ)
-    (cs : List Component) (row : Component → ℝ) : Prog (RobertsonWebbQuery α) (PrefixCut cs) :=
+    (cs : List Component) (row : Component → ℝ) (useLength : α → Bool := fun _ ↦ false) :
+    Prog (RobertsonWebbQuery α) (PrefixCut cs) :=
   match byLength with
   | true => pure (lengthCut cs share)
-  | false => splitPrefix agent row cs share
+  | false => splitPrefix agent row cs share useLength
 
+/-- Make the remaining cuts and refresh every observer’s cache at each split. -/
 private noncomputable def divideWithCache (agent : α) (observers : List α) (byLength : Bool)
     (share : ℝ) (k : ℕ) (cs : List Component) (cache : α → Component → ℝ) :
     Prog (RobertsonWebbQuery α) ((Fin (k + 1) → List Component) × (α → Component → ℝ)) :=

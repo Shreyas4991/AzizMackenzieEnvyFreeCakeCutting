@@ -41,12 +41,13 @@ public structure TrimResult (α : Type) (gap : List Component) where
 /-- Place a physical boundary in the gap so that the retained suffix has value `target`,
 including the value `lower` beyond the gap. Prefer the upper endpoint when both qualify. -/
 public noncomputable def trimGap (agent : α) (agents : Finset α) (cache : α → Component → ℝ)
-    (gap : List Component) (lower target : ℝ) : Prog (RobertsonWebbQuery α) (TrimResult α gap) := do
+    (gap : List Component) (lower target : ℝ) (useLength : α → Bool := fun _ ↦ false) :
+    Prog (RobertsonWebbQuery α) (TrimResult α gap) := do
   let upper := (gap.map (cache agent)).sum + lower
   if upper = target then return ⟨.start, cache⟩
   if lower = target then return ⟨.finish gap, cache⟩
-  let cut ← splitPrefix agent (cache agent) gap (upper - target)
-  let rows ← cut.refreshRows agents.toList cache
+  let cut ← splitPrefix agent (cache agent) gap (upper - target) useLength
+  let rows ← cut.refreshRows agents.toList cache useLength
   return ⟨cut, rows⟩
 
 /-- Values of an old entry after recording a new mark. -/
@@ -60,9 +61,9 @@ public structure Mark (α : Type) (gap : List Component) extends TrimResult α g
 /-- Insert a mark between consecutive entries. The caller finds the gap by comparing the
 marker's target with the recorded values. The empty and whole entries participate in this scan. -/
 public noncomputable def placeTrim (agent : α) (agents : Finset α) (cache : α → Component → ℝ)
-    (gap : List Component) (lower upper : α → SymbolicValue) (target : SymbolicValue) :
-    Prog (RobertsonWebbQuery α) (Mark α gap) := do
-  let result ← trimGap agent agents cache gap (ofLex (lower agent)).1 (ofLex target).1
+    (gap : List Component) (lower upper : α → SymbolicValue) (target : SymbolicValue)
+    (useLength : α → Bool := fun _ ↦ false) : Prog (RobertsonWebbQuery α) (Mark α gap) := do
+  let result ← trimGap agent agents cache gap (ofLex (lower agent)).1 (ofLex target).1 useLength
   let value i :=
     if i = agent then target.extend 0
     else

@@ -35,6 +35,14 @@ public def Result.allocation (r : Result n) : Alloc (Fin n) UnitI where
   alloc i := carrier (r.history.suffix (r.award i))
   allocMeasurable _ := measurableSet_carrier _
 
+/-- The value recorded by `agent` for the award to `owner`, omitting tie-breaking coordinates. -/
+public def Result.awardValue (r : Result n) (agent owner : Fin n) : ℝ :=
+  (ofLex (r.history.value (r.award owner) agent)).1
+
+/-- How much more `agent` values their own award than the award to `other` in this round. -/
+public noncomputable def Result.bonus (r : Result n) (agent other : Fin n) : ℝ :=
+  r.awardValue agent agent - r.awardValue agent other
+
 private def trimmings (r : Result n) (i : Fin n) : List Component :=
   ((r.history.gaps (r.award i).label).filter fun gap ↦
     gap.left < (r.award i).position).flatMap Gap.components
@@ -64,9 +72,10 @@ private def assign (agent : Fin n) (pieces : Fin n → List Component)
 /-- Offer the supplied pieces to the other agents through SubCore and give the unused label
 to the cutter. The caller supplies the cached values for these particular pieces. -/
 public noncomputable def offer (agent : Fin n) (cache : Fin n → Component → ℝ)
-    (pieces : Fin n → List Component) : Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+    (pieces : Fin n → List Component) (useLength : Fin n → Bool := fun _ ↦ false) :
+    Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
   let answer ← SubCore.Recursive.root Finset.univ ((List.finRange n).erase agent)
-      cache pieces Finset.univ
+      cache pieces Finset.univ useLength
   return assign agent pieces answer
 
 /-- Run Core with a designated cutter, an ordered residue, and its stored interval values. -/

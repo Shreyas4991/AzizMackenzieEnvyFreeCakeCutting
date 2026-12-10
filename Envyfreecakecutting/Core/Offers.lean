@@ -36,6 +36,8 @@ public structure IsOffer (cache : Fin n → Component → ℝ) (pieces : Fin n �
     (r : Result n) : Prop where
   input : r.pieces = pieces
   valid : r.history.Valid a Finset.univ pieces
+  awardValue_eq : ∀ i j, r.awardValue i j =
+    ((a.valFuns i).val : Measure UnitI).real (r.allocation.alloc j)
   envyFree : EF ⟨r.allocation, a.valFuns⟩
   labels : Function.Bijective fun i ↦ (r.award i).label
   cutterWhole : r.allocation.alloc agent = carrier (pieces (r.award agent).label)
@@ -117,8 +119,16 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
     simpa [History.suffix,h] using whole l
   have onto := Finite.surjective_of_injective inj
   have cells := cells_root ordered (fun l i _ ↦ cached l i) rootEq
-  refine ⟨rfl, contract.valid, ?_, ⟨inj, onto⟩, cutterWhole, ?_, all, cells.1, fun i ↦
+  refine ⟨rfl, contract.valid, ?_, ?_, ⟨inj, onto⟩, cutterWhole, ?_, all, cells.1, fun i ↦
     cells.2 i (by simp)⟩
+  · intro i j
+    apply contract.valid.valued.physical_suffix contract.valid.keys contract.valid.disjoint
+      (agent := i) (ha := Finset.mem_univ i)
+    by_cases hj : j = agent
+    · subst j
+      rw [cutter]
+      exact (History.isMargin_root cache pieces label).run he
+    · exact contract.preferences.saved _ (other j hj)
   · apply ef_of_whole a agent result.allocation (fun l ↦ carrier (pieces l))
       (fun i ↦ (result.award i).label) cutterWhole (fun l ↦ equal l _) inside
     · exact fun i hi j hj ↦ contract.physical_envyFree (p := (i,result.award i)) (q :=

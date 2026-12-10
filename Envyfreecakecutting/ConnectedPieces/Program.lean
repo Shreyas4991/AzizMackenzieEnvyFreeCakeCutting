@@ -46,21 +46,23 @@ private noncomputable def cachedMass (byLength : Bool) (row : Component → ℝ)
     (g : List Component) : ℝ :=
   if byLength then physicalLength g else (g.map row).sum
 
+/-- Scan the free gaps for the next candidate until all requested candidates have been cut. -/
 private noncomputable def collect {n : ℕ} (agent : Fin n) (byLength : Bool) (target : ℝ)
-    (k : ℕ) (gs : List (List Component)) (cache : Fin n → Component → ℝ) :
+    (k : ℕ) (gs : List (List Component)) (cache : Fin n → Component → ℝ)
+    (useLength : Fin n → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery (Fin n)) (Option (Selection gs k × (Fin n → Component → ℝ))) :=
   match k, gs with
   | 0, gs => pure (some (.done gs, cache))
   | _ + 1, [] => pure none
   | k + 1, g :: gs => do
     if target ≤ cachedMass byLength (cache agent) g then
-      let cut ← EqualPieces.nextCut agent byLength target g (cache agent)
-      let rows ← cut.refreshRows (List.finRange n) cache
-      return match ← collect agent byLength target k (cut.suffix :: gs) rows with
+      let cut ← EqualPieces.nextCut agent byLength target g (cache agent) useLength
+      let rows ← cut.refreshRows (List.finRange n) cache useLength
+      return match ← collect agent byLength target k (cut.suffix :: gs) rows useLength with
         | none => none
         | some (s, final) => some (.take cut s, final)
     else
-      return match ← collect agent byLength target (k + 1) gs cache with
+      return match ← collect agent byLength target (k + 1) gs cache useLength with
         | none => none
         | some (s, final) => some (.skip g s, final)
 termination_by (k, gs.length)

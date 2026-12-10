@@ -40,19 +40,20 @@ public def reserved (awards : List (α × Entry ι)) (e : Entry ι) : Bool :=
 /-- All eligible agent–piece pairs in a contested round. Targets are stored before
 the first trim and extended to the current depth at each subsequent trim. -/
 private noncomputable def markStage (observers : Finset α) (target : α → SymbolicValue)
-    (tasks : List (α × Entry ι)) (history : History α ι) :
+    (tasks : List (α × Entry ι)) (history : History α ι)
+    (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (Option (History α ι × List (α × Entry ι))) :=
   match tasks with
   | [] => pure (some ⟨history, []⟩)
   | (agent, margin) :: rest => do
     let b := atDepth history.depth (target agent)
     match decide (b ≤ history.value margin agent) with
-    | false => markStage observers target rest history
+    | false => markStage observers target rest history useLength
     | true =>
-      match ← history.mark agent observers margin b with
+      match ← history.mark agent observers margin b useLength with
       | none => return none
       | some (next, e) =>
-        match ← markStage observers target rest next with
+        match ← markStage observers target rest next useLength with
         | none => return none
         | some (final, marks) => return some (final, (agent, e) :: marks)
 
@@ -65,6 +66,7 @@ private theorem mem_of_rightmost {marks : List (α × Entry ι)} {margin : Entry
     (h : rightmost marks margin = some p) : p ∈ marks :=
   List.mem_of_mem_filter (List.argmax_mem (by exact h))
 
+/-- A recursive call allocates the supplied pieces among a strictly smaller group. -/
 private abbrev SmallerCalls (α ι : Type) (n : ℕ) :=
   (group : List α) → group.length < n → List (Entry ι) → (α → SymbolicValue) → History α ι →
     Prog (RobertsonWebbQuery α) (Option (Result α ι))
@@ -119,10 +121,11 @@ private noncomputable def grow (players : List α) (contested : List (Entry ι))
 termination_by outsiders.length
 decreasing_by simp [hs, List.length_erase_of_mem hm]
 
+/-- Mark the contested pieces and run smaller calls to settle the competing claims. -/
 private noncomputable def contest (observers : Finset α) (players : List α)
     (available : List (Entry ι))
     (benchmark : α → SymbolicValue) (prev : Result α ι)
-    (child : SmallerCalls α ι players.length) :
+    (child : SmallerCalls α ι players.length) (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (Option (Result α ι)) := do
   let history := prev.history.record prev.awards
   let contested := available.filter (reserved prev.awards)
@@ -133,7 +136,8 @@ private noncomputable def contest (observers : Finset α) (players : List α)
     match outside agent with
     | none => b
     | some e => max b (history.value e agent)
-  match ← markStage observers target (players.flatMap fun i ↦ contested.map (i, ·)) history with
+  match ← markStage observers target (players.flatMap fun i ↦ contested.map (i, ·)) history
+      useLength with
   | none => return none
   | some (next, marks) =>
     let leaders := contested.filterMap (rightmost marks)
@@ -147,7 +151,8 @@ is invoked only by a contested round. -/
 private noncomputable def insertAgents (observers : Finset α) (available : List (Entry ι))
     (benchmark : α → SymbolicValue) (favorite : α → Option (Entry ι))
     {n : ℕ} (child : SmallerCalls α ι n)
-    (holders todo : List α) (hn : holders.length + todo.length ≤ n) (prev : Result α ι) :
+    (holders todo : List α) (hn : holders.length + todo.length ≤ n) (prev : Result α ι)
+    (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (Option (Result α ι)) :=
   match todo with
   | [] => pure (some prev)
@@ -162,31 +167,34 @@ private noncomputable def insertAgents (observers : Finset α) (available : List
       match reserved prev.awards e with
       | false =>
         insertAgents observers available benchmark favorite child players rest bound
-          { prev with awards := prev.awards ++ [(agent, e)] }
+          { prev with awards := prev.awards ++ [(agent, e)] } useLength
       | true =>
         match ← contest observers players available benchmark prev (fun group h ↦
-          child group (by omega)) with
+          child group (by omega)) useLength with
         | none => return none
         | some next =>
           insertAgents observers available benchmark favorite child players rest bound next
+            useLength
 
 /-- A SubCore call at inherited margins and numerical benchmarks. An inconsistent
 history or an unavailable required witness is reported by `none`. -/
 public noncomputable def run (observers : Finset α) (players : List α) (available : List (Entry ι))
-    (benchmark : α → SymbolicValue) (history : History α ι) :
+    (benchmark : α → SymbolicValue) (history : History α ι)
+    (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (Option (Result α ι)) := do
   insertAgents (n := players.length) observers available benchmark (fun i ↦
     history.favorite i available)
-    (fun group _ margins targets next ↦ run observers group margins targets next)
-    [] players (by simp) ⟨history, []⟩
+    (fun group _ margins targets next ↦ run observers group margins targets next useLength)
+    [] players (by simp) ⟨history, []⟩ useLength
 termination_by players.length
 
 /-- Start SubCore on a fresh history. The supplied list fixes agent order, and the
 linear order on labels resolves favorite ties. The cache includes the surrounding agents. -/
 public noncomputable def root [LinearOrder ι] (observers : Finset α) (players : List α)
-    (cache : α → Component → ℝ) (pieces : ι → List Component) (available : Finset ι) :
+    (cache : α → Component → ℝ) (pieces : ι → List Component) (available : Finset ι)
+    (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (Option (Result α ι)) := do
   run observers players (available.sort.map fun l ↦ ⟨l, 0⟩) (fun _ ↦ toLex (0, [0]))
-    (.root cache pieces)
+    (.root cache pieces) useLength
 
 end EnvyFreeCake.SubCore.Recursive

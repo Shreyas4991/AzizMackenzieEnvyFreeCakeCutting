@@ -10,6 +10,7 @@ import all Envyfreecakecutting.ConnectedPieces.Round.Program
 import all Envyfreecakecutting.ConnectedPieces.Round.Decision
 import all Envyfreecakecutting.ConnectedPieces.Round.Layout
 import all Envyfreecakecutting.ConnectedPieces.Round.Length
+import all Envyfreecakecutting.ConnectedPieces.Round.LengthExecution
 import all Envyfreecakecutting.ConnectedPieces.Round.Ownership
 import all Envyfreecakecutting.ConnectedPieces.Round.Geometry
 import all Envyfreecakecutting.ConnectedPieces.Verification
@@ -195,7 +196,7 @@ public theorem run_spec (h : b.Valid (effectiveProfile a totals) (effectiveTotal
     ∃ next, Value[a, run agent totals b] = some next ∧
       next.Valid (effectiveProfile a totals) (effectiveTotal ∘ totals) ∧
       (next.held agent).isSome ∧ ∀ i, (b.held i).isSome → (next.held i).isSome := by
-  rw [run, eval_lengthReduction]
+  rw [eval_run_effective, run_effectiveTotal]
   exact step_spec _ agent _ h free (fun i ↦ (effective_recorded a totals recorded i).1)
     (fun i ↦ (effective_recorded a totals recorded i).2)
 

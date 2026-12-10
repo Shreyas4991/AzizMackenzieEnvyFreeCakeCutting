@@ -41,8 +41,11 @@ public noncomputable def State.start (totals : Fin n → ℝ) : State n :=
 
 namespace Round
 
-private noncomputable def prepare (agent : Fin n) (b : State n) (total : ℝ) :=
+/-- Cut one candidate per agent from the free gaps in the current layout. -/
+private noncomputable def prepare (agent : Fin n) (b : State n) (total : ℝ)
+    (useLength : Fin n → Bool := fun _ ↦ false) :=
   collect agent (decide (total = 0)) (targetShare n b.layout.cells total) n b.layout.gaps b.cache
+    useLength
 
 private def share (r : Core.Result n) (i : Fin n) := r.history.suffix (r.award i)
 
@@ -62,25 +65,29 @@ private noncomputable def finish (agent : Fin n) (totals : Fin n → ℝ) (b : S
   ⟨Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take)),
     update take b.held (share r), r.history.cache⟩
 
+/-- Offer the candidates through Core and update the holdings and residue after the choices. -/
 private noncomputable def allocate (agent : Fin n) (totals : Fin n → ℝ) (b : State n)
-    (prepared : Option (Selection b.layout.gaps n × (Fin n → Component → ℝ))) :
+    (prepared : Option (Selection b.layout.gaps n × (Fin n → Component → ℝ)))
+    (useLength : Fin n → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery (Fin n)) (Option (State n)) := do
   match prepared with
   | none => return none
   | some (s, rows) =>
-    match ← Core.offer agent rows s.piece with
+    match ← Core.offer agent rows s.piece useLength with
     | none => return none
     | some r => return some (finish agent totals b s r)
 
-private noncomputable def step (agent : Fin n) (totals : Fin n → ℝ) (b : State n) :
+/-- Prepare the candidates and allocate them using the same valuation rule for each agent. -/
+private noncomputable def step (agent : Fin n) (totals : Fin n → ℝ) (b : State n)
+    (useLength : Fin n → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery (Fin n)) (Option (State n)) := do
-  allocate agent totals b (← prepare agent b (totals agent))
+  allocate agent totals b (← prepare agent b (totals agent) useLength) useLength
 
 /-- Run a round using recorded whole-cake values. Length comparisons for zero-total agents
 are answered internally throughout the candidate and SubCore calls. -/
 public noncomputable def run (agent : Fin n) (totals : Fin n → ℝ) (b : State n) :
     Prog (RobertsonWebbQuery (Fin n)) (Option (State n)) :=
-  (step agent (effectiveTotal ∘ totals) b).reduceProg (lengthReduction totals)
+  step agent (effectiveTotal ∘ totals) b (fun i ↦ decide (totals i = 0))
 
 end Round
 end EnvyFreeCake.ConnectedPieces

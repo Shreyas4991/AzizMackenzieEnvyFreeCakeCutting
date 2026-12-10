@@ -47,16 +47,20 @@ public noncomputable def initRows [DecidableEq α] (agents : List α) (cs : List
 
 /-- Cut a left-to-right prefix of the residue with the requested value for `agent`. -/
 public noncomputable def splitPrefix (agent : α) (cache : Component → ℝ) (cs : List Component)
-    (target : ℝ) : Prog (RobertsonWebbQuery α) (PrefixCut cs) :=
+    (target : ℝ) (useLength : α → Bool := fun _ ↦ false) :
+    Prog (RobertsonWebbQuery α) (PrefixCut cs) :=
   match cs with
   | [] => pure .start
   | c :: cs => do
     if target ≤ 0 then return .start
     if target < cache c then
-      let z ← cutWithin agent c.left c.right target
+      let request : Prog (RobertsonWebbQuery α) UnitI := match useLength agent with
+        | true => pure (min (projIcc 0 1 zero_le_one ((c.left : ℝ) + target) : UnitI) c.right)
+        | false => cutWithin agent c.left c.right target
+      let z ← request
       return .split c cs (projIcc c.left c.right c.le z)
     if target = cache c then return .skip c .start
-    let tail ← splitPrefix agent cache cs (target - cache c)
+    let tail ← splitPrefix agent cache cs (target - cache c) useLength
     return .skip c tail
 
 namespace PrefixCut
@@ -64,24 +68,28 @@ namespace PrefixCut
 open Classical in
 /-- Refresh an agent's row after subdivision. Entries outside the two children are retained. -/
 public noncomputable def refreshCache (agent : α) (cache : Component → ℝ) {cs}
-    (cut : PrefixCut cs) :
+    (cut : PrefixCut cs) (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (Component → ℝ) :=
   match cut with
   | .start => pure cache
-  | .skip _ k => k.refreshCache agent cache
+  | .skip _ k => k.refreshCache agent cache useLength
   | .split c _ z => do
-    let left : ℝ ← RobertsonWebbQuery.eval agent c.left z
+    let request : Prog (RobertsonWebbQuery α) ℝ := match useLength agent with
+      | true => pure ((z.val : ℝ) - c.left)
+      | false => RobertsonWebbQuery.eval agent c.left z
+    let left ← request
     return Function.update (Function.update cache (c.drop z) (cache c - left)) (c.take z) left
 
 /-- Refresh the cache rows of the surrounding instance on both children of a cut. -/
 public noncomputable def refreshRows [DecidableEq α] {cs : List Component} (cut : PrefixCut cs)
-    (agents : List α) (cache : α → Component → ℝ) :
+    (agents : List α) (cache : α → Component → ℝ)
+    (useLength : α → Bool := fun _ ↦ false) :
     Prog (RobertsonWebbQuery α) (α → Component → ℝ) :=
   match agents with
   | [] => pure cache
   | agent :: rest => do
-    let row ← cut.refreshCache agent (cache agent)
-    let rows ← refreshRows cut rest cache
+    let row ← cut.refreshCache agent (cache agent) useLength
+    let rows ← refreshRows cut rest cache useLength
     return Function.update rows agent row
 
 end PrefixCut

@@ -83,7 +83,10 @@ disjointness is a separate obligation, including at the endpoints.
    With at least two agents, a cutter who takes `k` turns values the final residue at most at
    `((n - 2) / n)^k` times its initial value, including when other agents cut between those turns.
    [Core shrinkage](Envyfreecakecutting/Core/Sweep/Shrinkage.lean)
-   The next steps are snapshots, extraction, Discrepancy and GoLeft.
+   Core computes each agent's bonus over another agent from the recorded award values.
+   If a bonus from any round covers the final residue in that agent's valuation, the agent
+   dominates the other in the accumulated allocation. [Core bonuses](Envyfreecakecutting/Core/Sweep/Bonus.lean)
+   The next steps are retaining the designated snapshots, extraction, Discrepancy and GoLeft.
    Each routine must account for every allocated or returned piece. Prove the progress statement
    that yields a proper agent subset and bound the queries used to reach it.
 5. **Main and its bound (§4).** Supply verified protocols for the one- through four-agent base

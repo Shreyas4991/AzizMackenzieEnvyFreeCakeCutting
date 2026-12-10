@@ -51,14 +51,17 @@ private noncomputable def lengthCut (cs : List Component) (t : ℝ) : PrefixCut 
 
 variable {α : Type}
 
+/-- A division step cuts one share and returns the cache for the remaining cake. -/
 private abbrev Step (α : Type) := (cs : List Component) → (Component → ℝ) →
   Prog (RobertsonWebbQuery α) (PrefixCut cs × (Component → ℝ))
 
+/-- Cut one share of the requested value and update the cutter’s cache. -/
 private noncomputable def valueStep (agent : α) (share : ℝ) : Step α := fun cs cache ↦ do
   let cut ← splitPrefix agent cache cs share
   let updated ← cut.refreshCache agent cache
   return (cut, updated)
 
+/-- Cut one share by length when the cutter values the entire residue at zero. -/
 private noncomputable def lengthStep (share : ℝ) : Step α := fun cs cache ↦
   pure (lengthCut cs share, cache)
 

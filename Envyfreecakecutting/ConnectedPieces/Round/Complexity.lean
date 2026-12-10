@@ -8,6 +8,7 @@ module
 public import Envyfreecakecutting.ConnectedPieces.Round.Program
 public import Envyfreecakecutting.Core.Complexity
 import all Envyfreecakecutting.ConnectedPieces.Complexity
+import all Envyfreecakecutting.ConnectedPieces.Round.LengthExecution
 import all Envyfreecakecutting.ConnectedPieces.Round.Program
 
 /-!
@@ -42,7 +43,8 @@ public theorem time_run_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : 
       have sub := Core.time_offer_le v agent rows s.piece
       simp only [finishCall, allocate, Prog.time_bind]
       split <;> simpa using sub
-  apply (time_lengthReduction_le a totals _).trans
+  apply (time_run_le_effective a agent totals b).trans
+  rw [run_effectiveTotal]
   change Complexity[v, first >>= finishCall] ≤ _
   rw [Prog.time_bind, Nat.mul_add]
   exact ⟨Nat.add_le_add cut.1 (tail _).1, Nat.add_le_add cut.2 (tail _).2⟩
