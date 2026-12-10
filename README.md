@@ -20,6 +20,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Two-agent root SubCore | [run](Envyfreecakecutting/SubCore/TwoAgent/Program.lean) | [Verification](Envyfreecakecutting/SubCore/TwoAgent/Verification.lean) |
 | Recursive SubCore | [root and run](Envyfreecakecutting/SubCore/Recursive/Program.lean) | [Correctness](Envyfreecakecutting/SubCore/Recursive/Correctness.lean), [Physical preferences](Envyfreecakecutting/SubCore/Recursive/Call.lean), [Complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) |
 | Core | [run](Envyfreecakecutting/Core/Program.lean) | [Verification](Envyfreecakecutting/Core/Verification.lean), [Complexity](Envyfreecakecutting/Core/Complexity.lean) |
+| Core sweep | [iterate and run](Envyfreecakecutting/Core/Sweep/Program.lean) | [Verification](Envyfreecakecutting/Core/Sweep/Verification.lean), [Complexity](Envyfreecakecutting/Core/Sweep/Complexity.lean) |
 
 ## Target theorem
 
@@ -63,8 +64,10 @@ disjointness is a separate obligation, including at the endpoints.
    evaluations and marks of the same program.
    Core gives the unused whole piece to the cutter. Its shares are envy-free and, together
    with the ordered residue, partition the input. The returned cache is correct on that residue
-   for every agent. The query bound includes equal division, cache updates and recursive SubCore. Use repeated Core and ConnectedPieces to prove the two partial-allocation theorems
-   with the published `n³ (n²)ⁿ` bound.
+   for every agent. The query bound includes equal division, cache updates and recursive SubCore.
+   One turn as cutter for each agent gives a proportional, envy-free partial allocation of
+   the whole cake. The sweep counts initial measurements and charges one Core bound per turn.
+   ConnectedPieces and the published `n³ (n²)ⁿ` estimate remain to be formalized.
 4. **Domination and recursion (§§3.2–3.6).** Prove that allocating a residue to a dominated
    group preserves envy-freeness. Formalize snapshots, extraction, Discrepancy and GoLeft.
    Each routine must account for every allocated or returned piece. Prove the progress statement

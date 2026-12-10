@@ -1,6 +1,6 @@
 module
 
-public import Envyfreecakecutting.Basic
+public import Envyfreecakecutting.Allocation
 
 /-!
 # Giving the cutter the last whole piece
@@ -26,10 +26,8 @@ public theorem ef_of_whole {α ι : Type} (a : AllocInstance α UnitI) (agent : 
     (free : ∀ i ≠ agent, ((a.valFuns i).val : Measure UnitI).real (piece (label agent)) ≤
       ((a.valFuns i).val : Measure UnitI).real (allocation.alloc i)) :
     EF ⟨allocation, a.valFuns⟩ := by
+  apply Allocation.ef_iff_measureReal.mpr
   intro i j
-  change (a.valFuns i).val _ ≤ (a.valFuns i).val _
-  rw [← NNReal.coe_le_coe]
-  change ((a.valFuns i).val : Measure UnitI).real _ ≤ ((a.valFuns i).val : Measure UnitI).real _
   by_cases hi : i = agent
   · subst i
     rw [whole]

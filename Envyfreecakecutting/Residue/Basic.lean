@@ -30,6 +30,15 @@ public def Component.carrier (c : Component) : Set UnitI :=
     p ∈ c.carrier ↔ (if c.closedLeft then c.left ≤ p else c.left < p) ∧ p ≤ c.right := by
   cases h : c.closedLeft <;> simp [Component.carrier, h, mem_Icc, mem_Ioc]
 
+/-- The single closed component used when a protocol starts with the whole cake. -/
+public def Component.whole : Component :=
+  ⟨⟨0, le_rfl, zero_le_one⟩, ⟨1, zero_le_one, le_rfl⟩, zero_le_one (α := ℝ), true⟩
+
+@[simp] public theorem Component.carrier_whole : Component.whole.carrier = univ := by
+  ext x
+  simp [Component.whole]
+  exact ⟨x.property.1, x.property.2⟩
+
 /-- The points of all components of a residue. -/
 public def carrier (cs : List Component) : Set UnitI :=
   match cs with
@@ -68,6 +77,8 @@ public theorem Component.measureReal_carrier (c : Component) (v : ValFunction Un
 public def Before (s t : Set UnitI) : Prop := ∀ x ∈ s, ∀ y ∈ t, x < y
 
 public theorem before_iff {s t : Set UnitI} : Before s t ↔ ∀ x ∈ s, ∀ y ∈ t, x < y := by rfl
+
+@[simp] public theorem before_empty (s : Set UnitI) : Before s ∅ := by simp [Before]
 
 public theorem Before.disjoint {s t : Set UnitI} (h : Before s t) : Disjoint s t :=
   Set.disjoint_left.mpr fun x hx hy ↦ (h x hx x hy).false
