@@ -86,7 +86,10 @@ disjointness is a separate obligation, including at the endpoints.
    Core computes each agent's bonus over another agent from the recorded award values.
    If a bonus from any round covers the final residue in that agent's valuation, the agent
    dominates the other in the accumulated allocation. [Core bonuses](Envyfreecakecutting/Core/Sweep/Bonus.lean)
-   The next steps are retaining the designated snapshots, extraction, Discrepancy and GoLeft.
+   A sweep can keep selected rounds, numbered from one, with their awards and recorded values.
+   Looking up a kept round recovers its Core result. Saving it costs no extra queries.
+   [Saved rounds](Envyfreecakecutting/Core/Sweep/Snapshots/Verification.lean)
+   The next steps are extraction, Discrepancy and GoLeft.
    Each routine must account for every allocated or returned piece. Prove the progress statement
    that yields a proper agent subset and bound the queries used to reach it.
 5. **Main and its bound (§4).** Supply verified protocols for the one- through four-agent base

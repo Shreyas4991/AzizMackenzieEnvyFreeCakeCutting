@@ -69,7 +69,7 @@ public theorem iterate_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Meas
   | cons agent rest ih =>
     obtain ⟨round, hr, h⟩ := Core.run_spec a agent cache cs ordered cached
     obtain ⟨tail, ht, spec⟩ := ih round.history.cache round.residue h.ordered h.cached
-    exact ⟨combine round tail, by simp [iterate, hr, ht], combine_spec h spec⟩
+    exact ⟨combine round tail, by simp [iterate_cons, hr, ht], combine_spec h spec⟩
 
 /-- Two successive sweeps give the same shares, residue and cache as their concatenation. -/
 public theorem iterate_append {cache : Fin n → Component → ℝ} {cs : List Component}
@@ -80,17 +80,17 @@ public theorem iterate_append {cache : Fin n → Component → ℝ} {cs : List C
       some { post with allocation := Allocation.union pre.allocation post.allocation } := by
   induction before generalizing cache cs pre with
   | nil =>
-    obtain rfl : start cache cs = pre := by simpa [iterate] using first
+    obtain rfl : start cache cs = pre := by simpa [iterate_nil] using first
     simpa [start, Allocation.union] using last
   | cons cutter rest ih =>
     cases hr : Value[a, Core.run cutter cache cs] with
-    | none => simp [iterate, hr] at first
+    | none => simp [iterate_cons, hr] at first
     | some round =>
       cases hm : Value[a, iterate rest round.history.cache round.residue] with
-      | none => simp [iterate, hr, hm] at first
+      | none => simp [iterate_cons, hr, hm] at first
       | some mid =>
-        obtain rfl : combine round mid = pre := by simpa [iterate, hr, hm] using first
-        simp only [List.cons_append, iterate, Prog.eval_bind, hr, ih hm last, Prog.eval_pure,
+        obtain rfl : combine round mid = pre := by simpa [iterate_cons, hr, hm] using first
+        simp only [List.cons_append, iterate_cons, Prog.eval_bind, hr, ih hm last, Prog.eval_pure,
           Option.some.injEq, combine]
         simp [Allocation.union, Set.union_assoc]
 

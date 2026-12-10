@@ -39,12 +39,12 @@ public theorem residue_value_iterate_le (agent : Fin n) (hn : 1 < n) (cutters : 
   have nonneg : 0 ≤ q := div_nonneg (sub_nonneg.mpr (by exact_mod_cast hn)) (Nat.cast_nonneg _)
   induction cutters generalizing cache cs r with
   | nil =>
-    obtain rfl : start cache cs = r := by simpa [iterate] using exec
+    obtain rfl : start cache cs = r := by simpa [iterate_nil] using exec
     simp [start]
   | cons cutter rest ih =>
     obtain ⟨round, hr, h⟩ := Core.run_spec a cutter cache cs ordered cached
     obtain ⟨tail, ht, _⟩ := iterate_spec rest round.history.cache round.residue h.ordered h.cached
-    obtain rfl : combine round tail = r := by simpa [iterate, hr, ht] using exec
+    obtain rfl : combine round tail = r := by simpa [iterate_cons, hr, ht] using exec
     have tailBound := ih _ _ h.ordered h.cached ht
     change μ.real (carrier tail.residue) ≤ q ^ (cutter :: rest).count agent * μ.real (carrier cs)
     by_cases eq : cutter = agent

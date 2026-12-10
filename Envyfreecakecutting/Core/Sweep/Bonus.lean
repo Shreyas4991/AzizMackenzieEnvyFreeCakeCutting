@@ -48,7 +48,7 @@ public theorem bonus_le_value_sub (agent other : Fin n) :
   obtain rfl := Option.some.inj (chosen.symm.trans hr)
   obtain ⟨tail, ht, t⟩ := iterate_spec after round.history.cache round.residue r.ordered r.cached
   have rest : Value[a, iterate (cutter :: after) pre.cache pre.residue] =
-      some (combine round tail) := by simp [iterate, chosen, ht]
+      some (combine round tail) := by simp [iterate_cons, chosen, ht]
   obtain rfl := Option.some.inj (whole.symm.trans (iterate_append first rest))
   have restSpec := combine_spec r t
   have sep i := (p.disjointResidue i).mono_right (restSpec.share_subset i)

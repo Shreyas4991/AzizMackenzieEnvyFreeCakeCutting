@@ -31,10 +31,10 @@ public theorem time_iterate_le (cutters : List (Fin n)) (cache : Fin n → Compo
     Complexity[a, iterate cutters cache cs] ≤ cutters.length • (⟨n * k, k⟩ : RWCosts) := by
   dsimp only
   induction cutters generalizing cs cache with
-  | nil => simp [iterate]
+  | nil => simp [iterate_nil]
   | cons agent rest ih =>
     have step := Core.time_run_le a agent cache cs
-    simp only [iterate, Prog.time_bind, List.length_cons, succ_nsmul']
+    simp only [iterate_cons, Prog.time_bind, List.length_cons, succ_nsmul']
     cases Value[a, Core.run agent cache cs] with
     | none =>
       simp only [Prog.time_pure, add_zero]

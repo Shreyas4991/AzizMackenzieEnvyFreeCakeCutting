@@ -10,6 +10,7 @@ public import Envyfreecakecutting.ConnectedPieces.Loop.Complexity
 public import Envyfreecakecutting.ConnectedPieces.Complexity
 public import Envyfreecakecutting.ConnectedPieces.Verification
 public import Envyfreecakecutting.Allocation.Domination
+public import Envyfreecakecutting.Core.Sweep.Snapshots.Verification
 public import Envyfreecakecutting.Core.Sweep.Bonus
 public import Envyfreecakecutting.Core.Sweep.Complexity
 public import Envyfreecakecutting.Core.Verification
