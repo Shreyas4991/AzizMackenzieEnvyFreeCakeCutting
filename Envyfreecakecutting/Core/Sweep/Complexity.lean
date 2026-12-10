@@ -56,4 +56,17 @@ public theorem time_run_le :
   · simpa using Nat.add_le_add_left h.1 n
   · simpa using h.2
 
+/-- A proportional sweep starting from scratch uses at most `n³ (n²)ⁿ` primitive queries. -/
+public theorem total_run_le (hn : 0 < n) :
+    let cost := Complexity[a, run n]
+    cost.evals + cost.marks ≤ n ^ 3 * (n ^ 2) ^ n := by
+  have h := time_run_le a
+  refine (Nat.add_le_add h.1 h.2).trans ?_
+  let k := n - 1 + markBound n (n - 1)
+  change n + n * (n * k) + n * k ≤ _
+  calc
+    _ = n * (1 + (n + 1) * k) := by ring
+    _ ≤ n * (n ^ 2) ^ (n + 1) := Nat.mul_le_mul_left _ (Core.queryBound_add_one_le hn)
+    _ = _ := by ring
+
 end EnvyFreeCake.Core.Sweep

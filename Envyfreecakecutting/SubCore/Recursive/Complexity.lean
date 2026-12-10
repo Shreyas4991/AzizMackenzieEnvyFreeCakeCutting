@@ -151,6 +151,23 @@ public def markBound (labels n : ℕ) : ℕ :=
   | 0 => 0
   | m + 1 => (m + 1) * ((m + 1) * labels + (m + 1) * markBound labels m)
 
+@[simp] public theorem markBound_zero (n : ℕ) : markBound n 0 = 0 := by rfl
+
+/-- With fewer participants than labels, each recursive level costs at most a factor
+of the square of the label count, including the marks made at that level. -/
+public theorem markBound_add_le_pow {n m : ℕ} (hm : m < n) :
+    markBound n m + n ≤ n * (n ^ 2) ^ m := by
+  induction m with
+  | zero => simp [markBound]
+  | succ m ih =>
+    have prev := ih (by omega)
+    have room : (m + 1) ^ 2 + 1 ≤ n ^ 2 := by nlinarith
+    calc
+      markBound n (m + 1) + n ≤ ((m + 1) ^ 2 + 1) * (markBound n m + n) := by
+        simp only [markBound]; nlinarith
+      _ ≤ n ^ 2 * (n * (n ^ 2) ^ m) := Nat.mul_le_mul room prev
+      _ = _ := by ring
+
 private theorem monotone_markBound (labels : ℕ) : Monotone (markBound labels) := by
   apply monotone_nat_of_le_succ
   intro n
@@ -164,7 +181,7 @@ private theorem time_run (labels : ℕ) (players : List α) (available : List (E
     Complexity[a, run observers players available b history] ≤
       allowance observers.card (markBound labels players.length) := by
   match players with
-  | [] => simp [markBound]
+  | [] => simp
   | i :: rest =>
     rw [run]
     apply (time_insertAgents a observers available ha b _ _ (markBound labels rest.length) ?_

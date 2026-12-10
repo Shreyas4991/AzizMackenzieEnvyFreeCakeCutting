@@ -1,6 +1,7 @@
 module
 
 public import Envyfreecakecutting.EqualPieces.Program
+import all Envyfreecakecutting.Residue.Basic
 import all Envyfreecakecutting.EqualPieces.Program
 public import Envyfreecakecutting.Residue.Cache
 import Mathlib.Data.Fintype.Pi
@@ -21,10 +22,27 @@ namespace EnvyFreeCake.Residue
     physicalLength (c :: cs) = ((c.right : ℝ) - c.left) + physicalLength cs := by
   simp [physicalLength]
 
+public theorem physicalLength_whole : physicalLength [Component.whole] = 1 := by
+  simp [Component.whole]
+
 public theorem physicalLength_nonneg (cs : List Component) : 0 ≤ physicalLength cs := by
   induction cs with
   | nil => simp
   | cons c cs ih => exact physicalLength_cons c cs ▸ add_nonneg (sub_nonneg.mpr c.le) ih
+
+public theorem physicalLength_eq_zero_of_carrier_eq_empty {cs : List Component} (he : carrier cs = ∅) :
+    physicalLength cs = 0 := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih =>
+    obtain ⟨hc, ht⟩ : c.carrier = ∅ ∧ carrier cs = ∅ := by simpa using he
+    have eq : c.left = c.right := by
+      apply c.le.eq_of_not_lt
+      intro lt
+      have hr : c.right ∈ c.carrier := Component.mem_carrier.mpr
+        ⟨by split <;> first | exact lt.le | exact lt, le_rfl⟩
+      simp [hc] at hr
+    simp [eq, ih ht]
 
 public theorem PrefixCut.physicalLength_prefix_add_suffix {cs} (cut : PrefixCut cs) :
     physicalLength cut.prefix + physicalLength cut.suffix = physicalLength cs := by

@@ -21,6 +21,7 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Recursive SubCore | [root and run](Envyfreecakecutting/SubCore/Recursive/Program.lean) | [Correctness](Envyfreecakecutting/SubCore/Recursive/Correctness.lean), [Physical preferences](Envyfreecakecutting/SubCore/Recursive/Call.lean), [Complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) |
 | Core | [run](Envyfreecakecutting/Core/Program.lean) | [Verification](Envyfreecakecutting/Core/Verification.lean), [Complexity](Envyfreecakecutting/Core/Complexity.lean) |
 | Core sweep | [iterate and run](Envyfreecakecutting/Core/Sweep/Program.lean) | [Verification](Envyfreecakecutting/Core/Sweep/Verification.lean), [Complexity](Envyfreecakecutting/Core/Sweep/Complexity.lean) |
+| Connected candidate intervals | [candidates](Envyfreecakecutting/ConnectedPieces/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Complexity.lean) |
 
 ## Target theorem
 
@@ -67,7 +68,9 @@ disjointness is a separate obligation, including at the endpoints.
    for every agent. The query bound includes equal division, cache updates and recursive SubCore.
    One turn as cutter for each agent gives a proportional, envy-free partial allocation of
    the whole cake. The sweep counts initial measurements and charges one Core bound per turn.
-   ConnectedPieces and the published `n³ (n²)ⁿ` estimate remain to be formalized.
+   The total is at most `n³ (n²)ⁿ` primitive queries. For ConnectedPieces, an unassigned agent
+   can cut `n` disjoint connected candidates of the required value. The next step is to run
+   SubCore on these candidates and verify which awards each agent keeps or returns.
 4. **Domination and recursion (§§3.2–3.6).** Prove that allocating a residue to a dominated
    group preserves envy-freeness. Formalize snapshots, extraction, Discrepancy and GoLeft.
    Each routine must account for every allocated or returned piece. Prove the progress statement

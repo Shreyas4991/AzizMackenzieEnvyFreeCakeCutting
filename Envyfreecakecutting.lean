@@ -1,5 +1,7 @@
 module
 
+public import Envyfreecakecutting.ConnectedPieces.Complexity
+public import Envyfreecakecutting.ConnectedPieces.Verification
 public import Envyfreecakecutting.Core.Sweep.Verification
 public import Envyfreecakecutting.Core.Sweep.Complexity
 public import Envyfreecakecutting.Core.Verification
