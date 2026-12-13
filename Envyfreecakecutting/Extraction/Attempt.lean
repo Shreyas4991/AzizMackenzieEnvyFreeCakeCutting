@@ -30,16 +30,17 @@ public inductive Attempt (n : ℕ) where
   | retry (allocation : Alloc (Fin n) UnitI) (rest : Piece n)
 
 /-- Mark the saved awards, then handle the first dispute or collect the matching-round inputs. -/
-public noncomputable def attempt (rounds : List (ℕ × Core.Result n)) (piece : Piece n) (block : ℕ) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (Attempt n)) := do
+public noncomputable def attempt (rounds : List (ℕ × Core.Result n)) (piece : Piece n) (block : ℕ)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (Attempt n)) := do
   let fraction := Core.Sweep.residueFraction n block
-  match ← extract (awardsOf rounds) piece fraction with
+  match ← extract (awardsOf rounds) piece fraction embed with
   | .accepted entries rest =>
     match rounds.mapM (fun (j, r) ↦ GoLeft.Snapshot.ofRound j r entries) with
     | none => return none
     | some snapshots => return some (.ready snapshots rest)
   | .disputed _ _ strip rest =>
-    match ← Discrepancy.run strip rest block with
+    match ← Discrepancy.run strip rest block embed with
     | none => return none
     | some r =>
       let remaining := Discrepancy.remainder r

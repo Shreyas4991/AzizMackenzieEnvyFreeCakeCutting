@@ -82,7 +82,8 @@ private theorem refreshCache_correct_at [NullSingletonClass ((a.valFuns agent).v
     grind only
   | split c cs z =>
     obtain ⟨hh, ht⟩ := cacheCorrect_cons.mp hc
-    simp only [refreshCache, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift, evalQuery_eval]
+    simp only [refreshCache, Prog.eval_bind, Prog.eval_pure, Prog.eval_lift, evalQuery_eval,
+      Function.Embedding.refl_apply]
     by_cases hl : d = c.take z
     · simp [hl]
     rw [Function.update_of_ne hl]

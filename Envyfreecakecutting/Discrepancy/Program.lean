@@ -35,28 +35,30 @@ private noncomputable def middle (strip rest : Piece n) (i : Fin n) : Bool :=
 
 /-- Give successive blocks of cutter turns to agents who still fall between the two
 thresholds. Each such agent can be selected at most once on valid input. -/
-private noncomputable def closeGap (strip : Piece n) (block : ℕ) (fuel : ℕ) (r : Result n) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+private noncomputable def closeGap (strip : Piece n) (block : ℕ) (fuel : ℕ) (r : Result n)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (Result n)) := do
   match fuel with
   | 0 => return some r
   | k + 1 =>
     match (List.finRange n).find? (middle strip (remainder r)) with
     | none => return some r
     | some agent =>
-      match ← iterate (List.replicate block agent) r.cache r.residue with
+      match ← iterate (List.replicate block agent) r.cache r.residue embed with
       | none => return none
       | some next =>
         closeGap strip block k
-          { next with allocation := Allocation.union r.allocation next.allocation }
+          { next with allocation := Allocation.union r.allocation next.allocation } embed
 
 /-- Discrepancy starts on the entire residue except the disputed strip, including earlier
 extractions that have been put back. Give everyone a block of turns before closing the gap. -/
-public noncomputable def run (strip rest : Piece n) (block : ℕ) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+public noncomputable def run (strip rest : Piece n) (block : ℕ)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (Result n)) := do
   let cutters := cutterBlocks n block
-  match ← iterate cutters rest.cache rest.components with
+  match ← iterate cutters rest.cache rest.components embed with
   | none => return none
-  | some r => closeGap strip block n r
+  | some r => closeGap strip block n r embed
 
 /-- When everyone regards the strip as significant, restore it and restart extraction.
 Otherwise give the strip to the high-value group and the residue to its complement. -/

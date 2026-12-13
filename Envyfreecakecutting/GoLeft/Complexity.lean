@@ -20,7 +20,7 @@ namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms Extraction
 
-variable {n : ℕ} (a : AllocInstance (Fin n) UnitI) (share : Share n) (bound : RWCosts)
+variable {n : ℕ} {α : Type} (a : AllocInstance α UnitI) (share : Share n α) (bound : RWCosts)
 
 private theorem time_attach_le (order : Fin n → List (Fin n)) (m : Move n) (hm : m.offered < n - 1)
     (rounds : List (Snapshot n)) (d : Division n)
@@ -47,24 +47,32 @@ private theorem time_execute_le (order : Fin n → List (Fin n)) (moves : List (
       Value[a, attach share order m rounds d].2 (fun m h ↦ proper m (List.mem_cons_of_mem _ h))
     exact ⟨Nat.add_le_add step.1 tail.1, Nat.add_le_add step.2 tail.2⟩
 
-/-- At most n(n − 1) smaller divisions are called on valid extraction orders. -/
-public theorem time_run_le (rounds : List (Snapshot n)) (rest : Piece n)
-    (short : ∀ s ∈ rounds, ∃ i, (s.order i).length < n - 1)
-    (lengths : ∀ s ∈ rounds, ∀ i, (s.order i).length ≤ n - 1)
+/-- Even on arbitrary snapshots, a successful schedule can spend at most one
+smaller call per nonowner per family. An unsuccessful schedule spends nothing. -/
+public theorem time_run_le_of_share (rounds : List (Snapshot n)) (rest : Piece n)
     (cost : ∀ agents : List (Fin n), agents.length < n → ∀ pool,
-      Complexity[a, share agents pool] ≤ bound) :
-    Complexity[a, run share rounds rest] ≤ (n * (n - 1)) • bound := by
+      Complexity[a, share agents pool] ≤ bound)
+    (previous : Alloc (Fin n) UnitI := Allocation.empty _ _) :
+    Complexity[a, run share rounds rest previous] ≤ (n * (n - 1)) • bound := by
   simp only [run]
   split
   · simp
-  · rename_i s hs
-    have mem := List.mem_of_find?_eq_some hs
-    obtain ⟨plan, hp, len, _, _, steps⟩ := schedule_spec s.order (short _ mem)
-    rw [hp]
-    simp only [Prog.time_bind, Prog.time_pure, add_zero]
-    apply (time_execute_le a share bound _ _ _ _ _ steps cost).trans
-    have hlen : plan.attachments.length ≤ n * (n - 1) := len.trans (by
-      simpa using Finset.sum_le_sum (s := Finset.univ) (fun i _ ↦ lengths s mem i))
-    exact ⟨Nat.mul_le_mul_right _ hlen, Nat.mul_le_mul_right _ hlen⟩
+  · split
+    · simp
+    · rename_i plan hp
+      obtain ⟨len, steps⟩ := schedule_bound hp
+      simp only [Prog.time_bind, Prog.time_pure, add_zero]
+      exact (time_execute_le a share bound _ _ _ _ _ steps cost).trans
+        ⟨Nat.mul_le_mul_right _ len, Nat.mul_le_mul_right _ len⟩
+
+/-- At most n(n − 1) smaller divisions are called on valid extraction orders. -/
+public theorem time_run_le (rounds : List (Snapshot n)) (rest : Piece n)
+    (_short : ∀ s ∈ rounds, ∃ i, (s.order i).length < n - 1)
+    (_lengths : ∀ s ∈ rounds, ∀ i, (s.order i).length ≤ n - 1)
+    (cost : ∀ agents : List (Fin n), agents.length < n → ∀ pool,
+      Complexity[a, share agents pool] ≤ bound)
+    (previous : Alloc (Fin n) UnitI := Allocation.empty _ _) :
+    Complexity[a, run share rounds rest previous] ≤ (n * (n - 1)) • bound :=
+  time_run_le_of_share a share bound rounds rest cost previous
 
 end EnvyFreeCake.GoLeft

@@ -85,20 +85,24 @@ public structure GroupDivision (a : AllocInstance (Fin n) UnitI) (members : Fins
   outside : ∀ i ∉ members, A.alloc i = ∅
   fair : ∀ i ∈ members, ∀ j ∈ members, EFAgents ⟨A, a.valFuns⟩ i j
 
+/-- The participating agents alone cover the entire input to their division. -/
+public theorem GroupDivision.cover {members : Finset (Fin n)} {cake : Set UnitI}
+    {A : Alloc (Fin n) UnitI} (h : GroupDivision a members cake A) :
+    cake = ⋃ k ∈ members, A.alloc k := by
+  rw [← h.partitions.covers, union_empty]
+  apply subset_antisymm _ (iUnion₂_subset fun k _ ↦ subset_iUnion _ k)
+  apply iUnion_subset
+  intro k
+  by_cases hk : k ∈ members
+  · exact subset_iUnion₂_of_subset k hk Subset.rfl
+  · simp [h.outside k hk]
+
 /-- The actual gain from a subgroup division satisfies all four bounds for the pool. -/
 public theorem GroupDivision.poolAdvantage {members : Finset (Fin n)} {cake : Set UnitI}
     {A : Alloc (Fin n) UnitI} (h : GroupDivision a members cake A) (i j : Fin n) :
     let μ : Measure UnitI := (a.valFuns i).val
     PoolAdvantage n (i ∈ members) (j ∈ members) (μ.real cake)
       (μ.real (A.alloc i) - μ.real (A.alloc j)) := by
-  have cover : cake = ⋃ k ∈ members, A.alloc k := by
-    rw [← h.partitions.covers, union_empty]
-    apply subset_antisymm _ (iUnion₂_subset fun k _ ↦ subset_iUnion _ k)
-    apply iUnion_subset
-    intro k
-    by_cases hk : k ∈ members
-    · exact subset_iUnion₂_of_subset k hk Subset.rfl
-    · simp [h.outside k hk]
   constructor
   · intro hi hj
     exact sub_nonneg.mpr (Allocation.efAgents_iff_measureReal.mp (h.fair i hi j hj))
@@ -106,7 +110,7 @@ public theorem GroupDivision.poolAdvantage {members : Finset (Fin n)} {cake : Se
     simp [h.outside i hi, h.outside j hj]
   · intro hi hj
     simpa [h.outside j hj] using
-      Allocation.group_value_le_card_mul members cover i (h.fair i hi)
+      Allocation.group_value_le_card_mul members h.cover i (h.fair i hi)
   · intro hi _
     simpa [h.outside i hi] using (neg_le_neg
       (measureReal_mono (μ := ((a.valFuns i).val : Measure UnitI)) (h.partitions.share_subset j)))

@@ -57,7 +57,7 @@ public theorem root_share_subset [∀ i, NullSingletonClass ((a.valFuns i).val :
     {r : Result α ι} (hr : Value[a, root observers players cache pieces available] = some r)
     {agent : α} {l : ι} {cs : List Component} (hs : r.share agent = some (l, cs)) :
     carrier cs ⊆ carrier (pieces l) := by
-  have hh := (History.physical_root a observers ho hc).run (show Value[a, run ..] = some r from hr)
+  have hh := (History.physical_root a observers ho hc).run (by unfold root at hr; exact hr)
   cases he : r.awards.lookup agent with
   | none => simp [Result.share, he] at hs
   | some e =>
@@ -73,7 +73,7 @@ public theorem root_disjoint [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
     {r : Result α ι} (hr : Value[a, root observers players cache pieces available] = some r)
     {p q : α × Entry ι} (hpa : p ∈ r.awards) (hqa : q ∈ r.awards) (hne : p.1 ≠ q.1) :
     Disjoint (carrier (r.history.suffix p.2)) (carrier (r.history.suffix q.2)) := by
-  have hh := (History.physical_root a observers ho hc).run (show Value[a, run ..] = some r from hr)
+  have hh := (History.physical_root a observers ho hc).run (by unfold root at hr; exact hr)
   have hv := root_validAwards a observers players cache pieces available hp hr
   have hlabel : p.2.label ≠ q.2.label := fun he ↦
     hne (congrArg Prod.fst (List.inj_on_of_nodup_map hv.distinct hpa hqa he))
@@ -92,7 +92,7 @@ public theorem root_hasWhole (hp : players.Nodup) (hne : players ≠ []) {r : Re
   rw [← he]
   refine ⟨(Finset.mem_sort _).mp hl, ?_⟩
   simpa using (History.orderedKeys_root cache pieces).carrier_suffix_run
-    (History.isMargin_root cache pieces label) (show Value[a, run ..] = some r from hr)
+    (History.isMargin_root cache pieces label) (by unfold root at hr; exact hr)
 
 /-- With distinct launch favorites, the concrete root program returns the favorite
 whole pieces and they form a neat, physically envy-free allocation. -/

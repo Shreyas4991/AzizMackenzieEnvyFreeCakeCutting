@@ -24,35 +24,38 @@ variable {α : Type} [DecidableEq α]
 
 /-- Cut the next equal share using the chosen division by length or by cached value. -/
 private noncomputable def nextCut (agent : α) (byLength : Bool) (share : ℝ)
-    (cs : List Component) (row : Component → ℝ) (useLength : α → Bool := fun _ ↦ false) :
-    Prog (RobertsonWebbQuery α) (PrefixCut cs) :=
+    (cs : List Component) (row : Component → ℝ) (useLength : α → Bool := fun _ ↦ false)
+    {β : Type} (embed : α ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (PrefixCut cs) :=
   match byLength with
   | true => pure (lengthCut cs share)
-  | false => splitPrefix agent row cs share useLength
+  | false => splitPrefix agent row cs share useLength embed
 
 /-- Make the remaining cuts and refresh every observer’s cache at each split. -/
 private noncomputable def divideWithCache (agent : α) (observers : List α) (byLength : Bool)
-    (share : ℝ) (k : ℕ) (cs : List Component) (cache : α → Component → ℝ) :
-    Prog (RobertsonWebbQuery α) ((Fin (k + 1) → List Component) × (α → Component → ℝ)) :=
+    (share : ℝ) (k : ℕ) (cs : List Component) (cache : α → Component → ℝ)
+    {β : Type} (embed : α ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) ((Fin (k + 1) → List Component) × (α → Component → ℝ)) :=
   match k with
   | 0 => pure (fun _ ↦ cs, cache)
   | k + 1 => do
-    let cut ← nextCut agent byLength share cs (cache agent)
-    let updated ← cut.refreshRows observers cache
-    let (tail, final) ← divideWithCache agent observers byLength share k cut.suffix updated
+    let cut ← nextCut agent byLength share cs (cache agent) (embed := embed)
+    let updated ← cut.refreshRows observers cache (embed := embed)
+    let (tail, final) ← divideWithCache agent observers byLength share k cut.suffix updated embed
     return (Fin.cons cut.prefix tail, final)
 
 /-- Return equal pieces together with the updated rows for the observing agents. -/
 public noncomputable def equalPiecesWithCache (agent : α) (observers : List α)
     (cache : α → Component → ℝ)
-    (cs : List Component) (n : ℕ) (hn : 0 < n) :
-    Prog (RobertsonWebbQuery α) ((Fin n → List Component) × (α → Component → ℝ)) :=
+    (cs : List Component) (n : ℕ) (hn : 0 < n)
+    {β : Type} (embed : α ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) ((Fin n → List Component) × (α → Component → ℝ)) :=
   match n, hn with
   | k + 1, _ => do
     let total := (cs.map (cache agent)).sum
     if total = 0 then
-      divideWithCache agent observers true (physicalLength cs / ((k : ℝ) + 1)) k cs cache
+      divideWithCache agent observers true (physicalLength cs / ((k : ℝ) + 1)) k cs cache embed
     else
-      divideWithCache agent observers false (total / ((k : ℝ) + 1)) k cs cache
+      divideWithCache agent observers false (total / ((k : ℝ) + 1)) k cs cache embed
 
 end EnvyFreeCake.EqualPieces

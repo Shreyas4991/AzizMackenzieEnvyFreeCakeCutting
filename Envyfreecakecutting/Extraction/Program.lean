@@ -43,32 +43,36 @@ public noncomputable def Marks.total (marks : Marks n) (agent : Fin n) : ℝ :=
   | .strip _ p tail => p.value agent + tail.total agent
 
 /-- Split one strip at the requested value and record both sides for all agents. -/
-private noncomputable def cut (agent : Fin n) (piece : Piece n) (target : ℝ) :
-    Prog (RobertsonWebbQuery (Fin n)) (Piece n × Piece n) := do
-  let k ← splitPrefix agent (piece.cache agent) piece.components target
-  let rows ← k.refreshRows (List.finRange n) piece.cache
+private noncomputable def cut (agent : Fin n) (piece : Piece n) (target : ℝ)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Piece n × Piece n) := do
+  let k ← splitPrefix agent (piece.cache agent) piece.components target (embed := embed)
+  let rows ← k.refreshRows (List.finRange n) piece.cache (embed := embed)
   return (⟨k.prefix, rows⟩, ⟨k.suffix, rows⟩)
 
 /-- Insert a mark, keeping the other agents' existing marks in place. -/
-public noncomputable def Marks.insert (marks : Marks n) (agent : Fin n) (target : ℝ) :
-    Prog (RobertsonWebbQuery (Fin n)) (Marks n) := do
+public noncomputable def Marks.insert (marks : Marks n) (agent : Fin n) (target : ℝ)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Marks n) := do
   match marks with
   | .rest piece =>
-    let (left, right) ← cut agent piece target
+    let (left, right) ← cut agent piece target embed
     return .strip agent left (.rest right)
   | .strip owner piece tail =>
     if target ≤ piece.value agent then
-      let (left, right) ← cut agent piece target
+      let (left, right) ← cut agent piece target embed
       return .strip agent left (.strip owner right tail)
-    let rest ← tail.insert agent (target - piece.value agent)
+    let rest ← tail.insert agent (target - piece.value agent) embed
     return .strip owner piece rest
 
 /-- Place the requested marks in the given order, reusing all values obtained so far. -/
 private noncomputable def markAgents (agents : List (Fin n)) (target : Fin n → ℝ)
-    (marks : Marks n) : Prog (RobertsonWebbQuery (Fin n)) (Marks n) := do
+    (marks : Marks n)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Marks n) := do
   match agents with
   | [] => return marks
-  | i :: rest => markAgents rest target (← marks.insert i (target i))
+  | i :: rest => markAgents rest target (← marks.insert i (target i) embed) embed
 
 /-- The nonowners whose bonus is small enough to request a mark, in insertion order. -/
 public noncomputable def markers (round : Core.Result n) (owner : Fin n) (piece : Piece n)
@@ -80,7 +84,9 @@ public noncomputable def markers (round : Core.Result n) (owner : Fin n) (piece 
 the given fraction of their residue value. Higher agent numbers go first so a new mark
 at an existing boundary precedes the older mark in agent order. -/
 public noncomputable def markAward (round : Core.Result n) (owner : Fin n) (piece : Piece n)
-    (fraction : ℝ) : Prog (RobertsonWebbQuery (Fin n)) (Marks n) := do
-  markAgents (markers round owner piece fraction) (fun i ↦ round.bonus i owner) (.rest piece)
+    (fraction : ℝ)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Marks n) := do
+  markAgents (markers round owner piece fraction) (fun i ↦ round.bonus i owner) (.rest piece) embed
 
 end EnvyFreeCake.Extraction

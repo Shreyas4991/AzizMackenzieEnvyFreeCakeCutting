@@ -21,6 +21,10 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Recursive SubCore | [root and run](Envyfreecakecutting/SubCore/Recursive/Program.lean) | [Correctness](Envyfreecakecutting/SubCore/Recursive/Correctness.lean), [Physical preferences](Envyfreecakecutting/SubCore/Recursive/Call.lean), [Complexity](Envyfreecakecutting/SubCore/Recursive/Complexity.lean) |
 | Core | [run](Envyfreecakecutting/Core/Program.lean) | [Verification](Envyfreecakecutting/Core/Verification.lean), [Complexity](Envyfreecakecutting/Core/Complexity.lean) |
 | Core sweep | [iterate and run](Envyfreecakecutting/Core/Sweep/Program.lean) | [Verification](Envyfreecakecutting/Core/Sweep/Verification.lean), [Complexity](Envyfreecakecutting/Core/Sweep/Complexity.lean) |
+| Saved rounds and bounded extraction | [prepare](Envyfreecakecutting/Extraction/Loop/Preparation.lean) | [Verification](Envyfreecakecutting/Extraction/Loop/PreparationVerification.lean), [Complexity](Envyfreecakecutting/Extraction/Loop/Complexity.lean) |
+| GoLeft exchanges | [run](Envyfreecakecutting/GoLeft/Program.lean) | [Verification](Envyfreecakecutting/GoLeft/Verification.lean), [Complexity](Envyfreecakecutting/GoLeft/Complexity.lean) |
+| Separation before recursion | [run](Envyfreecakecutting/Main/Separation/Program.lean) | [Verification](Envyfreecakecutting/Main/Separation/Verification.lean) |
+| Recursive Main | [divide and run](Envyfreecakecutting/Main/Program.lean) | [Verification](Envyfreecakecutting/Main/Verification.lean), [Complexity](Envyfreecakecutting/Main/Complexity.lean) |
 | Connected candidate intervals | [candidates](Envyfreecakecutting/ConnectedPieces/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Complexity.lean) |
 | ConnectedPieces round | [run](Envyfreecakecutting/ConnectedPieces/Round/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Round/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Round/Complexity.lean) |
 | ConnectedPieces protocol | [iterate and run](Envyfreecakecutting/ConnectedPieces/Loop/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Loop/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Loop/Complexity.lean) |
@@ -95,13 +99,22 @@ disjointness is a separate obligation, including at the endpoints.
    [GoLeft](Envyfreecakecutting/GoLeft/Program.lean) selects matching rounds and exchanges awards.
    A [successful extraction](Envyfreecakecutting/Extraction/Ready.lean) accounts for every strip
    and bounds the value that attaching strips can add to a rival's award.
-   The [attachment proof](Envyfreecakecutting/GoLeft/Accumulation.lean) carries the advantage
-   through one exchange when each agent's awards are disjoint. It remains to prove this
-   disjointness throughout the schedule and combine the exchanges to obtain domination.
-5. **Main and its bound (§4).** Supply verified protocols for the one- through four-agent base
-   cases, including the four-agent protocol called by Main. Compose the routines by induction
-   on agent count. Solve the cost recurrences separately and apply them to the cost of the same
-   program whose allocation was proved correct.
+   The [extraction loop](Envyfreecakecutting/Extraction/Loop/Verification.lean) clears intermediate
+   bonuses and bounds the number of retries. [GoLeft](Envyfreecakecutting/GoLeft/Verification.lean)
+   preserves disjointness through every exchange. Given a correct division routine for smaller
+   groups, [Main's separation step](Envyfreecakecutting/Main/Separation/Verification.lean)
+   returns either two groups with separate pieces or a group whose members are all dominated
+   by every outsider on the remaining cake.
+5. **Main and its bound (§4).** [Main.run](Envyfreecakecutting/Main/Program.lean) divides
+   the whole cake for any positive number of agents. One agent receives everything for free.
+   With two agents, Core awards both pieces whole. For three or more agents, Main calls
+   separation and recursively divides the remaining pieces. A subgroup keeps its own cache
+   rows and uses an embedding into the original agent type for every query.
+   [Correctness](Envyfreecakecutting/Main/Verification.lean) proves complete coverage,
+   pairwise disjointness and envy-freeness under Algolean's interpreter.
+   [Query complexity](Envyfreecakecutting/Main/Complexity.lean) bounds evaluations and marks
+   by a recurrence on the number of participants. The explicit tower bound and the proof
+   for every legal choice of mark remain open.
 
 ## Proof API
 

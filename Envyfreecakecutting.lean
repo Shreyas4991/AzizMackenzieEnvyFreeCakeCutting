@@ -14,6 +14,9 @@ public import Envyfreecakecutting.Extraction.Complexity
 public import Envyfreecakecutting.Discrepancy.Separation
 public import Envyfreecakecutting.Discrepancy.Complexity
 public import Envyfreecakecutting.Extraction.AttemptVerification
+public import Envyfreecakecutting.Main.Verification
+public import Envyfreecakecutting.Main.Complexity
+public import Envyfreecakecutting.Extraction.Loop.Complexity
 public import Envyfreecakecutting.GoLeft.Accumulation
 public import Envyfreecakecutting.GoLeft.WorkingSet
 public import Envyfreecakecutting.GoLeft.Selection
@@ -36,11 +39,9 @@ public import Envyfreecakecutting.SubCore.Recursive.Promotion
 /-!
 # Envy-free cake cutting
 
-This library formalizes cake-cutting protocols in Algolean's Robertson–Webb query model. It
-includes two-agent cut-and-choose, division into pieces of equal value for one agent, and the
-Core and recursive SubCore procedures of Aziz and Mackenzie. A sweep gives each agent one turn
-as cutter and returns an envy-free, proportional partial allocation with a bounded
-    query cost. ConnectedPieces returns an envy-free partial
-allocation in which each agent receives a connected interval worth at least one third of
-their proportional share.
+Main divides the unit interval into disjoint, envy-free shares for every positive number
+of agents. It uses Algolean's Robertson–Webb queries. Recursive calls use the original
+agents' names for queries and local indices for their awards. The library also includes
+cut-and-choose and ConnectedPieces, which gives each agent a connected interval worth
+at least one third of their proportional share.
 -/

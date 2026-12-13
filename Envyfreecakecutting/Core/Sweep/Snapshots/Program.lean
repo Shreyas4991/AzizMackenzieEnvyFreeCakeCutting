@@ -35,10 +35,11 @@ private def save (keep : Finset ℕ) (turn : Fin n × ℕ) (round : Core.Result 
 /-- Run the cutters in order and keep the requested rounds. Numbering starts at one
 unless continuing an earlier sweep. -/
 public noncomputable def iterateWithSnapshots (keep : Finset ℕ) (cutters : List (Fin n))
-    (cache : Fin n → Component → ℝ) (cs : List Component) (firstRound : ℕ := 1) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (WithSnapshots n)) :=
+    (cache : Fin n → Component → ℝ) (cs : List Component) (firstRound : ℕ := 1)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (WithSnapshots n)) :=
   foldRounds Prod.fst (fun rows ds ↦ ⟨start rows ds, []⟩) (save keep)
-    (cutters.zipIdx firstRound) cache cs
+    (cutters.zipIdx firstRound) cache cs embed
 
 /-- Start with the whole cake, give each agent one turn, and keep the requested rounds. -/
 public noncomputable def runWithSnapshots (n : ℕ) (keep : Finset ℕ) :

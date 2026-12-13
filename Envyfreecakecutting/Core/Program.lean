@@ -72,17 +72,19 @@ private def assign (agent : Fin n) (pieces : Fin n → List Component)
 /-- Offer the supplied pieces to the other agents through SubCore and give the unused label
 to the cutter. The caller supplies the cached values for these particular pieces. -/
 public noncomputable def offer (agent : Fin n) (cache : Fin n → Component → ℝ)
-    (pieces : Fin n → List Component) (useLength : Fin n → Bool := fun _ ↦ false) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+    (pieces : Fin n → List Component) (useLength : Fin n → Bool := fun _ ↦ false)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (Result n)) := do
   let answer ← SubCore.Recursive.root Finset.univ ((List.finRange n).erase agent)
-      cache pieces Finset.univ useLength
+      cache pieces Finset.univ useLength embed
   return assign agent pieces answer
 
 /-- Run Core with a designated cutter, an ordered residue, and its stored interval values. -/
-public noncomputable def run (agent : Fin n) (cache : Fin n → Component → ℝ) (cs : List Component) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) := do
+public noncomputable def run (agent : Fin n) (cache : Fin n → Component → ℝ) (cs : List Component)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (Result n)) := do
   let (pieces, updated) ← EqualPieces.equalPiecesWithCache agent (List.finRange n) cache cs n
-    (Nat.zero_lt_of_lt agent.isLt)
-  offer agent updated pieces
+    (Nat.zero_lt_of_lt agent.isLt) embed
+  offer agent updated pieces (embed := embed)
 
 end EnvyFreeCake.Core

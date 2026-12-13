@@ -98,7 +98,7 @@ public theorem cells_root {players : List α} [LinearOrder ι] {available : Fins
     ⟨History.orderedKeys_root cache pieces, History.physical_root a obs ho hc, fun l ↦
       by simpa [History.root] using ho l,
       fun _ _ _ h ↦ h⟩
-  have h := inv.run init (show Value[a, run ..] = some r from hr)
+  have h := inv.run init (by unfold root at hr; exact hr)
   exact ⟨h.ordered, h.keeps⟩
 
 /-- The gap keys before a boundary form an initial segment of the physical list. -/

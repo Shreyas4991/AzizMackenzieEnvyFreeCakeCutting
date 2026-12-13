@@ -40,22 +40,25 @@ private def combine (round : Core.Result n) (tail : Result n) : Result n :=
 /-- Run Core for each turn and combine its result with the results of the remaining turns. -/
 private noncomputable def foldRounds {ι σ : Type} (cutter : ι → Fin n)
     (done : (Fin n → Component → ℝ) → List Component → σ) (add : ι → Core.Result n → σ → σ)
-    (turns : List ι) (cache : Fin n → Component → ℝ) (cs : List Component) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option σ) :=
+    (turns : List ι) (cache : Fin n → Component → ℝ) (cs : List Component)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option σ) :=
   match turns with
   | [] => pure (some (done cache cs))
   | turn :: rest => do
-    match ← Core.run (cutter turn) cache cs with
+    match ← Core.run (cutter turn) cache cs embed with
     | none => return none
     | some round =>
-      return match ← foldRounds cutter done add rest round.history.cache round.residue with
+      return match ← foldRounds cutter done add rest round.history.cache round.residue embed with
         | none => none
         | some tail => some (add turn round tail)
 
 /-- Run the cutters in list order, starting with cached values on the given residue. -/
 public noncomputable def iterate (cutters : List (Fin n)) (cache : Fin n → Component → ℝ)
-    (cs : List Component) : Prog (RobertsonWebbQuery (Fin n)) (Option (Result n)) :=
-  foldRounds id start (fun _ ↦ combine) cutters cache cs
+    (cs : List Component)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (Result n)) :=
+  foldRounds id start (fun _ ↦ combine) cutters cache cs embed
 
 private theorem iterate_nil (cache : Fin n → Component → ℝ) (cs : List Component) :
     iterate [] cache cs = pure (some (start cache cs)) := rfl

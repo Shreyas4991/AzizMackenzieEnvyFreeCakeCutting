@@ -79,16 +79,17 @@ public inductive PassResult (n : ℕ) where
 
 /-- Attempt extraction on every supplied award. A disputed strip stops the pass and
 returns all other extractions, including those from previous awards. -/
-public noncomputable def extract (awards : List (Award n)) (piece : Piece n) (fraction : ℝ) :
-    Prog (RobertsonWebbQuery (Fin n)) (PassResult n) := do
+public noncomputable def extract (awards : List (Award n)) (piece : Piece n) (fraction : ℝ)
+    {β : Type} (embed : Fin n ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (PassResult n) := do
   match awards with
   | [] => return .accepted [] piece
   | award :: awards =>
-    let marks ← markAward award.round award.owner piece fraction
+    let marks ← markAward award.round award.owner piece fraction embed
     match consider marks fraction with
     | .disputed i strip rest => return .disputed award i strip rest
     | .accepted strips rest =>
-      match ← extract awards rest fraction with
+      match ← extract awards rest fraction embed with
       | .accepted entries final => return .accepted (⟨award, strips⟩ :: entries) final
       | .disputed disputed i strip final =>
         return .disputed disputed i strip (restore strips final)

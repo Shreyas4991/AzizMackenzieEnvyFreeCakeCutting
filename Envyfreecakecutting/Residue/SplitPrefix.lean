@@ -91,7 +91,8 @@ public theorem measureReal_prefix_splitPrefix
     by_cases hlt : target < cache c
     · let z := Value[a, cutWithin agent c.left c.right target]
       simp only [splitPrefix, ite_eq_right hzero, ite_eq_left hlt, Prog.eval_bind, Prog.eval_pure,
-        PrefixCut.prefix_split, carrier_cons, carrier_nil, union_empty]
+        PrefixCut.prefix_split, carrier_cons, carrier_nil, union_empty,
+        Function.Embedding.refl_apply]
       rw [Component.measureReal_carrier _ v, Component.take_left, Component.take_right,
         projIcc_of_mem c.le (eval_cutWithin_mem a agent c.le target)]
       exact intervalValue_eval_cutWithin a agent c.le ht (hval ▸ hlt.le)

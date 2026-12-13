@@ -38,7 +38,14 @@ public structure RetrySpec (a : AllocInstance (Fin n) UnitI) (rounds : List (ℕ
   partition : Allocation.Partitions A (carrier rest.components) (carrier start.components)
   envyFree : EF ⟨A, a.valFuns⟩
   valid : rest.Valid a
-  progress : ∃ w ∈ awardsOf rounds, ∃ i, f * rest.value i ≤ (1 + f) * w.round.bonus i w.owner
+  marker : ∃ w ∈ awardsOf rounds, ∃ i, w.round.bonus i w.owner < f * start.value i ∧
+    f * rest.value i ≤ (1 + f) * w.round.bonus i w.owner
+
+public theorem RetrySpec.progress {a : AllocInstance (Fin n) UnitI} {rounds} {start f A rest}
+    (h : RetrySpec a rounds start f A rest) :
+    ∃ w ∈ awardsOf rounds, ∃ i, f * rest.value i ≤ (1 + f) * w.round.bonus i w.owner := by
+  obtain ⟨w, hw, i, _, le⟩ := h.marker
+  exact ⟨w, hw, i, le⟩
 
 /-- On a split, the new awards and the groups' two disjoint pieces account for the
 starting cake. Each group prefers its own piece by the factor needed for division. -/

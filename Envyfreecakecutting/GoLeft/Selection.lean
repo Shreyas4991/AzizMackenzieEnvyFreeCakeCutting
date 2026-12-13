@@ -84,7 +84,7 @@ private theorem matching_exists (rounds : List (Snapshot n))
   simp [pattern_eq_iff (lengths _ hs) (lengths _ ht)]
 
 /-- On sufficiently many valid snapshots the actual program returns a nonempty proper group. -/
-public theorem run_returns_group (a : AllocInstance (Fin n) UnitI) (share : Share n)
+public theorem run_returns_group {α : Type} (a : AllocInstance α UnitI) (share : Share n α)
     (rounds : List (Snapshot n)) (rest : Piece n)
     (short : ∀ s ∈ rounds, ∃ i, (s.order i).length < n - 1)
     (lengths : ∀ s ∈ rounds, ∀ i, (s.order i).length ≤ n - 1)

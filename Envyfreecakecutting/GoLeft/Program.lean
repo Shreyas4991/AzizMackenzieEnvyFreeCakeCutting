@@ -47,9 +47,6 @@ public def Snapshot.extractedPieces (s : Snapshot n) : List (Piece n) :=
 
 private def emptyPiece (n : ℕ) : Piece n := ⟨[], fun _ _ ↦ 0⟩
 
-private def emptyAllocation (n : ℕ) : Alloc (Fin n) UnitI :=
-  ⟨fun _ ↦ ∅, fun _ ↦ MeasurableSet.empty⟩
-
 /-- Assign each family to its current holder with all strips through that holder's mark. -/
 public def Snapshot.freeze (s : Snapshot n) (holder : Equiv.Perm (Fin n)) :
     Alloc (Fin n) UnitI where
@@ -64,14 +61,18 @@ public structure Division (n : ℕ) where
   allocation : Alloc (Fin n) UnitI
   rest : Piece n
 
+/-- The suffixes returned to the residue when a round is frozen. A pooled family
+leaves its next strip out of this list for the smaller call. -/
+private def Snapshot.returned (s : Snapshot n) (holder : Equiv.Perm (Fin n))
+    (pool : Option (Fin n)) : List (Fin n × Piece n) :=
+  (List.finRange n).flatMap fun k ↦
+    (s.strips k).drop (rank s.order k (holder k) + (if pool = some k then 1 else 0))
+
 /-- Freeze one round and return strips beyond the holder's mark. On a pool round the
 selected family's next strip is set aside for the smaller call. -/
 private noncomputable def freezeRound (s : Snapshot n) (holder : Equiv.Perm (Fin n))
     (pool : Option (Fin n)) (d : Division n) : Division n :=
-  let rest := (List.finRange n).foldr (fun k p ↦
-    let used := rank s.order k (holder k)
-    restore ((s.strips k).drop (used + (if pool = some k then 1 else 0))) p) d.rest
-  ⟨Allocation.union d.allocation (s.freeze holder), rest⟩
+  ⟨Allocation.union d.allocation (s.freeze holder), restore (s.returned holder pool) d.rest⟩
 
 /-- Let each listed agent remove a fixed number of their highest-valued rounds. -/
 public noncomputable def discard (agents : List (Fin n)) (size : ℕ)
@@ -99,8 +100,8 @@ public noncomputable def Snapshot.remainingBonus (s : Snapshot n) (m : Move n)
 
 /-- The recursive call divides a pool among the listed agents, in the original query
 language. GoLeft supplies both the actual cake and its recorded interval values. -/
-public abbrev Share (n : ℕ) := List (Fin n) → Piece n →
-  Prog (RobertsonWebbQuery (Fin n)) (Alloc (Fin n) UnitI)
+public abbrev Share (n : ℕ) (α : Type := Fin n) := List (Fin n) → Piece n →
+  Prog (RobertsonWebbQuery α) (Alloc (Fin n) UnitI)
 
 /-- The order on this family, followed by nonextractors in agent order. -/
 public def participants (order : Fin n → List (Fin n)) (k : Fin n) : List (Fin n) :=
@@ -131,9 +132,9 @@ public noncomputable def stripPool (m : Move n) (rounds : List (Snapshot n)) : P
 /-- Execute one attachment. Return the surviving rounds, all frozen allocations, and the
 unused cake. Selecting rounds compares previously recorded real values. Reassembling the
 cake compares the endpoints of previously cut intervals. -/
-private noncomputable def attach (share : Share n) (order : Fin n → List (Fin n)) (m : Move n)
-    (rounds : List (Snapshot n)) (d : Division n) :
-    Prog (RobertsonWebbQuery (Fin n)) (List (Snapshot n) × Division n) := do
+public noncomputable def attach {α : Type} (share : Share n α) (order : Fin n → List (Fin n))
+    (m : Move n) (rounds : List (Snapshot n)) (d : Division n) :
+    Prog (RobertsonWebbQuery α) (List (Snapshot n) × Division n) := do
   let ⟨frozen, pooled, keep⟩ := select order m rounds
   let early := (participants order m.owner).take (m.offered + 1)
   let d := frozen.foldr (fun s acc ↦ freezeRound s m.holder none acc) d
@@ -142,9 +143,9 @@ private noncomputable def attach (share : Share n) (order : Fin n → List (Fin 
   return (keep, { d with allocation := Allocation.union d.allocation extra })
 
 /-- Carry out the scheduled attachments and freeze the surviving rounds at separation. -/
-private noncomputable def execute (share : Share n) (order : Fin n → List (Fin n))
+private noncomputable def execute {α : Type} (share : Share n α) (order : Fin n → List (Fin n))
     (moves : List (Move n)) (last : Move n) (rounds : List (Snapshot n)) (d : Division n) :
-    Prog (RobertsonWebbQuery (Fin n)) (Division n) := do
+    Prog (RobertsonWebbQuery α) (Division n) := do
   match moves with
   | [] => return rounds.foldr (fun s acc ↦ freezeRound s last.holder none acc) d
   | m :: moves =>
@@ -156,9 +157,11 @@ public def workingSize (n : ℕ) : ℕ :=
   ∏ g ∈ Finset.range (n - 1), ((n - g) * ((g + 1) * n + 1)) ^ n
 
 /-- Select matching rounds, execute the exchanges and return the separated group together
-with the actual division. All rounds outside the working set keep their original awards. -/
-public noncomputable def run (share : Share n) (rounds : List (Snapshot n)) (rest : Piece n) :
-    Prog (RobertsonWebbQuery (Fin n)) (Option (Finset (Fin n) × Division n)) := do
+with the actual division. The allocation starts with awards from the preparation loop.
+All rounds outside the working set keep their original awards. -/
+public noncomputable def run {α : Type} (share : Share n α) (rounds : List (Snapshot n))
+    (rest : Piece n) (previous : Alloc (Fin n) UnitI := Allocation.empty _ _) :
+    Prog (RobertsonWebbQuery α) (Option (Finset (Fin n) × Division n)) := do
   let same (s t : Snapshot n) := decide (∀ i, s.order i = t.order i)
   match rounds.find? (fun s ↦ decide (workingSize n ≤ (rounds.filter (same s)).length)) with
   | none => return none
@@ -169,7 +172,7 @@ public noncomputable def run (share : Share n) (rounds : List (Snapshot n)) (res
       let (matching, others) := rounds.partition (same s)
       let (keep, unused) := matching.splitAt (workingSize n)
       let d := (unused ++ others).foldr (fun t acc ↦ freezeRound t (Equiv.refl _) none acc)
-        ⟨emptyAllocation n, rest⟩
+        ⟨previous, rest⟩
       let final ← execute share s.order plan.attachments plan.separation keep d
       return some (plan.group s.order, final)
 

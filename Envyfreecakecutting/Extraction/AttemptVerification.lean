@@ -53,7 +53,8 @@ private theorem attempt_spec_of_disputed (input : Attempt.ValidInput a rounds p 
   | none =>
     obtain ⟨valid, progress⟩ := decision.retry h
     exact ⟨_, attempt_of_retry cut sweep h, by simpa using full, spec.envyFree, valid,
-      w, hw, agent, progress⟩
+      w, hw, agent, bonus_lt_of_disputed _ input.valid input.bounds.fraction_mem_Icc
+        (fun _ hv ↦ input.saved.award hv) cut, progress⟩
   | some members =>
     exact ⟨_, attempt_of_split cut sweep h, decision.split h, by simpa using full, spec.envyFree,
       by simpa using dis.mono_right spec.residue_subset, hs, valid_remainder spec⟩

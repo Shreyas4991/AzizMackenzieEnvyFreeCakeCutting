@@ -153,34 +153,72 @@ public theorem extract_accepted (awards : List (Award n)) {p : Piece n} (hp : p.
         · obtain ⟨before, after, sub, final, vals⟩ := ih vl tailSaved he later
           exact ⟨before, after, sub.trans inside, final, vals⟩
 
+private theorem mem_agents_of_disputed {marks : Marks n} {f : ℝ} {i : Fin n} {p q : Piece n}
+    (cut : consider marks f = .disputed i p q) : i ∈ marks.agents := by
+  induction marks generalizing q with
+  | rest => contradiction
+  | strip j head tail ih =>
+    simp only [consider] at cut
+    split at cut
+    · cases h : consider tail f with
+      | accepted xs r => simp [h] at cut
+      | disputed k strip rest =>
+        rw [h] at cut
+        obtain ⟨rfl, rfl, _⟩ := Decision.disputed.inj cut
+        exact List.mem_cons_of_mem _ (ih h)
+    · obtain ⟨rfl, _, _⟩ := Decision.disputed.inj cut
+      exact List.mem_cons_self
+
 /-- Finishing the pass or hitting a dispute always refers back to the original saved values. -/
-public theorem extract_disputed_le (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
+private theorem extract_disputed_bounds (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
     {fraction : ℝ} (hf : fraction ≤ 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
     (h : Value[a, extract awards p fraction] = .disputed w agent strip rest) :
-    strip.value agent ≤ w.round.bonus agent w.owner := by
+    strip.value agent ≤ w.round.bonus agent w.owner ∧
+      (0 ≤ fraction → w.round.bonus agent w.owner < fraction * p.value agent) := by
   induction awards generalizing p rest with
   | nil => contradiction
   | cons award awards ih =>
     simp only [extract, Prog.eval_bind] at h
     obtain ⟨_, _, snap⟩ := saved award List.mem_cons_self
-    obtain ⟨v, o, _, _⟩ := markAward_spec (owner := award.owner) a snap hp hf
+    obtain ⟨v, o, cover, _, perm⟩ := markAward_spec (owner := award.owner) a snap hp hf
     cases hc : consider Value[a, markAward award.round award.owner p fraction] fraction with
     | disputed i e left =>
       rw [hc] at h
       obtain ⟨rfl, rfl, rfl, rfl⟩ := PassResult.disputed.inj h
-      exact consider_disputed_le v (fun _ ↦ le_rfl) hc
+      exact ⟨consider_disputed_le v (fun _ ↦ le_rfl) hc, fun _ ↦
+        (mem_markers.mp (perm.mem_iff.mp (mem_agents_of_disputed hc))).2⟩
     | accepted strips left =>
       rw [hc] at h
       simp only [Prog.eval_bind] at h
       have part := consider_partition v o fraction
-      rw [hc] at part
+      rw [hc, cover] at part
       cases he : Value[a, extract awards left fraction] with
       | accepted xs r => simp [he] at h
       | disputed next j e r =>
         rw [he] at h
         obtain ⟨rfl, rfl, rfl, _⟩ := PassResult.disputed.inj h
-        exact ih (part.valid_of_mem (by simp)) (fun w hw ↦ saved w (List.mem_cons_of_mem _ hw)) he
+        have valid := part.valid_of_mem (p := left) (by simp)
+        obtain ⟨le, small⟩ := ih valid (fun w hw ↦ saved w (List.mem_cons_of_mem _ hw)) he
+        exact ⟨le, fun hf ↦ (small hf).trans_le (mul_le_mul_of_nonneg_left
+          (valid.value_mono hp (part.subset (by simp)) _) hf)⟩
+
+public theorem extract_disputed_le (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
+    {fraction : ℝ} (hf : fraction ≤ 1)
+    (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
+    {w : Award n} {agent : Fin n} {strip rest : Piece n}
+    (h : Value[a, extract awards p fraction] = .disputed w agent strip rest) :
+    strip.value agent ≤ w.round.bonus agent w.owner :=
+  (extract_disputed_bounds awards hp hf saved h).1
+
+/-- Only an agent with a bonus below the threshold at the start can trigger a dispute. -/
+public theorem bonus_lt_of_disputed (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
+    {fraction : ℝ} (hf : fraction ∈ Set.Icc (0 : ℝ) 1)
+    (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
+    {w : Award n} {agent : Fin n} {strip rest : Piece n}
+    (h : Value[a, extract awards p fraction] = .disputed w agent strip rest) :
+    w.round.bonus agent w.owner < fraction * p.value agent :=
+  (extract_disputed_bounds awards hp hf.2 saved h).2 hf.1
 
 end EnvyFreeCake.Extraction

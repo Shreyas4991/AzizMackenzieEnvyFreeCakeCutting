@@ -6,6 +6,7 @@ Authors: Shreyas Srinivas
 module
 
 public import Envyfreecakecutting.GoLeft.Exchange
+import all Envyfreecakecutting.GoLeft.Exchange
 import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 
 /-!
@@ -114,6 +115,56 @@ private theorem selectMove_spec (order : Fin n → List (Fin n)) (s : Families n
       · simpa [← heq] using give
       · exact (other j hlive).resolve_left hm
 
+private theorem remaining_offerNext (limit : Fin n → ℕ) (s : Families n) (m : Move n)
+    (pos : 0 < limit m.owner - s.offered m.owner) :
+    (∑ i, (limit i - (offerNext s m).offered i)) + 1 = ∑ i, (limit i - s.offered i) := by
+  rw [← Finset.sum_erase_add _ _ (Finset.mem_univ m.owner),
+    ← Finset.sum_erase_add _ (fun i ↦ limit i - s.offered i) (Finset.mem_univ m.owner)]
+  have same i (hi : i ∈ Finset.univ.erase m.owner) : (offerNext s m).offered i = s.offered i :=
+    Function.update_of_ne (Finset.ne_of_mem_erase hi) _ _
+  rw [Finset.sum_congr rfl (fun i hi ↦ congrArg (limit i - ·) (same i hi))]
+  simp only [offerNext, Function.update_self]
+  omega
+
+private theorem scheduleFrom_bound (order : Fin n → List (Fin n)) (fuel : ℕ) (s : Families n)
+    {plan : Schedule n} (exec : scheduleFrom order fuel s = some plan) :
+    plan.attachments.length ≤ ∑ i, (n - 1 - s.offered i) ∧
+      ∀ m ∈ plan.attachments, m.offered < n - 1 := by
+  induction fuel generalizing plan s with
+  | _ =>
+    have live : ∃ i, s.offered i < n - 1 := by
+      by_contra! dead
+      have empty : (List.finRange n).find?
+          (fun h ↦ decide (s.offered (s.holder.symm h) < n - 1)) = none :=
+        List.find?_eq_none.mpr fun i _ ↦ by simp [dead]
+      rw [scheduleFrom, selectMove, exchange, empty] at exec
+      contradiction
+    obtain ⟨m, hm, eq, lt, _⟩ := selectMove_spec order s live
+    rw [scheduleFrom, hm] at exec
+    simp only [bind, Option.bind_some] at exec
+    split at exec
+    · obtain rfl := Option.some.inj exec
+      simp
+    · first
+      | contradiction
+      | rename_i k ih _ _
+        cases tail : scheduleFrom order k (offerNext s m) with
+        | none => simp [tail] at exec
+        | some next =>
+          simp only [tail, Option.bind_some, pure, Option.some.injEq] at exec
+          subst plan
+          obtain ⟨len, steps⟩ := ih _ tail
+          rw [← remaining_offerNext (fun _ ↦ n - 1) s m (by omega)]
+          exact ⟨Nat.succ_le_succ len, by simpa [lt] using steps⟩
+
+/-- Each family can offer at most one strip per nonowner. This bound holds whenever
+the schedule succeeds, independently of how the extraction orders were obtained. -/
+public theorem schedule_bound {order : Fin n → List (Fin n)} {plan : Schedule n}
+    (exec : schedule order = some plan) :
+    plan.attachments.length ≤ n * (n - 1) ∧ ∀ m ∈ plan.attachments, m.offered < n - 1 := by
+  unfold schedule at exec
+  simpa using scheduleFrom_bound _ _ _ exec
+
 private theorem scheduleFrom_spec (order : Fin n → List (Fin n)) (fuel : ℕ) (s : Families n)
     (bounds : ∀ i, s.offered i ≤ (order i).length)
     (short : ∃ i, (order i).length < n - 1)
@@ -132,20 +183,7 @@ private theorem scheduleFrom_spec (order : Fin n → List (Fin n)) (fuel : ℕ) 
     by_cases done : (order m.owner).length ≤ m.offered
     · simp [le_antisymm done (eq ▸ bounds m.owner), lt]
     · have hpos : 0 < (order m.owner).length - s.offered m.owner := by omega
-      have total : (∑ i, ((order i).length - (offerNext s m).offered i)) + 1 =
-          ∑ i, ((order i).length - s.offered i) := by
-        rw [← Finset.sum_erase_add _ _ (Finset.mem_univ m.owner),
-          ← Finset.sum_erase_add _ (fun i ↦ (order i).length - s.offered i)
-            (Finset.mem_univ m.owner)]
-        have same : ∀ i ∈ Finset.univ.erase m.owner, (offerNext s m).offered i = s.offered i :=
-          fun i hi ↦ Function.update_of_ne (Finset.ne_of_mem_erase hi) _ _
-        have sums : (∑ i ∈ Finset.univ.erase m.owner, ((order i).length -
-            (offerNext s m).offered i)) = ∑ i ∈ Finset.univ.erase m.owner,
-            ((order i).length - s.offered i) :=
-          Finset.sum_congr rfl (fun i hi ↦ congrArg ((order i).length - ·) (same i hi))
-        rw [sums]
-        simp only [offerNext, Function.update_self]
-        omega
+      have total := remaining_offerNext (fun i ↦ (order i).length) s m hpos
       rw [ite_eq_right done]
       first
       | omega

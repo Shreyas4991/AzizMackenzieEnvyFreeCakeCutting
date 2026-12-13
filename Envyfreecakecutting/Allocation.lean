@@ -92,6 +92,26 @@ public theorem ef_union (hA : EF ⟨A, v⟩) (hB : EF ⟨B, v⟩)
     (hd : ∀ i, Disjoint (A.alloc i) (B.alloc i)) :
     EF ⟨union A B, v⟩ := fun i j ↦ efAgents_union (hA i j) (hB i j) (hd i) (hd j)
 
+/-- The allocation before the first award. -/
+public def empty (α X : Type) [MeasurableSpace X] : Alloc α X :=
+  ⟨fun _ ↦ ∅, fun _ ↦ MeasurableSet.empty⟩
+
+@[simp] public theorem alloc_empty (i : α) : (empty α X).alloc i = ∅ := by rfl
+
+/-- An envy-free division of everything except the specified residue. -/
+public structure FairPartition (v : α → ValFunction X) (A : Alloc α X) (residue cake : Set X) :
+    Prop extends Partitions A residue cake where
+  fair : EF ⟨A, v⟩
+
+public theorem FairPartition.empty (v : α → ValFunction X) (cake : Set X) :
+    FairPartition v (Allocation.empty α X) cake cake :=
+  ⟨⟨by simp [Pairwise], by simp, by simp⟩, fun _ _ ↦ le_rfl⟩
+
+public theorem FairPartition.union (h : FairPartition v A residue cake)
+    (h' : FairPartition v B rest residue) : FairPartition v (union A B) rest cake :=
+  ⟨h.toPartitions.union h'.toPartitions,
+    ef_union h.fair h'.fair fun i ↦ (h.disjointResidue i).mono_right (h'.share_subset i)⟩
+
 /-- Each agent values their share at least at the average value of the allocated cake. -/
 public theorem average_le_of_ef [Fintype α] (h : EF ⟨A, v⟩) (agent : α) :
     ((v agent).val : Measure X).real (⋃ i, A.alloc i) / Fintype.card α ≤

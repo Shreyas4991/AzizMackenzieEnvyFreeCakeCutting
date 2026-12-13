@@ -82,8 +82,9 @@ public noncomputable def History.record (history : History α ι) (matched : Lis
 /-- Insert a mark into the gap straddling a target. Equality with the upper entry
 places the new entry immediately to its right. A missing gap reports an infeasible target. -/
 public noncomputable def History.mark (history : History α ι) (agent : α) (observers : Finset α)
-    (margin : Entry ι) (target : SymbolicValue) (useLength : α → Bool := fun _ ↦ false) :
-    Prog (RobertsonWebbQuery α) (Option (History α ι × Entry ι)) := do
+    (margin : Entry ι) (target : SymbolicValue) (useLength : α → Bool := fun _ ↦ false)
+    {β : Type} (embed : α ↪ β := by exact Function.Embedding.refl _) :
+    Prog (RobertsonWebbQuery β) (Option (History α ι × Entry ι)) := do
   let value p := history.value ⟨margin.label, p⟩
   let gaps := history.gaps margin.label
   match gaps.find? (fun g ↦ margin.position ≤ g.left ∧
@@ -91,7 +92,7 @@ public noncomputable def History.mark (history : History α ι) (agent : α) (ob
   | none => return none
   | some g =>
     let mark ← placeTrim agent observers history.cache g.components (value g.right)
-        (value g.left) target useLength
+        (value g.left) target useLength embed
     let pos := (g.left + g.right) / 2
     let e : Entry ι := ⟨margin.label, pos⟩
     let refined := gaps.flatMap fun old ↦
