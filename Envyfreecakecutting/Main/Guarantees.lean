@@ -79,9 +79,8 @@ public theorem evals_ge_of_runs (hn : 1 < n) (h : Runs a (run n) A c) : n ≤ c.
 
 /-- Count both kinds of physical queries along the actual path. -/
 public theorem queries_of_runs (h : Runs a (run n) A c) :
-    c.evals + c.marks ≤ n ^ (5 * n ^ 2 * (20 * n + 1)) := by
-  have le := cost_of_runs h
-  exact (Nat.add_le_add le.1 le.2).trans (by simpa using queryBound_le_cubic n)
+    c.evals + c.marks ≤ n ^ (5 * n ^ 2 * (20 * n + 1)) :=
+  azizMackenzie_queries_cubic h
 
 /-- Every legal execution partitions the whole cake without envy. -/
 public theorem fairPartition_of_runs

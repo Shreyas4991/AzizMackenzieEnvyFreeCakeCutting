@@ -167,14 +167,38 @@ public theorem queryBound_le (n : ℕ) :
   gcongr
   exact Nat.le_self_pow (by positivity) _
 
+/-- The bound with a cubic exponent implies the paper's five-power bound.
+For two agents the cubic exponent already exceeds the shorter tower used above. -/
+public theorem cubic_le_tower (n : ℕ) :
+    n ^ (5 * n ^ 2 * (20 * n + 1)) ≤ n ^ (n ^ (n ^ (n ^ (n ^ n)))) := by
+  by_cases hn : n ≤ 1
+  · interval_cases n <;> simp
+  apply Nat.pow_le_pow_right (by omega)
+  by_cases two : n = 2
+  · subst n
+    exact le_trans (by decide : 5 * 2 ^ 2 * (20 * 2 + 1) ≤ 2 ^ 16)
+      (Nat.pow_le_pow_right (by decide) (by decide : 16 ≤ 2 ^ (2 ^ (2 ^ 2))))
+  have hn : 3 ≤ n := by omega
+  refine (exponent_le hn).trans ?_
+  gcongr
+  exact Nat.le_self_pow (by positivity) _
+
+/-- The estimate with a cubic exponent includes one initial evaluation per agent. -/
+public theorem queries_divide_le_cubic (a : AllocInstance (Fin n) UnitI) (tape : List UnitI)
+    (p : Piece n) :
+    n + Complexity[a, tape, divide (Function.Embedding.refl _) p].evals +
+      Complexity[a, tape, divide (Function.Embedding.refl _) p].marks ≤
+        n ^ (5 * n ^ 2 * (20 * n + 1)) := by
+  have h := time_divide_replay_le (tape := tape) a (Function.Embedding.refl _) p
+  exact (Nat.add_le_add (Nat.add_le_add_left h.1 n) h.2).trans (queryBound_le_cubic n)
+
 /-- Even after paying for one initial evaluation per agent, the recursive
 division stays within the Aziz–Mackenzie query bound. -/
 public theorem queries_divide_le (a : AllocInstance (Fin n) UnitI) (tape : List UnitI)
     (p : Piece n) :
     n + Complexity[a, tape, divide (Function.Embedding.refl _) p].evals +
       Complexity[a, tape, divide (Function.Embedding.refl _) p].marks ≤
-        n ^ (n ^ (n ^ (n ^ (n ^ n)))) := by
-  have h := time_divide_replay_le (tape := tape) a (Function.Embedding.refl _) p
-  exact (Nat.add_le_add (Nat.add_le_add_left h.1 n) h.2).trans (queryBound_le n)
+        n ^ (n ^ (n ^ (n ^ (n ^ n)))) :=
+  (queries_divide_le_cubic a tape p).trans (cubic_le_tower n)
 
 end EnvyFreeCake.Main

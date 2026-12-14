@@ -1,12 +1,12 @@
 # Envy-free cake cutting
 
-This project formalizes the Aziz–Mackenzie protocol in Algolean's Robertson–Webb query language.
+This project formalizes the Aziz–Mackenzie protocol in Algolean's Robertson–Webb query language. 
 The mathematical specification follows [version 13 of the paper](https://arxiv.org/html/1604.03655v13).
 The [authors' Lean development](https://github.com/SimonWMackenzie/aziz-mackenzie-bounded-lean)
 provides theorem statements and boundary cases for comparison.
 
 Start with [AzizMackenzie.lean](Envyfreecakecutting/AzizMackenzie.lean) for the algorithm,
-its query bound and its correctness theorem. Import `Envyfreecakecutting.AzizMackenzie` to use them.
+both query bounds and its correctness theorem. Import `Envyfreecakecutting.AzizMackenzie` to use them.
 
 ## Where to read the protocols
 
@@ -49,7 +49,7 @@ The same question may receive different correct answers on different occasions.
 
 ### Why the query bound is smaller here
 
-[Main.queries_of_runs](Envyfreecakecutting/Main/Guarantees.lean) gives the stronger upper
+[azizMackenzie_queries_cubic](Envyfreecakecutting/AzizMackenzie.lean) gives the stronger upper
 bound `n ^ (5 * n ^ 2 * (20 * n + 1))`. It counts questions to agents. Computations on
 answers already received, such as comparing two saved values, are free in this model.
 

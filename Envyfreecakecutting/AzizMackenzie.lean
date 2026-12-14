@@ -38,15 +38,20 @@ public noncomputable def azizMackenzie (n : ℕ) [NeZero n] :
 variable {n : ℕ} [NeZero n] {a : AllocInstance (Fin n) UnitI}
 variable {A : Alloc (Fin n) UnitI} {c : RWCosts}
 
-/-- The Aziz–Mackenzie bound counts all evaluations and marks in a legal execution. -/
-public theorem azizMackenzie_queries (h : Runs a (azizMackenzie n) A c) :
-    c.evals + c.marks ≤ n ^ (n ^ (n ^ (n ^ (n ^ n)))) := by
+/-- With the parameters used here, the number of queries has a bound with a cubic exponent. -/
+public theorem azizMackenzie_queries_cubic (h : Runs a (azizMackenzie n) A c) :
+    c.evals + c.marks ≤ n ^ (5 * n ^ 2 * (20 * n + 1)) := by
   obtain ⟨tape, _, rfl⟩ := h.replay
   by_cases one : n = 1
   · subst n
     simp [azizMackenzie]
-  simpa [azizMackenzie, one] using Main.queries_divide_le a tape
+  simpa [azizMackenzie, one] using Main.queries_divide_le_cubic a tape
     ⟨[Component.whole], Value[a, initRows (List.finRange n) [Component.whole]]⟩
+
+/-- The Aziz–Mackenzie bound counts all evaluations and marks in a legal execution. -/
+public theorem azizMackenzie_queries (h : Runs a (azizMackenzie n) A c) :
+    c.evals + c.marks ≤ n ^ (n ^ (n ^ (n ^ (n ^ n)))) :=
+  (azizMackenzie_queries_cubic h).trans (Main.cubic_le_tower n)
 
 /-- Every legal execution divides the whole cake into disjoint shares without envy. -/
 public theorem azizMackenzie_spec
