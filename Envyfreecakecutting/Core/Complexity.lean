@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Program
 public import Envyfreecakecutting.SubCore.Recursive.Complexity
 import Envyfreecakecutting.EqualPieces.CachedVerification
@@ -23,24 +24,29 @@ namespace EnvyFreeCake.Core
 
 open Algolean.Algorithms Residue SubCore.Recursive
 
+variable {tape : List UnitI}
+
 /-- Offering already cut pieces pays only for the SubCore call. -/
 public theorem time_offer_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
     (cache : Fin n → Component → ℝ) (pieces : Fin n → List Component) :
-    Complexity[a, offer agent cache pieces] ≤ ⟨n * markBound n (n - 1), markBound n (n - 1)⟩ := by
-  simpa [offer, Prog.time_bind, List.length_erase_of_mem (List.mem_finRange agent)] using
+    Complexity[a, tape, offer agent cache pieces] ≤ ⟨n * markBound n (n - 1),
+      markBound n (n - 1)⟩ := by
+  simpa [offer, Replay.time_bind, List.length_erase_of_mem (List.mem_finRange agent)] using
     time_root_le a Finset.univ ((List.finRange n).erase agent) cache pieces Finset.univ
 
 /-- Count primitive evaluations and marks for one call with the input values already cached. -/
 public theorem time_run_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
     (cache : Fin n → Component → ℝ) (cs : List Component) :
     let k := (n - 1) + markBound n (n - 1)
-    Complexity[a, run agent cache cs] ≤ ⟨n * k,k⟩ := by
+    Complexity[a, tape, run agent cache cs] ≤ ⟨n * k,k⟩ := by
   let agents := List.finRange n
   let hn := Nat.zero_lt_of_lt agent.isLt
-  let division := Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn]
-  have first := EqualPieces.time_equalPiecesWithCache a agent agents cache cs n hn
-  have second := time_offer_le a agent division.2 division.1
-  simp only [run, Prog.time_bind, Nat.mul_add]
+  let division := Value[a, tape, EqualPieces.equalPiecesWithCache agent agents cache cs n hn]
+  have first := EqualPieces.time_equalPiecesWithCache (tape := tape) a agent agents cache cs n hn
+  have second := time_offer_le (tape := tape.drop Complexity[a, tape,
+    EqualPieces.equalPiecesWithCache agent agents cache cs n hn].marks)
+      a agent division.2 division.1
+  simp only [run, Replay.time_bind, Nat.mul_add]
   exact ⟨by simpa [agents] using Nat.add_le_add first.1 second.1, Nat.add_le_add first.2 second.2⟩
 
 /-- The closed bound for one Core call also leaves room for one initial evaluation
@@ -72,9 +78,9 @@ public theorem queryBound_add_one_le {n : ℕ} (hn : 0 < n) :
 the bound of Lemma 4.1. -/
 public theorem total_run_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
     (cache : Fin n → Component → ℝ) (cs : List Component) :
-    let cost := Complexity[a, run agent cache cs]
+    let cost := Complexity[a, tape, run agent cache cs]
     cost.evals + cost.marks ≤ (n ^ 2) ^ (n + 1) := by
-  have h := time_run_le a agent cache cs
+  have h := time_run_le (tape := tape) a agent cache cs
   have bound := queryBound_add_one_le (Nat.zero_lt_of_lt agent.isLt)
   dsimp only at bound
   rw [Nat.add_mul, Nat.one_mul] at bound

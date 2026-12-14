@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Gaps
 import all Envyfreecakecutting.SubCore.Recursive.Gaps
 import all Envyfreecakecutting.SubCore.Recursive.History
@@ -25,6 +26,8 @@ values.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms
+
+variable {tape : List UnitI}
 
 public theorem length_atDepth {d : ℕ} {x : SymbolicValue} (h : (ofLex x).2.length ≤ d) :
     (ofLex (atDepth d x)).2.length = d := by simp [atDepth, Nat.add_sub_of_le h]
@@ -50,14 +53,15 @@ variable {a : AllocInstance α UnitI} {observers : Finset α}
 /-- The order key of a newly inserted mark differs from every saved margin at launch. -/
 public theorem History.OrderedKeys.mark_fresh {hist next : History α ι} (keys : hist.OrderedKeys)
     {agent : α} {margin e : Entry ι} {b : SymbolicValue}
-    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) : ¬ hist.IsMargin e := by
+    (h : Value[a, tape, hist.mark agent observers margin b] = some (next,
+      e)) : ¬ hist.IsMargin e := by
   simp only [History.mark] at h
   split at h
   · simp at h
   · rename_i gap hg
     have hm := List.mem_of_find?_eq_some hg
     have hgap := (keys _).valid_gap hm
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     intro he
     obtain ⟨d, hd, he⟩ := List.mem_map.mp he
@@ -67,7 +71,7 @@ public theorem History.OrderedKeys.mark_fresh {hist next : History α ι} (keys 
 public theorem History.OrderedKeys.mark_other {hist next : History α ι} (keys : hist.OrderedKeys)
     {agent i : α} {margin e old : Entry ι} {b : SymbolicValue} (ho : hist.IsMargin old)
     (other : i ≠ agent ∨ old.label ≠ margin.label)
-    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) :
+    (h : Value[a, tape, hist.mark agent observers margin b] = some (next, e)) :
     next.value old i = (hist.value old i).extend 0 := by
   simp only [History.mark] at h
   split at h
@@ -75,7 +79,7 @@ public theorem History.OrderedKeys.mark_other {hist next : History α ι} (keys 
   · rename_i gap hg
     have hm := List.mem_of_find?_eq_some hg
     have hgap := (keys _).valid_gap hm
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have hne : old ≠ ⟨margin.label, (gap.left + gap.right) / 2⟩ := by
       rintro rfl
@@ -87,7 +91,7 @@ public theorem History.OrderedKeys.mark_other {hist next : History α ι} (keys 
 inside a gap, even if its physical endpoint coincides with the end of the piece. -/
 private theorem terminal_mark {hist next : History α ι} (keys : hist.OrderedKeys)
     {agent : α} {margin e : Entry ι} {b : SymbolicValue}
-    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) (l : ι) (i : α) :
+    (h : Value[a, tape, hist.mark agent observers margin b] = some (next, e)) (l : ι) (i : α) :
     ∃ q, next.value ⟨l, 1⟩ i = (hist.value ⟨l, 1⟩ i).extend q := by
   simp only [History.mark] at h
   split at h
@@ -96,7 +100,7 @@ private theorem terminal_mark {hist next : History α ι} (keys : hist.OrderedKe
     have hm := List.mem_of_find?_eq_some hg
     have hv := (keys _).valid_gap hm
     have hmax := (keys _).right_le_end gap hm
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have hne : (⟨l, 1⟩ : Entry ι) ≠ ⟨margin.label, (gap.left + gap.right) / 2⟩ := by
       intro he
@@ -119,7 +123,8 @@ private structure Eligible (h : History α ι) (b : α → SymbolicValue) (p : �
 private theorem Eligible.mark {hist next : History α ι} (keys : hist.OrderedKeys)
     {b : α → SymbolicValue}
     {p : α × Entry ι} (old : Eligible hist b p) {agent : α} {margin e} {v}
-    (h : Value[a, hist.mark agent observers margin v] = some (next, e)) : Eligible next b p := by
+    (h : Value[a, tape, hist.mark agent observers margin v] = some (next,
+      e)) : Eligible next b p := by
   have hd := (mark_spec a observers h).2.1
   obtain ⟨q, hq⟩ := terminal_mark keys h p.2.label p.1
   refine ⟨(isMargin_mark a _ _ h).2 _ old.margin, hd ▸ old.fits.step, ?_, ?_⟩

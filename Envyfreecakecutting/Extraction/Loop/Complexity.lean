@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Loop.PreparationVerification
 public import Envyfreecakecutting.Extraction.Complexity
 public import Envyfreecakecutting.Discrepancy.Complexity
@@ -24,6 +26,8 @@ namespace EnvyFreeCake.Extraction.Loop
 
 open Algolean.Algorithms Core.Sweep SubCore.Recursive
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI)
 
 local instance orderedCosts : IsOrderedAddMonoid RWCosts where
@@ -42,15 +46,15 @@ public def visitCost (n awards block : ℕ) : RWCosts :=
 
 private theorem time_shrink_le (i : Fin n) (bonus upper : ℝ) (fuel : ℕ)
     (A : Alloc (Fin n) UnitI) (p : Piece n) :
-    Complexity[a, shrink i bonus upper fuel A p] ≤ fuel • coreCost n := by
-  induction fuel generalizing A p with
+    Complexity[a, tape, shrink i bonus upper fuel A p] ≤ fuel • coreCost n := by
+  induction fuel generalizing tape A p with
   | zero => simp [shrink]
   | succ k ih =>
     rw [shrink, succ_nsmul']
     split
-    · simpa only [Prog.time_pure] using cost_nonneg _
-    · simp only [Prog.time_bind]
-      have step := time_iterate_le a [i] p.cache p.components
+    · simpa only [Replay.time_pure] using cost_nonneg _
+    · simp only [Replay.time_bind]
+      have step := time_iterate_le (tape := tape) a [i] p.cache p.components
       simp only [List.length_cons, List.length_nil, zero_add, one_nsmul] at step
       apply add_le_add step
       split
@@ -58,46 +62,47 @@ private theorem time_shrink_le (i : Fin n) (bonus upper : ℝ) (fuel : ℕ)
       · apply ih
 
 private theorem time_attempt_le (rs : List (ℕ × Core.Result n)) (p : Piece n) (block : ℕ) :
-    Complexity[a, attempt rs p block] ≤ visitCost n (awardsOf rs).length block := by
-  rw [attempt, Prog.time_bind, visitCost]
+    Complexity[a, tape, attempt rs p block] ≤ visitCost n (awardsOf rs).length block := by
+  rw [attempt, Replay.time_bind, visitCost]
   apply add_le_add (time_extract_le ..)
   split
   · split <;> exact cost_nonneg _
-  · simp only [Prog.time_bind]
-    rename_i strip rest _
-    have step := Discrepancy.time_run_le a strip rest block
-    split <;> first | simpa only [Prog.time_pure, add_zero, coreCost] using step
-                    | split <;> simpa only [Prog.time_pure, add_zero, coreCost] using step
+  · simp only [Replay.time_bind]
+    rename_i strip rest exec
+    have step := Discrepancy.time_run_le (tape := Replay.remaining exec) a strip rest block
+    split <;> first | simpa only [Replay.time_pure, add_zero, coreCost] using step
+                    | split <;> simpa only [Replay.time_pure, add_zero, coreCost] using step
 
 private theorem time_visit_le (rs : List (ℕ × Core.Result n)) (block fuel : ℕ)
     (A : Alloc (Fin n) UnitI) (p : Piece n) :
-    Complexity[a, visit rs block fuel A p] ≤
+    Complexity[a, tape, visit rs block fuel A p] ≤
       (fuel + 1) • visitCost n (awardsOf rs).length block := by
   let b := visitCost n (awardsOf rs).length block
-  have gap (i : Fin n) (bonus upper : ℝ) (A : Alloc (Fin n) UnitI) (p : Piece n) :
-      Complexity[a, shrink i bonus upper (2 * block) A p] ≤ b := by
+  have gap {tape : List UnitI} (i : Fin n) (bonus upper : ℝ) (A :
+    Alloc (Fin n) UnitI) (p : Piece n) :
+      Complexity[a, tape, shrink i bonus upper (2 * block) A p] ≤ b := by
     apply (time_shrink_le ..).trans
     apply (nsmul_le_nsmul_left (cost_nonneg _) (show 2 * block ≤ 2 * (n * block) by
       have := Nat.mul_le_mul_right block (show 1 ≤ n by have := i.isLt; omega)
       omega)).trans
     exact le_add_of_nonneg_left (cost_nonneg _)
-  induction fuel generalizing A p with
+  induction fuel generalizing tape A p with
   | _ =>
     rw [visit, succ_nsmul']
     split
     · first
       | exact cost_nonneg _
       | dsimp only
-        simp only [Prog.time_bind]
+        simp only [Replay.time_bind]
         apply add_le_add (gap ..)
         split <;> first | exact cost_nonneg _ | solve_by_elim
-    · simp only [Prog.time_bind]
+    · simp only [Replay.time_bind]
       apply add_le_add (time_attempt_le ..)
       split <;> first | exact cost_nonneg _ | solve_by_elim
 
 /-- Cost of all attempts and cutter turns on a fixed list of saved rounds. -/
 public theorem time_run_le (rs : List (ℕ × Core.Result n)) (block : ℕ) (p : Piece n) :
-    Complexity[a, run rs block p] ≤ (2 * (comparisons rs).length + 1) •
+    Complexity[a, tape, run rs block p] ≤ (2 * (comparisons rs).length + 1) •
       visitCost n (awardsOf rs).length block :=
   time_visit_le ..
 
@@ -109,11 +114,11 @@ public theorem time_run_le (rs : List (ℕ × Core.Result n)) (block : ℕ) (p :
 public theorem time_prepare_le [NeZero n] (p : Piece n) :
     let rounds := snapshotCount n
     let awards := rounds * n
-    Complexity[a, prepare n p] ≤ rounds • coreCost n +
+    Complexity[a, tape, prepare n p] ≤ rounds • coreCost n +
       (2 * (awards * n) + 1) • visitCost n awards (blockLength n awards) := by
   dsimp only
-  rw [prepare, Prog.time_bind, time_iterateWithSnapshots]
-  have first := time_iterate_le a (cutters n) p.cache p.components
+  rw [prepare, Replay.time_bind, time_iterateWithSnapshots]
+  have first := time_iterate_le (tape := tape) a (cutters n) p.cache p.components
   simp only [cutters, List.length_ofFn] at first
   apply add_le_add first
   split
@@ -122,10 +127,12 @@ public theorem time_prepare_le [NeZero n] (p : Piece n) :
     have len : record.snapshots.length = snapshotCount n := by
       simpa [cutters] using length_snapshots_of_all_saved exec
         (fun j hj ↦ by simpa [List.range_eq_range'] using hj)
-    simp only [Prog.time_bind]
-    have step := time_run_le a record.snapshots (blockLength n (record.snapshots.length * n))
+    simp only [Replay.time_bind]
+    have step := time_run_le (tape := tape.drop Complexity[a, tape,
+      iterate (cutters n) p.cache p.components].marks)
+        a record.snapshots (blockLength n (record.snapshots.length * n))
       (Discrepancy.remainder record.final)
     simp only [length_comparisons, length_awardsOf, len] at step
-    split <;> simpa only [Prog.time_pure, add_zero, len] using step
+    split <;> simpa only [Replay.time_pure, add_zero, len] using step
 
 end EnvyFreeCake.Extraction.Loop

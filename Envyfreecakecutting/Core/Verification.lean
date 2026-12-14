@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Offers
 import Envyfreecakecutting.EqualPieces.CachedVerification
 import all Envyfreecakecutting.Core.Program
@@ -21,6 +23,8 @@ partition the input. The returned cache supplies the values needed for another c
 namespace EnvyFreeCake.Core
 
 open Algolean.Algorithms MeasureTheory Residue SubCore.Recursive
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
 
@@ -95,11 +99,12 @@ an envy-free allocation and a residue satisfying the same input conditions. -/
 public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (cache : Fin n → Component → ℝ) (cs : List Component) (ordered : Ordered cs)
     (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs) :
-    ∃ r, Value[a, run agent cache cs] = some r ∧ IsAllocation a agent cs r := by
+    ∃ r, Value[a, tape, run agent cache cs] = some r ∧ IsAllocation a agent cs r := by
   let agents := List.finRange n
   let hn := Nat.zero_lt_of_lt agent.isLt
-  generalize hd : Value[a, EqualPieces.equalPiecesWithCache agent agents cache cs n hn] = division
-  have eq := EqualPieces.pieces_equalPiecesWithCache a agent agents
+  generalize hd : Value[a, tape, EqualPieces.equalPiecesWithCache agent agents cache cs n hn] =
+    division
+  have eq := EqualPieces.pieces_equalPiecesWithCache (tape := tape) a agent agents
       (List.mem_finRange agent) cache cs n hn
   rw [hd] at eq
   have partition : EqualPieces.IsPartition cs division.1 := by
@@ -109,14 +114,16 @@ public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure 
     rw [eq]
     exact EqualPieces.measureReal_equalPieces a agent (cache agent) cs n hn ordered (cached agent) l
   have rows l i (_ : i ∈ (Finset.univ : Finset (Fin n))) :=
-      EqualPieces.cacheCorrect_equalPiecesWithCache
+      EqualPieces.cacheCorrect_equalPiecesWithCache (tape := tape)
     a agent agents cache cs n hn i (List.mem_finRange i) (cached i) l
   simp only [hd] at rows
-  obtain ⟨r, hr, h⟩ := offer_spec a agent division.2 division.1 partition.ordered (fun l i ↦
+  obtain ⟨r, hr, h⟩ := offer_spec (tape := tape.drop Complexity[a, tape,
+    EqualPieces.equalPiecesWithCache agent agents cache cs n hn].marks)
+      a agent division.2 division.1 partition.ordered (fun l i ↦
     rows l i (by simp))
     (fun l j ↦ (value l).trans (value j).symm)
   refine ⟨r, ?_, ?_⟩
-  · simp only [run, Prog.eval_bind]
+  · simp only [run, Replay.eval_bind]
     dsimp [agents] at hd
     rw [hd]
     exact hr

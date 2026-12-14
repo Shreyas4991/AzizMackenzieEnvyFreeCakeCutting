@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Attempt
 public import Envyfreecakecutting.Extraction.Values
 public import Envyfreecakecutting.Core.Sweep.CutterBonus
@@ -28,6 +29,8 @@ ensure the exchange schedule ends with a smaller group.
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory Residue GoLeft
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -165,12 +168,12 @@ public theorem accepted_snapshots {rounds : List (ℕ × Core.Result n)} {p : Pi
     (unique : (rounds.map Prod.fst).Nodup)
     (saved : SavedOn a rounds (carrier p.components))
     {entries : List (Association n)} {rest : Piece n}
-    (h : Value[a, extract (awardsOf rounds) p f] = .accepted entries rest) :
+    (h : Value[a, tape, extract (awardsOf rounds) p f] = .accepted entries rest) :
     ∃ snaps, rounds.mapM (fun (j, r) ↦ Snapshot.ofRound j r entries) = some snaps ∧
       snaps.map Snapshot.round = rounds.map Prod.snd ∧
       ∀ s ∈ snaps, Extracted a f p rest s ∧ DistinctOrders s.order ∧
         (∀ k, (s.order k).length ≤ n - 1) ∧ ∃ k, (s.order k).length < n - 1 := by
-  have part := extract_partition _ hp hf (fun _ hw ↦ saved.award hw)
+  have part := extract_partition (tape := tape) _ hp hf (fun _ hw ↦ saved.award hw)
   rw [h] at part
   have one (jr : ℕ × Core.Result n) (mem : jr ∈ rounds) :
       ∃ s, Snapshot.ofRound jr.1 jr.2 entries = some s ∧ s.round = jr.2 ∧

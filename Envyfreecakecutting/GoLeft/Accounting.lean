@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.GoLeft.Pool
 public import Envyfreecakecutting.Extraction.Ready
 import all Envyfreecakecutting.GoLeft.Attachment
@@ -23,6 +24,8 @@ namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms MeasureTheory Extraction Residue
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable {α : Type} {source : AllocInstance α UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -31,9 +34,9 @@ variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 allocation to that group. This is the induction hypothesis for the smaller call to Main. -/
 public def Share.Correct (share : Share n α) (a : AllocInstance (Fin n) UnitI)
     (source : AllocInstance α UnitI := by exact a) : Prop :=
-  ∀ (agents : List (Fin n)), agents.Nodup → agents ≠ [] → agents.length < n →
+  ∀ {tape : List UnitI} (agents : List (Fin n)), agents.Nodup → agents ≠ [] → agents.length < n →
     ∀ p : Piece n, p.Valid a → GroupDivision a agents.toFinset (carrier p.components)
-      Value[source, share agents p]
+      Value[source, tape, share agents p]
 
 omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] in
 /-- The agents sharing a pool form a nonempty proper group at every legal attachment. -/
@@ -42,7 +45,7 @@ public theorem Share.Correct.divide_pool {share : Share n α}
     {order : Fin n → List (Fin n)} (distinct : DistinctOrders order) {families : Families n}
     {m : Move n} (legal : LegalMove order families m) {p : Piece n} (valid : p.Valid a) :
     let early := (participants order m.owner).take (m.offered + 1)
-    GroupDivision a early.toFinset (carrier p.components) Value[source, share early p] := by
+    GroupDivision a early.toFinset (carrier p.components) Value[source, tape, share early p] := by
   intro early
   have live := legal.unfinished
   have len : early.length = m.offered + 1 := by simp [early, distinct]; omega
@@ -63,7 +66,7 @@ public theorem required_le_after_division {share : Share n α}
     (gap : ∀ s ∈ xs, BonusSeparated β (start.value i) (s.round.bonus i m.owner)) :
     let sel := select order m xs
     let agents := (participants order m.owner).take (m.offered + 1)
-    let A := Value[source, share agents (stripPool m sel.pooled)]
+    let A := Value[source, tape, share agents (stripPool m sel.pooled)]
     let next := Function.update families.offered m.owner (m.offered + 1)
     let μ : Measure UnitI := (a.valFuns i).val
     let gain (B : Alloc (Fin n) UnitI) := μ.real (B.alloc i) - μ.real (B.alloc j)
@@ -89,7 +92,7 @@ public theorem required_le_after_division {share : Share n α}
   have pooled : sel.pooled.Subperm xs := select_pooled_subperm order m xs
   have pending' s (hs : s ∈ sel.pooled) := same s (pooled.subset hs) ▸ pending
   obtain ⟨vp, parts⟩ := pool_partition m ready.partition (pooled.trans chosen) pending'
-  have division := correct.divide_pool distinct legal vp
+  have division := correct.divide_pool (tape := tape) distinct legal vp
   have pool := division.poolAdvantage i j
   change PoolAdvantage n (i ∈ ((participants order m.owner).take _).toFinset)
     (j ∈ ((participants order m.owner).take _).toFinset)

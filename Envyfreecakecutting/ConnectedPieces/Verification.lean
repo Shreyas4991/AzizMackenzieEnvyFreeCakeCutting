@@ -51,7 +51,9 @@ private theorem cut_value (mode : Bool) (target : ℝ) (row : Component → ℝ)
     let cut := Value[a, EqualPieces.nextCut agent mode target g row]
     cuttingValue (a.valFuns agent) mode cut.prefix = target := by
   cases mode with
-  | false => exact measureReal_prefix_splitPrefix a agent row ho hc ht fit
+  | false => simpa only [EqualPieces.nextCut,
+      Replay.eval_nil, cuttingValue, Bool.false_eq_true, ite_false] using
+      measureReal_prefix_splitPrefix (tape := []) a agent row ho hc ht fit
   | true => exact EqualPieces.lengthCut_prefix ht fit
 
 private theorem cuttingValue_add (v : ValFunction UnitI) (mode : Bool) {g : List Component}

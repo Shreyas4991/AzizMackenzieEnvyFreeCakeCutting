@@ -148,4 +148,46 @@ public theorem time_refreshRows (cut : PrefixCut cs) :
 end Rows
 
 end PrefixCut
+@[simp] public theorem replay_eval_initRows (tape : List UnitI)
+    [DecidableEq α] (agents : List α) (cs : List Component) :
+    Value[a, tape, initRows agents cs] = Value[a, initRows agents cs] :=
+  Replay.eval_of_no_marks _ _ _ (by rw [time_initRows])
+
+@[simp] public theorem replay_time_initRows (tape : List UnitI)
+    [DecidableEq α] (agents : List α) (cs : List Component) :
+    Complexity[a, tape, initRows agents cs] = Complexity[a, initRows agents cs] :=
+  Replay.time_of_no_marks _ _ _ (by rw [time_initRows])
+
+@[simp] public theorem PrefixCut.replay_eval_refreshCache (tape : List UnitI)
+    {cs} (k : PrefixCut cs) (cache : Component → ℝ) :
+    Value[a, tape, k.refreshCache agent cache] = Value[a, k.refreshCache agent cache] :=
+  Replay.eval_of_no_marks _ _ _ (by rw [PrefixCut.time_refreshCache])
+
+@[simp] public theorem PrefixCut.replay_time_refreshCache (tape : List UnitI)
+    {cs} (k : PrefixCut cs) (cache : Component → ℝ) :
+    Complexity[a, tape, k.refreshCache agent cache] = Complexity[a, k.refreshCache agent cache] :=
+  Replay.time_of_no_marks _ _ _ (by rw [PrefixCut.time_refreshCache])
+
+@[simp] public theorem PrefixCut.replay_eval_refreshRows (tape : List UnitI)
+    [DecidableEq α] {cs} (k : PrefixCut cs) (agents : List α)
+    (cache : α → Component → ℝ) :
+    Value[a, tape, PrefixCut.refreshRows k agents cache] =
+      Value[a, PrefixCut.refreshRows k agents cache] :=
+  Replay.eval_of_no_marks _ _ _ (by rw [PrefixCut.time_refreshRows])
+
+@[simp] public theorem PrefixCut.replay_time_refreshRows (tape : List UnitI)
+    [DecidableEq α] {cs} (k : PrefixCut cs) (agents : List α)
+    (cache : α → Component → ℝ) :
+    Complexity[a, tape, PrefixCut.refreshRows k agents cache] =
+      Complexity[a, PrefixCut.refreshRows k agents cache] :=
+  Replay.time_of_no_marks _ _ _ (by rw [PrefixCut.time_refreshRows])
+
+@[simp] public theorem replay_eval_initCache (tape : List UnitI) (cs : List Component) :
+    Value[a, tape, initCache agent cs] = Value[a, initCache agent cs] :=
+  Replay.eval_of_no_marks _ _ _ (by rw [time_initCache])
+
+@[simp] public theorem replay_time_initCache (tape : List UnitI) (cs : List Component) :
+    Complexity[a, tape, initCache agent cs] = Complexity[a, initCache agent cs] :=
+  Replay.time_of_no_marks _ _ _ (by rw [time_initCache])
+
 end EnvyFreeCake.Residue

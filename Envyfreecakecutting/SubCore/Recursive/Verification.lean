@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
@@ -22,6 +23,8 @@ returns the original history.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type}
 
@@ -72,14 +75,14 @@ variable (a : AllocInstance α UnitI) (observers : Finset α)
 /-- A successful history insertion returns a reference valued at the extended target
 by its own marker, and increments the shared depth exactly once. -/
 public theorem mark_spec {history next : History α ι} {agent : α} {margin e : Entry ι}
-    {target : SymbolicValue} (h : Value[a, history.mark agent observers margin target] =
+    {target : SymbolicValue} (h : Value[a, tape, history.mark agent observers margin target] =
       some (next, e)) :
     e.label = margin.label ∧ next.depth = history.depth + 1 ∧ next.value e agent =
       target.extend 0 := by
   simp only [History.mark] at h
   split at h
   · simp at h
-  · simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+  · simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     simp
 

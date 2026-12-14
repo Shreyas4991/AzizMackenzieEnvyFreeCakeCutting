@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Marking
 public import Envyfreecakecutting.SubCore.Recursive.Physical
 import all Envyfreecakecutting.SubCore.Recursive.Physical
@@ -25,6 +26,8 @@ zero. Recording an assignment or placing a valid mark preserves these facts.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type}
 
@@ -173,7 +176,7 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
     (phys : hist.Physical a observers pieces) {agent : α} (ha : agent ∈ observers)
     {margin e : Entry ι} {b : SymbolicValue} (db : (ofLex b).2.length = hist.depth)
     (positive : hist.value ⟨margin.label, 1⟩ agent < b) {next : History α ι}
-    (hh : Value[a, hist.mark agent observers margin b] =
+    (hh : Value[a, tape, hist.mark agent observers margin b] =
       some (next, e)) : next.Valued a observers := by
   simp only [History.mark] at hh
   split at hh
@@ -186,7 +189,7 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
     let pos := (g.left + g.right) / 2
     let lo := hist.value ⟨l, g.right⟩
     let hi := hist.value ⟨l, g.left⟩
-    let m := Value[a, placeTrim agent observers hist.cache g.components lo hi b]
+    let m := Value[a, tape, placeTrim agent observers hist.cache g.components lo hi b]
     let value (x : Entry ι) (i : α) := if x = ⟨l, pos⟩ then m.value i
       else if x.label = l ∧ margin.position ≤ x.position then retained agent i (hist.value x i) b
       else (hist.value x i).extend 0
@@ -220,18 +223,18 @@ public theorem History.Valued.mark [∀ i, NullSingletonClass ((a.valFuns i).val
       simp [value, hright.ne', pred.1.trans hgap.le, lo]
     have middle i : value ⟨l,pos⟩ i = m.value i := by simp [value]
     have between i (hx : i ∈ observers) :=
-        placeTrim_between a agent observers hist.cache g.components lo hi b i hx
+        placeTrim_between (tape := tape) a agent observers hist.cache g.components lo hi b i hx
       ord (phys.cacheCorrect _ _ mem i hx) (val i hx).mass ((val i hx).rightDepth.trans
         (val i hx).leftDepth.symm)
       (db.trans (val agent ha).leftDepth.symm) (val i hx).strict pred.2.1 pred.2.2
     have mass i (hx : i ∈ observers) :=
-        placeTrim_physical a agent observers hist.cache g.components lo hi b i hx
+        placeTrim_physical (tape := tape) a agent observers hist.cache g.components lo hi b i hx
       ord (phys.cacheCorrect _ _ mem i hx) (val i hx).mass pred.2.1 pred.2.2
     have size i (hx : i ∈ observers) : (ofLex (m.value i)).2.length = hist.depth + 1 := by
       rw [← db]
       exact length_placeTrim a agent observers hist.cache g.components lo hi b i
         ((val i hx).rightDepth.trans db.symm) ((val i hx).leftDepth.trans db.symm)
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at hh
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at hh
     obtain ⟨rfl, rfl⟩ := hh
     constructor
     · intro k d hd i hx

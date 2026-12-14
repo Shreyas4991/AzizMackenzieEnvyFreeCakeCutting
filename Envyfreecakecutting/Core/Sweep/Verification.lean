@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Sweep.Program
 import Envyfreecakecutting.Core.Verification
 public import Envyfreecakecutting.Residue.Cache
@@ -23,6 +25,8 @@ and every subsequent round lets them keep it.
 namespace EnvyFreeCake.Core.Sweep
 
 open Algolean.Algorithms MeasureTheory Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
@@ -61,45 +65,72 @@ private theorem combine_spec {agent : Fin n} {cs : List Component} {round : Core
 public theorem iterate_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (cutters : List (Fin n)) (cache : Fin n → Component → ℝ) (cs : List Component)
     (ordered : Ordered cs) (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs) :
-    ∃ r, Value[a, iterate cutters cache cs] = some r ∧ IsAllocation a (carrier cs) cutters r := by
-  induction cutters generalizing cache cs with
+    ∃ r, Value[a, tape, iterate cutters cache cs] = some r ∧
+      IsAllocation a (carrier cs) cutters r := by
+  induction cutters generalizing tape cache cs with
   | nil =>
     refine ⟨start cache cs, rfl, ⟨⟨?_, ?_, ?_⟩, ?_, ordered, cached, ?_⟩⟩ <;>
       simp [start, Pairwise, EF, EFAgents]
   | cons agent rest ih =>
-    obtain ⟨round, hr, h⟩ := Core.run_spec a agent cache cs ordered cached
-    obtain ⟨tail, ht, spec⟩ := ih round.history.cache round.residue h.ordered h.cached
-    exact ⟨combine round tail, by simp [iterate_cons, hr, ht], combine_spec h spec⟩
+    obtain ⟨round, hr, h⟩ := Core.run_spec (tape := tape) a agent cache cs ordered cached
+    obtain ⟨tail, ht, spec⟩ := ih (tape := Replay.remaining hr)
+      round.history.cache round.residue h.ordered h.cached
+    exact ⟨combine round tail, by simp only [iterate_cons,
+      Replay.eval_bind, hr, ht, Replay.eval_pure], combine_spec h spec⟩
 
 /-- Recover the allocation guarantee when the result of the sweep is already known. -/
 public theorem isAllocation_of_iterate [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {cutters : List (Fin n)} {cache : Fin n → Component → ℝ} {cs : List Component} {r : Result n}
     (ordered : Ordered cs) (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs)
-    (exec : Value[a, iterate cutters cache cs] = some r) :
+    (exec : Value[a, tape, iterate cutters cache cs] = some r) :
     IsAllocation a (carrier cs) cutters r := by
-  obtain ⟨_, eq, spec⟩ := iterate_spec cutters cache cs ordered cached
+  obtain ⟨_, eq, spec⟩ := iterate_spec (tape := tape) cutters cache cs ordered cached
   exact Option.some.inj (eq.symm.trans exec) ▸ spec
+
+/-- Splitting a schedule preserves both counts. The second sweep starts at the
+first mark reply that the first sweep did not use. -/
+public theorem time_iterate_append {cache : Fin n → Component → ℝ} {cs : List Component}
+    {before : List (Fin n)} {pre : Result n}
+    (first : Value[a, tape, iterate before cache cs] = some pre) (after : List (Fin n)) :
+    Complexity[a, tape, iterate (before ++ after) cache cs] =
+      Complexity[a, tape, iterate before cache cs] +
+      Complexity[a, Replay.remaining first, iterate after pre.cache pre.residue] := by
+  induction before generalizing tape cache cs pre with
+  | nil =>
+    obtain rfl : start cache cs = pre := by simpa [iterate_nil] using first
+    simp [Replay.remaining, iterate_nil, start]
+  | cons cutter rest ih =>
+    cases hr : Value[a, tape, Core.run cutter cache cs] with
+    | none => simp [iterate_cons, hr] at first
+    | some round =>
+      cases hm : Value[a, Replay.remaining hr, iterate rest round.history.cache round.residue] with
+      | none => simp [iterate_cons, hr, hm] at first
+      | some mid =>
+        obtain rfl : combine round mid = pre := by simpa [iterate_cons, hr, hm] using first
+        simp [Replay.remaining, iterate_cons, hr, ih hm, combine, add_assoc]
 
 /-- Two successive sweeps give the same shares, residue and cache as their concatenation. -/
 public theorem iterate_append {cache : Fin n → Component → ℝ} {cs : List Component}
     {before after : List (Fin n)} {pre post : Result n}
-    (first : Value[a, iterate before cache cs] = some pre)
-    (last : Value[a, iterate after pre.cache pre.residue] = some post) :
-    Value[a, iterate (before ++ after) cache cs] =
+    (first : Value[a, tape, iterate before cache cs] = some pre)
+    (last : Value[a, Replay.remaining first, iterate after pre.cache pre.residue] = some post) :
+    Value[a, tape, iterate (before ++ after) cache cs] =
       some { post with allocation := Allocation.union pre.allocation post.allocation } := by
-  induction before generalizing cache cs pre with
+  induction before generalizing tape cache cs pre with
   | nil =>
     obtain rfl : start cache cs = pre := by simpa [iterate_nil] using first
-    simpa [start, Allocation.union] using last
+    simpa [Replay.remaining, iterate_nil, start, Allocation.union] using last
   | cons cutter rest ih =>
-    cases hr : Value[a, Core.run cutter cache cs] with
+    cases hr : Value[a, tape, Core.run cutter cache cs] with
     | none => simp [iterate_cons, hr] at first
     | some round =>
-      cases hm : Value[a, iterate rest round.history.cache round.residue] with
+      cases hm : Value[a, tape.drop Complexity[a, tape, Core.run cutter cache cs].marks,
+        iterate rest round.history.cache round.residue] with
       | none => simp [iterate_cons, hr, hm] at first
       | some mid =>
         obtain rfl : combine round mid = pre := by simpa [iterate_cons, hr, hm] using first
-        simp only [List.cons_append, iterate_cons, Prog.eval_bind, hr, ih hm last, Prog.eval_pure,
+        have next := ih hm (by simpa [Replay.remaining, iterate_cons, hr, combine] using last)
+        simp only [List.cons_append, iterate_cons, Replay.eval_bind, hr, next, Replay.eval_pure,
           Option.some.injEq, combine]
         simp [Allocation.union, Set.union_assoc]
 
@@ -107,7 +138,7 @@ public theorem iterate_append {cache : Fin n → Component → ℝ} {cs : List C
 envy-free share while accounting for the unallocated cake. -/
 public theorem run_spec (a : AllocInstance (Fin n) UnitI)
     [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] :
-    ∃ r, Value[a, run n] = some r ∧ IsAllocation a univ (List.finRange n) r := by
+    ∃ r, Value[a, tape, run n] = some r ∧ IsAllocation a univ (List.finRange n) r := by
   simpa [run] using iterate_spec (List.finRange n) _ [Component.whole] (by simp)
     (fun i ↦ cacheCorrect_initRows a i _ _ (List.mem_finRange i))
 

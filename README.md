@@ -5,6 +5,9 @@ The mathematical specification follows [version 13 of the paper](https://arxiv.o
 The [authors' Lean development](https://github.com/SimonWMackenzie/aziz-mackenzie-bounded-lean)
 provides theorem statements and boundary cases for comparison.
 
+Start with [AzizMackenzie.lean](Envyfreecakecutting/AzizMackenzie.lean) for the algorithm,
+its query bound and its correctness theorem. Import `Envyfreecakecutting.AzizMackenzie` to use them.
+
 ## Where to read the protocols
 
 Each `Program.lean` groups the Robertson–Webb programs for one topic. The companion
@@ -24,20 +27,40 @@ modules prove correctness and query costs. Import `Envyfreecakecutting` for the 
 | Saved rounds and bounded extraction | [prepare](Envyfreecakecutting/Extraction/Loop/Preparation.lean) | [Verification](Envyfreecakecutting/Extraction/Loop/PreparationVerification.lean), [Complexity](Envyfreecakecutting/Extraction/Loop/Complexity.lean) |
 | GoLeft exchanges | [run](Envyfreecakecutting/GoLeft/Program.lean) | [Verification](Envyfreecakecutting/GoLeft/Verification.lean), [Complexity](Envyfreecakecutting/GoLeft/Complexity.lean) |
 | Separation before recursion | [run](Envyfreecakecutting/Main/Separation/Program.lean) | [Verification](Envyfreecakecutting/Main/Separation/Verification.lean) |
-| Recursive Main | [divide and run](Envyfreecakecutting/Main/Program.lean) | [Verification](Envyfreecakecutting/Main/Verification.lean), [Complexity](Envyfreecakecutting/Main/Complexity.lean) |
+| Recursive Main | [azizMackenzie](Envyfreecakecutting/AzizMackenzie.lean), [divide](Envyfreecakecutting/Main/Program.lean) | [Verification](Envyfreecakecutting/Main/Verification.lean), [Complexity](Envyfreecakecutting/Main/Complexity.lean), [Corollaries](Envyfreecakecutting/Main/Guarantees.lean) |
 | Connected candidate intervals | [candidates](Envyfreecakecutting/ConnectedPieces/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Complexity.lean) |
 | ConnectedPieces round | [run](Envyfreecakecutting/ConnectedPieces/Round/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Round/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Round/Complexity.lean) |
 | ConnectedPieces protocol | [iterate and run](Envyfreecakecutting/ConnectedPieces/Loop/Program.lean) | [Verification](Envyfreecakecutting/ConnectedPieces/Loop/Verification.lean), [Complexity](Envyfreecakecutting/ConnectedPieces/Loop/Complexity.lean) |
 
-## Target theorem
+## Main theorem
 
-For each positive `n`, construct a single `Prog (RobertsonWebbQuery (Fin n))` returning shares.
-The program receives its information about agents through queries. For every profile of finite
-valuations on `UnitI` that vanish on singletons, prove that every legal execution returns
-pairwise disjoint, measurable shares covering the entire cake and satisfying Algolean's `EF`.
-Bound the sum of `RWCosts.evals` and `RWCosts.marks` by `n ^ (n ^ (n ^ (n ^ (n ^ n))))`.
-Algolean's `Alloc` supplies measurability and `Alloc.IsComplete` supplies coverage. Pairwise
-disjointness is a separate obligation, including at the endpoints.
+[azizMackenzie_spec](Envyfreecakecutting/AzizMackenzie.lean) proves that for every positive
+`n` and every profile of finite valuations that vanish on individual points, every legal
+execution of `azizMackenzie n` returns a complete envy-free allocation. The shares are measurable
+and pairwise disjoint, including their endpoints.
+[azizMackenzie_queries](Envyfreecakecutting/AzizMackenzie.lean) bounds the sum of evaluations
+and marks by `n ^ (n ^ (n ^ (n ^ (n ^ n))))`.
+
+[Runs](Envyfreecakecutting/Execution/Legal.lean) follows the actual program one question at
+a time. Each evaluation adds one to `evals`. Each mark adds one to `marks` and may return any
+endpoint attaining the requested value. When a target is unattainable, the reply is 1.
+The same question may receive different correct answers on different occasions.
+`runs_default` proves that Algolean's interpreter gives a legal execution.
+
+### Why the query bound is smaller here
+
+[Main.queries_of_runs](Envyfreecakecutting/Main/Guarantees.lean) gives the stronger upper
+bound `n ^ (5 * n ^ 2 * (20 * n + 1))`. It counts questions to agents. Computations on
+answers already received, such as comparing two saved values, are free in this model.
+
+The paper's [§3.2](https://arxiv.org/pdf/1604.03655#page=11) gives sufficient parameter
+values. This implementation uses the number of matching snapshots required by
+[GoLeft](Envyfreecakecutting/GoLeft/Program.lean) to determine how many rounds to save.
+For `r` saved rounds, [bounds_blockLength](Envyfreecakecutting/Extraction/Bounds.lean)
+proves that `n * (n ^ 2 + 2 * (r * n * (n - 1)))` Core calls suffice for one block.
+[Main/Bounds.lean](Envyfreecakecutting/Main/Bounds.lean) bounds the full recurrence,
+including initial measurements, smaller pool divisions and both final recursive calls.
+These bounds apply to the parameter choices in this implementation.
 
 ## Milestones
 
@@ -53,8 +76,7 @@ disjointness is a separate obligation, including at the endpoints.
    a split costs one evaluation for a subdivided component and zero for a boundary cut.
    Both resulting lists can use the refreshed row. [Residue/Cache.lean](Envyfreecakecutting/Residue/Cache.lean)
    Core's equal-division step now produces a verified partition on `Fin n` for every positive
-   `n`. Zero-value inputs are partitioned by physical length. Give `Prog` a relational
-   interpretation allowing any legal reply and recover `Prog.eval` and `Prog.time` for the supplied interpreter. The two-agent interval
+   `n`. Zero-value inputs are partitioned by physical length. The two-agent interval
    case is verified in [CutAndChoose/Protocol.lean](Envyfreecakecutting/CutAndChoose/Protocol.lean).
    The shares partition the input interval and satisfy `EF` even on ties or zero-valued inputs.
    The protocol uses three evaluations and at most one mark.
@@ -105,7 +127,7 @@ disjointness is a separate obligation, including at the endpoints.
    groups, [Main's separation step](Envyfreecakecutting/Main/Separation/Verification.lean)
    returns either two groups with separate pieces or a group whose members are all dominated
    by every outsider on the remaining cake.
-5. **Main and its bound (§4).** [Main.run](Envyfreecakecutting/Main/Program.lean) divides
+5. **Main and its bound (§4).** [azizMackenzie](Envyfreecakecutting/AzizMackenzie.lean) divides
    the whole cake for any positive number of agents. One agent receives everything for free.
    With two agents, Core awards both pieces whole. For three or more agents, Main calls
    separation and recursively divides the remaining pieces. A subgroup keeps its own cache
@@ -113,10 +135,15 @@ disjointness is a separate obligation, including at the endpoints.
    [Correctness](Envyfreecakecutting/Main/Verification.lean) proves complete coverage,
    pairwise disjointness and envy-freeness under Algolean's interpreter.
    [Query complexity](Envyfreecakecutting/Main/Complexity.lean) bounds evaluations and marks
-   by a recurrence on the number of participants. The explicit tower bound and the proof
-   for every legal choice of mark remain open.
+   by a recurrence on the number of participants. The [closed bound](Envyfreecakecutting/Main/Bounds.lean)
+   holds for every legal choice of mark.
 
 ## Proof API
+
+`Value[a, p]` and `Complexity[a, p]` use Algolean's interpreter. The three-argument forms
+`Value[a, tape, p]` and `Complexity[a, tape, p]` use a list of proposed marks. This list
+exists only in the proof. [Runs.replay](Envyfreecakecutting/Execution/Legal.lean) shows
+that every legal execution has such a list. The empty list recovers Algolean's interpreter.
 
 Use `simp` to normalize observed values and costs (for example `intervalValue_self`,
 `intervalValue_add_intervalValue`, `cutWithin_zero` and `time_cutWithin`). With feasibility

@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Verification
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import all Envyfreecakecutting.SubCore.Recursive.History
@@ -23,6 +24,8 @@ namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms
 
+variable {tape : List UnitI}
+
 variable {α ι : Type} [DecidableEq α] [DecidableEq ι]
 variable (a : AllocInstance α UnitI) (observers : Finset α)
 
@@ -40,17 +43,18 @@ private theorem allowance_add {c d : RWCosts} {rows i j : ℕ}
 
 public theorem time_mark_le (history : History α ι) (agent : α) (margin : Entry ι)
     (b : SymbolicValue) :
-    Complexity[a, history.mark agent observers margin b] ≤ ⟨observers.card, 1⟩ := by
+    Complexity[a, tape, history.mark agent observers margin b] ≤ ⟨observers.card, 1⟩ := by
   simp only [History.mark]
   split
-  · simp only [Prog.time_pure]; exact ⟨Nat.zero_le _, Nat.zero_le _⟩
-  · simp only [Prog.time_bind, Prog.time_pure, add_zero]
+  · simp only [Replay.time_pure]; exact ⟨Nat.zero_le _, Nat.zero_le _⟩
+  · simp only [Replay.time_bind, Replay.time_pure, add_zero]
     exact time_placeTrim_le ..
 
 private theorem time_markStage (b : α → SymbolicValue) (tasks : List (α × Entry ι))
     (history : History α ι) :
-    Complexity[a, markStage observers b tasks history] ≤ allowance observers.card tasks.length := by
-  induction tasks generalizing history with
+    Complexity[a, tape, markStage observers b tasks history] ≤
+      allowance observers.card tasks.length := by
+  induction tasks generalizing tape history with
   | nil => simp [markStage]
   | cons p tasks ih =>
     obtain ⟨agent, margin⟩ := p
@@ -60,24 +64,25 @@ private theorem time_markStage (b : α → SymbolicValue) (tasks : List (α × E
     simp only [markStage]
     split
     · exact step (ih _)
-    · rw [Prog.time_bind]
+    · rw [Replay.time_bind]
       rw [List.length_cons, Nat.add_comm]
       apply allowance_add (i := 1)
       · simpa [allowance] using time_mark_le a observers history agent margin _
       · split
         · simp
-        · rw [Prog.time_bind]
+        · rw [Replay.time_bind]
           split <;> simpa using ih _
 
 /-- At most one smaller call per outsider, including the final settlement call. -/
-private theorem time_grow (players : List α) (contested : List (Entry ι))
+private theorem time_grow {tape : List UnitI} (players : List α) (contested : List (Entry ι))
     (marks : List (α × Entry ι)) (outside : α → Option (Entry ι))
     (child : SmallerCalls α ι players.length) (k : ℕ)
-    (hc : ∀ group h margins b hist, margins.length ≤ contested.length →
-      Complexity[a, child group h margins b hist] ≤ allowance observers.card k)
+    (hc : ∀ {tape : List UnitI} group h margins b hist, margins.length ≤ contested.length →
+      Complexity[a, tape, child group h margins b hist] ≤ allowance observers.card k)
     (outsiders : List α) (hsub : outsiders ⊆ players) (matched : List (α × Entry ι))
     (b : α → SymbolicValue) (history : History α ι) :
-    Complexity[a, grow players contested marks outside child outsiders hsub matched b history] ≤
+    Complexity[a, tape, grow players contested marks outside child
+      outsiders hsub matched b history] ≤
       allowance observers.card (outsiders.length * k) := by
   match outsiders with
   | [] => simp [grow.eq_def]
@@ -86,12 +91,12 @@ private theorem time_grow (players : List α) (contested : List (Entry ι))
     dsimp only
     split
     · simp
-    · rw [Prog.time_bind]
+    · rw [Replay.time_bind]
       split <;> simpa using hc _ _ _ _ _ (by simp)
   | i :: j :: rest =>
     rw [grow.eq_def]
     dsimp only
-    rw [Prog.time_bind, List.length_cons, Nat.succ_mul, Nat.add_comm]
+    rw [Replay.time_bind, List.length_cons, Nat.succ_mul, Nat.add_comm]
     apply allowance_add (hc _ _ _ _ _ (by simp))
     split
     · simp
@@ -110,11 +115,11 @@ decreasing_by simp_all [List.length_erase_of_mem]
 
 private theorem time_contest (players : List α) (available : List (Entry ι))
     (b : α → SymbolicValue) (prev : Result α ι) (child : SmallerCalls α ι players.length)
-    (k : ℕ) (hc : ∀ group h margins b hist, margins.length ≤ available.length →
-      Complexity[a, child group h margins b hist] ≤ allowance observers.card k) :
-    Complexity[a, contest observers players available b prev child] ≤
+    (k : ℕ) (hc : ∀ {tape : List UnitI} group h margins b hist, margins.length ≤ available.length →
+      Complexity[a, tape, child group h margins b hist] ≤ allowance observers.card k) :
+    Complexity[a, tape, contest observers players available b prev child] ≤
       allowance observers.card (players.length * available.length + players.length * k) := by
-  simp only [contest, Prog.time_bind]
+  simp only [contest, Replay.time_bind]
   apply allowance_add
   · apply (time_markStage a observers ..).trans
     apply allowance_mono
@@ -129,12 +134,12 @@ private theorem time_contest (players : List α) (available : List (Entry ι))
 private theorem time_insertAgents {n labels : ℕ} (available : List (Entry ι))
     (ha : available.length ≤ labels)
     (b : α → SymbolicValue) (fav : α → Option (Entry ι)) (child : SmallerCalls α ι n)
-    (k : ℕ) (hc : ∀ group h margins b hist, margins.length ≤ labels →
-      Complexity[a, child group h margins b hist] ≤ allowance observers.card k)
+    (k : ℕ) (hc : ∀ {tape : List UnitI} group h margins b hist, margins.length ≤ labels →
+      Complexity[a, tape, child group h margins b hist] ≤ allowance observers.card k)
     (holders todo : List α) (hn : holders.length + todo.length ≤ n) (prev : Result α ι) :
-    Complexity[a, insertAgents observers available b fav child holders todo hn prev] ≤
+    Complexity[a, tape, insertAgents observers available b fav child holders todo hn prev] ≤
       allowance observers.card (todo.length * (n * labels + n * k)) := by
-  induction todo generalizing holders prev with
+  induction todo generalizing tape holders prev with
   | nil => simp [insertAgents]
   | cons i todo ih =>
     rw [insertAgents]
@@ -142,7 +147,7 @@ private theorem time_insertAgents {n labels : ℕ} (available : List (Entry ι))
     · simp
     · split
       · exact (ih ..).trans (allowance_mono (Nat.mul_le_mul_right _ (by simp)) _)
-      · rw [Prog.time_bind, List.length_cons, Nat.succ_mul, Nat.add_comm]
+      · rw [Replay.time_bind, List.length_cons, Nat.succ_mul, Nat.add_comm]
         apply allowance_add
         · apply (time_contest a observers _ _ _ _ _ k (fun g h m b s hm ↦
             hc g _ m b s (hm.trans ha))).trans
@@ -184,9 +189,10 @@ private theorem monotone_markBound (labels : ℕ) : Monotone (markBound labels) 
     markBound labels n ≤ (n + 1) * markBound labels n := Nat.le_mul_of_pos_left _ (by omega)
     _ ≤ _ := (Nat.le_add_left _ _).trans (Nat.le_mul_of_pos_left _ (by omega))
 
-private theorem time_run (labels : ℕ) (players : List α) (available : List (Entry ι))
+private theorem time_run {tape : List UnitI} (labels : ℕ) (players :
+    List α) (available : List (Entry ι))
     (ha : available.length ≤ labels) (b : α → SymbolicValue) (history : History α ι) :
-    Complexity[a, run observers players available b history] ≤
+    Complexity[a, tape, run observers players available b history] ≤
       allowance observers.card (markBound labels players.length) := by
   match players with
   | [] => simp
@@ -195,7 +201,7 @@ private theorem time_run (labels : ℕ) (players : List α) (available : List (E
     apply (time_insertAgents a observers available ha b _ _ (markBound labels rest.length) ?_
       [] (i :: rest) _ _).trans
     · exact le_rfl
-    · intro group h margins b next hm
+    · intro _ group h margins b next hm
       exact (time_run labels group margins hm b next).trans
         (allowance_mono (monotone_markBound labels (by simpa using h)) _)
 termination_by players.length
@@ -206,7 +212,7 @@ every winner promotion and final child call. It holds for every cache and histor
 public theorem time_run_le (players : List α) (available : List (Entry ι))
     (b : α → SymbolicValue) (history : History α ι) :
     let k := markBound available.length players.length
-    Complexity[a, run observers players available b history] ≤ ⟨observers.card * k, k⟩ :=
+    Complexity[a, tape, run observers players available b history] ≤ ⟨observers.card * k, k⟩ :=
   time_run a observers available.length players available le_rfl b history
 
 /-- The query bound at the public fresh-history entry point depends only on the agent
@@ -214,7 +220,8 @@ and label counts and on the number of maintained cache rows. -/
 public theorem time_root_le [LinearOrder ι] (players : List α) (cache : α → Residue.Component → ℝ)
     (pieces : ι → List Residue.Component) (available : Finset ι) :
     let k := markBound available.card players.length
-    Complexity[a, root observers players cache pieces available] ≤ ⟨observers.card * k, k⟩ := by
+    Complexity[a, tape, root observers players cache pieces available] ≤
+      ⟨observers.card * k, k⟩ := by
   unfold root
   apply time_run a observers available.card
   rw [List.length_map]
@@ -222,15 +229,16 @@ public theorem time_root_le [LinearOrder ι] (players : List α) (cache : α →
 
 @[simp] public theorem time_run_singleton (agent : α) (available : List (Entry ι))
     (b : α → SymbolicValue) (history : History α ι) :
-    Complexity[a, run observers [agent] available b history] = 0 := by
-  rw [run_singleton, Prog.time_pure]
+    Complexity[a, tape, run observers [agent] available b history] = 0 := by
+  rw [run_singleton, Replay.time_pure]
 
 /-- Distinct launch favorites incur no queries at any arity. -/
 public theorem time_run_of_distinct_favorites (players : List α) (available : List (Entry ι))
     (b : α → SymbolicValue) (history : History α ι) (choice : α → Entry ι)
     (hf : ∀ i ∈ players, history.favorite i available = some (choice i))
     (hd : (players.map fun i ↦ (choice i).label).Nodup) :
-    Complexity[a, run observers players available b history] = 0 := by
-  rw [run_of_distinct_favorites observers players available b history choice hf hd, Prog.time_pure]
+    Complexity[a, tape, run observers players available b history] = 0 := by
+  rw [run_of_distinct_favorites observers players available b history choice hf hd,
+    Replay.time_pure]
 
 end EnvyFreeCake.SubCore.Recursive

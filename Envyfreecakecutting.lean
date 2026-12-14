@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Main.Guarantees
 public import Envyfreecakecutting.ConnectedPieces.Loop.Verification
 public import Envyfreecakecutting.ConnectedPieces.Loop.Complexity
 public import Envyfreecakecutting.ConnectedPieces.Complexity
@@ -14,8 +15,6 @@ public import Envyfreecakecutting.Extraction.Complexity
 public import Envyfreecakecutting.Discrepancy.Separation
 public import Envyfreecakecutting.Discrepancy.Complexity
 public import Envyfreecakecutting.Extraction.AttemptVerification
-public import Envyfreecakecutting.Main.Verification
-public import Envyfreecakecutting.Main.Complexity
 public import Envyfreecakecutting.Extraction.Loop.Complexity
 public import Envyfreecakecutting.GoLeft.Accumulation
 public import Envyfreecakecutting.GoLeft.WorkingSet
@@ -39,9 +38,8 @@ public import Envyfreecakecutting.SubCore.Recursive.Promotion
 /-!
 # Envy-free cake cutting
 
-Main divides the unit interval into disjoint, envy-free shares for every positive number
-of agents. It uses Algolean's Robertson–Webb queries. Recursive calls use the original
-agents' names for queries and local indices for their awards. The library also includes
+Start with `Envyfreecakecutting.AzizMackenzie` for the protocol, its envy-freeness proof
+and its query bounds for every legal execution. The library also includes
 cut-and-choose and ConnectedPieces, which gives each agent a connected interval worth
 at least one third of their proportional share.
 -/

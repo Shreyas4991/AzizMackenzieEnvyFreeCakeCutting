@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Verification
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Program
@@ -22,6 +23,8 @@ the cake denoted by every earlier boundary.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms
+
+variable {tape : List UnitI}
 
 /-- The gap keys form a contiguous strictly increasing partition of the order interval
 from `lo` to `hi`. The physical endpoints can coincide. -/
@@ -143,7 +146,8 @@ public theorem History.OrderedKeys.record {history : History α ι} (h : history
 key on its label. This also applies to a zero-length physical gap. -/
 public theorem History.OrderedKeys.mark {history next : History α ι} (chain : history.OrderedKeys)
     (a : AllocInstance α UnitI) (agent : α) (observers : Finset α) {margin e : Entry ι}
-    {b : SymbolicValue} (h : Value[a, history.mark agent observers margin b] = some (next, e)) :
+    {b : SymbolicValue} (h : Value[a, tape, history.mark agent observers margin b] =
+      some (next, e)) :
     next.OrderedKeys ∧ margin.position < e.position := by
   simp only [History.mark] at h
   split at h
@@ -154,7 +158,7 @@ public theorem History.OrderedKeys.mark {history next : History α ι} (chain : 
     simp only [decide_eq_true_eq] at pred
     have hle := pred.1
     have hgap := (chain margin.label).valid_gap hm
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     refine ⟨fun l ↦ ?_, by dsimp; linarith⟩
     by_cases he : l = margin.label
@@ -181,16 +185,16 @@ omit [DecidableEq α] [DecidableEq ι] in
 /-- Descendants can refer both to the new mark and to every earlier margin by its original key. -/
 public theorem isMargin_mark {hist next : History α ι} (a : AllocInstance α UnitI) (agent : α)
     (observers : Finset α) {margin e : Entry ι} {b : SymbolicValue}
-    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) :
+    (h : Value[a, tape, hist.mark agent observers margin b] = some (next, e)) :
     next.IsMargin e ∧ ∀ old, hist.IsMargin old → next.IsMargin old := by
   simp only [History.mark] at h
   split at h
   · simp at h
   · rename_i gap hg
     have hm := List.mem_of_find?_eq_some hg
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    let m := Value[a, placeTrim agent observers hist.cache gap.components
+    let m := Value[a, tape, placeTrim agent observers hist.cache gap.components
       (hist.value ⟨margin.label, gap.right⟩) (hist.value ⟨margin.label, gap.left⟩) b]
     let pos := (gap.left + gap.right) / 2
     constructor
@@ -210,7 +214,7 @@ public theorem isMargin_mark {hist next : History α ι} (a : AllocInstance α U
 public theorem History.OrderedKeys.value_mark {hist next : History α ι} (chain : hist.OrderedKeys)
     (a : AllocInstance α UnitI) (agent : α) (observers : Finset α) {margin e old : Entry ι}
     {b : SymbolicValue} (ho : hist.IsMargin old)
-    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) (i : α) :
+    (h : Value[a, tape, hist.mark agent observers margin b] = some (next, e)) (i : α) :
     ∃ q, next.value old i = (hist.value old i).extend q := by
   simp only [History.mark] at h
   split at h
@@ -218,7 +222,7 @@ public theorem History.OrderedKeys.value_mark {hist next : History α ι} (chain
   · rename_i gap hg
     have hm := List.mem_of_find?_eq_some hg
     have hgap := (chain _).valid_gap hm
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have hne : old ≠ ⟨margin.label, (gap.left + gap.right) / 2⟩ := by
       rintro rfl
@@ -256,7 +260,7 @@ suffix, while preserving exactly its set of physical cake points. -/
 public theorem History.OrderedKeys.carrier_suffix_mark {hist next : History α ι}
     (chain : hist.OrderedKeys) (a : AllocInstance α UnitI) (agent : α) (observers : Finset α)
     {margin e old : Entry ι} {b : SymbolicValue} (ho : hist.IsMargin old)
-    (h : Value[a, hist.mark agent observers margin b] = some (next, e)) :
+    (h : Value[a, tape, hist.mark agent observers margin b] = some (next, e)) :
     Residue.carrier (next.suffix old) = Residue.carrier (hist.suffix old) := by
   simp only [History.mark] at h
   split at h
@@ -264,7 +268,7 @@ public theorem History.OrderedKeys.carrier_suffix_mark {hist next : History α �
   · rename_i gap hg
     have hm := List.mem_of_find?_eq_some hg
     have hv := (chain _).valid_gap hm
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     by_cases he : old.label = margin.label
     · obtain ⟨d, hd, hp⟩ := List.mem_map.mp ho
@@ -281,7 +285,7 @@ public theorem History.OrderedKeys.mark_exists {history : History α ι} (chain 
       (b : SymbolicValue)
     (hm : history.IsMargin margin)
     (hb : b ≤ history.value margin agent) (he : history.value ⟨margin.label, 1⟩ agent < b) :
-    ∃ next e, Value[a, history.mark agent observers margin b] = some (next, e) := by
+    ∃ next e, Value[a, tape, history.mark agent observers margin b] = some (next, e) := by
   obtain ⟨g, hg, hcross⟩ := (chain margin.label).exists_crossing
     (fun p ↦ history.value ⟨margin.label, p⟩ agent) hm hb he
   simp only [History.mark]

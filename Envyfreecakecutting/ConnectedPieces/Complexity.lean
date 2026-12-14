@@ -38,7 +38,8 @@ private theorem time_collect (mode : Bool) (target : ℝ) (k : ℕ) (gs : List (
           ⟨0, if mode then 0 else 1⟩ := by
         cases mode with
         | true => exact le_rfl
-        | false => exact time_splitPrefix_le ..
+        | false => simpa [EqualPieces.nextCut] using
+          time_splitPrefix_le (tape := []) a agent (cache agent) g target
       have refresh : Complexity[a, cut.refreshRows (List.finRange n) cache] ≤ ⟨n, 0⟩ := by
         rw [PrefixCut.time_refreshRows]
         cases cut.hasSplit <;> simp

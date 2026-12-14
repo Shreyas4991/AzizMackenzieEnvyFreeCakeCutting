@@ -25,6 +25,8 @@ namespace EnvyFreeCake.Comparison
 
 open Algolean.Algorithms Residue SubCore SubCore.Recursive
 
+variable {tape : List UnitI}
+
 variable {α β : Type} {c : Comparison α β} {embed : α ↪ β} {mode : α → Bool}
 
 variable (queries : Queries c embed mode)
@@ -187,8 +189,9 @@ public theorem run_embed {α β ι : Type} [DecidableEq α] [DecidableEq ι]
     (available : List (Entry ι)) (b : α → SymbolicValue) (hist : History α ι) :
     let p := run observers players available b hist (embed := embed)
     let q := run observers players available b hist
-    Value[a, p] = Value[restrict a embed, q] ∧
-      Complexity[a, p] = Complexity[restrict a embed, q] :=
-  agrees_run (subgroup_queries (a := a) (embed := embed)) observers players available b hist
+    Value[a, tape, p] = Value[restrict a embed, tape, q] ∧
+      Complexity[a, tape, p] = Complexity[restrict a embed, tape, q] :=
+  (agrees_run (subgroup_queries (a := a) (embed :=
+    embed)) observers players available b hist).run tape trivial
 
 end EnvyFreeCake.SubCore.Recursive

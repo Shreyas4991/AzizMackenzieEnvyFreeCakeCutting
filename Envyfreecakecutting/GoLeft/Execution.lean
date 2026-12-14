@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.GoLeft.AttachmentPartition
 import all Envyfreecakecutting.GoLeft.AttachmentPartition
 import all Envyfreecakecutting.GoLeft.FreezePartition
@@ -24,6 +25,8 @@ exchange at least one surviving round pays the required lead over the selected g
 namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms MeasureTheory Allocation Extraction Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable {α : Type} {source : AllocInstance α UnitI}
@@ -125,19 +128,19 @@ private theorem execute_spec {share : Share n α}
     (gap : SeparatedBonuses f start rounds) {cake : Set UnitI} {d : Division n}
     (layout : Layout a cake (carrier start.components) xs d) (safe : Secured a xs st.offered d) :
     SeparatedDivision a f start cake (insert last.owner (order last.owner).toFinset)
-      Value[source, execute share order moves last xs d] := by
-  induction schedule generalizing xs d with
+      Value[source, tape, execute share order moves last xs d] := by
+  induction schedule generalizing tape xs d with
   | stop legal done =>
     simpa [execute, freezeMany] using
       finish_spec legal done bounds size same ready chosen gap layout safe
   | @attach st m moves last legal pending tail ih =>
     let sel := select order m xs
-    let out := Value[source, attach share order m xs d]
+    let out := Value[source, tape, attach share order m xs d]
     have keep : out.1 = sel.keep := by simp [out, attach, sel]
     have subset : sel.keep.Subperm xs := (List.sublist_append_right _ _).subperm.trans
       (select_perm order m xs).subperm
     obtain ⟨layout', dis⟩ :=
-      attach_partition correct distinct legal pending ready chosen same layout
+      attach_partition (tape := tape) correct distinct legal pending ready chosen same layout
     have safe' : Secured a out.1 (Function.update st.offered m.owner (m.offered + 1)) out.2 :=
       fun i j ↦ attach_preserves_advantage correct distinct legal bounds pending xs size same ready
         chosen i j (fun s hs ↦ gap s (chosen.subset hs) i _) d dis (safe i j)
@@ -145,7 +148,7 @@ private theorem execute_spec {share : Share n α}
       by_cases h : k = m.owner
       · simpa [h] using pending
       · simpa [Function.update_of_ne h] using bounds k
-    simp only [execute, Prog.eval_bind]
+    simp only [execute, Replay.eval_bind]
     exact ih bounds' (keep ▸ select_keep_length order distinct st m legal xs size)
       (fun s hs ↦ same s (subset.subset (keep ▸ hs))) (keep ▸ subset.trans chosen) layout' safe'
 

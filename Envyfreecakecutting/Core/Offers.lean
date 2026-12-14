@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Fairness
 public import Envyfreecakecutting.Core.Residue
 import Envyfreecakecutting.EqualPieces.CachedVerification
@@ -28,6 +29,8 @@ and the agents' comparisons with the unused label make this family of offers env
 namespace EnvyFreeCake.Core
 
 open Algolean.Algorithms MeasureTheory Residue SubCore.Recursive
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : Fin n)
 
@@ -69,7 +72,7 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
       (cache i) (pieces l))
     (equal : ∀ l j, ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces l)) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces j))) :
-    ∃ r, Value[a, offer agent cache pieces] = some r ∧ IsOffer a agent cache pieces r := by
+    ∃ r, Value[a, tape, offer agent cache pieces] = some r ∧ IsOffer a agent cache pieces r := by
   let agents := List.finRange n
   let players := agents.erase agent
   let hn := Nat.zero_lt_of_lt agent.isLt
@@ -82,8 +85,8 @@ public theorem offer_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measur
     simpa [len] using Nat.sub_lt hn Nat.one_pos
   have input := CallInput.root players nd (fun i _ ↦ Finset.mem_univ i) ordered (fun l i _ ↦
       cached l i) Finset.univ room.le
-  obtain ⟨r,he,contract⟩ := SubCore.Recursive.run_spec input
-  have rootEq : Value[a, root Finset.univ players cache pieces Finset.univ] = some r := he
+  obtain ⟨r,he,contract⟩ := SubCore.Recursive.run_spec (tape := tape) input
+  have rootEq : Value[a, tape, root Finset.univ players cache pieces Finset.univ] = some r := he
   obtain ⟨l,_,hl⟩ := root_exists_unallocated a _ _ _ _ _ nd room rootEq
   obtain ⟨label,hlabel,free⟩ := freeLabel_spec ⟨l,hl⟩
   let result := finish agent label pieces r

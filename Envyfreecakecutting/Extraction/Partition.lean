@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Pass
 public import Envyfreecakecutting.Extraction.Verification
 import all Envyfreecakecutting.Extraction.Pass
@@ -21,6 +22,8 @@ disputed strip remains separate.
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
@@ -219,38 +222,43 @@ for the whole input. A dispute returns exactly the disputed strip and its comple
 public theorem extract_partition [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (awards : List (Award n)) {p : Piece n} (hp : p.Valid a) {fraction : ℝ} (hf : fraction ≤ 1)
     (saved : ∀ w ∈ awards, ∃ cutter cs, Core.IsAllocation a cutter cs w.round) :
-    match Value[a, extract awards p fraction] with
+    match Value[a, tape, extract awards p fraction] with
     | .accepted entries rest => entries.map Association.award = awards ∧
         Partition a (entries.flatMap (fun e ↦ e.strips.map Prod.snd) ++ [rest])
           (carrier p.components)
     | .disputed award _ strip rest => award ∈ awards ∧ Partition a [strip, rest]
         (carrier p.components) := by
-  induction awards generalizing p with
-  | nil => exact ⟨rfl, Partition.singleton hp⟩
+  induction awards generalizing tape p with
+  | nil =>
+    simp only [extract, Replay.eval_pure]
+    exact ⟨rfl, Partition.singleton hp⟩
   | cons w awards ih =>
     obtain ⟨cutter, cs, hs⟩ := saved w List.mem_cons_self
-    let marks := Value[a, markAward w.round w.owner p fraction]
-    obtain ⟨v, o, c, _⟩ := markAward_spec (owner := w.owner) a hs hp hf
+    let marks := Value[a, tape, markAward w.round w.owner p fraction]
+    obtain ⟨v, o, c, _⟩ := markAward_spec (tape := tape) (owner := w.owner) a hs hp hf
     have parts := consider_partition v o fraction
     rw [c] at parts
-    simp only [extract, Prog.eval_bind]
+    simp only [extract, Replay.eval_bind]
     cases he : consider marks fraction with
     | disputed i strip rest =>
       rw [he] at parts
-      simp only [Prog.eval_pure, List.mem_cons_self, true_and]
+      simp only [Replay.eval_pure, List.mem_cons_self, true_and]
       exact parts
     | accepted strips rest =>
       rw [he] at parts
       have hr := parts.valid_of_mem (p := rest) (by simp)
-      have ht := ih hr fun w hw ↦ saved w (List.mem_cons_of_mem _ hw)
-      cases hx : Value[a, extract awards rest fraction] with
+      have ht := ih (tape := tape.drop Complexity[a, tape, markAward
+        w.round w.owner p fraction].marks)
+        hr fun w hw ↦ saved w (List.mem_cons_of_mem _ hw)
+      cases hx : Value[a, tape.drop Complexity[a, tape, markAward w.round w.owner p fraction].marks,
+          extract awards rest fraction] with
       | disputed next i strip left =>
         rw [hx] at ht
-        simp only [Prog.eval_bind, hx, Prog.eval_pure]
+        simp only [Replay.eval_bind, hx, Replay.eval_pure]
         exact ⟨List.mem_cons_of_mem _ ht.1, (parts.replaceLast ht.2).restore_others⟩
       | accepted entries left =>
         rw [hx] at ht
-        simp only [Prog.eval_bind, hx, Prog.eval_pure, List.map_cons, ht.1, List.flatMap_cons,
+        simp only [Replay.eval_bind, hx, Replay.eval_pure, List.map_cons, ht.1, List.flatMap_cons,
           List.append_assoc, true_and]
         exact parts.replaceLast ht.2
 

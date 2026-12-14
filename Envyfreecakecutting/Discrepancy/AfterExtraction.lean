@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Discrepancy.Verification
 public import Envyfreecakecutting.Extraction.Bounds
 public import Envyfreecakecutting.Extraction.Estimate
@@ -22,6 +23,8 @@ a quantitative lead. Otherwise both groups are nonempty and can divide their res
 namespace EnvyFreeCake.Discrepancy
 
 open Algolean.Algorithms MeasureTheory Extraction Core.Sweep Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
@@ -57,21 +60,22 @@ variable (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round) {block : ℕ}
     (bounds : Bounds n block awards.length)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (cut : Value[a, extract awards p (residueFraction n block)] = .disputed w agent strip rest)
+    (cut : Value[a, tape, extract awards p (residueFraction n block)] =
+      .disputed w agent strip rest)
 
 include hp saved bounds cut in
 /-- Resolve a dispute, retaining the Core allocation and the partition made by extraction. -/
 public theorem resolve_dispute_spec :
-    ∃ r cutters, Value[a, run strip rest block] = some r ∧
+    ∃ r cutters, Value[a, Replay.remaining cut, run strip rest block] = some r ∧
       IsAllocation a (carrier rest.components) cutters r ∧ w ∈ awards ∧
       Partition a [strip, rest] (carrier p.components) ∧
       Resolution a (residueFraction n block) w agent strip (remainder r) := by
   have hf := bounds.fraction_mem_Icc
-  have part := extract_partition awards hp hf.2 saved
+  have part := extract_partition (tape := tape) awards hp hf.2 saved
   rw [cut] at part
   obtain ⟨hs, hr, sep, cover⟩ := part.2.pair_spec
   obtain ⟨r, more, ex, _, spec, bound, gap⟩ :=
-    run_spec (strip := strip) hr block bounds.one_lt bounds.shrink
+    run_spec (tape := Replay.remaining cut) (strip := strip) hr block bounds.one_lt bounds.shrink
   have vr := valid_remainder spec
   obtain ⟨i, hi⟩ := disputed_witness awards hp hf.1 hf.2 saved cut
   have restLe := hr.value_mono hp (cover ▸ subset_union_right) i
@@ -96,7 +100,8 @@ public theorem resolve_dispute_spec :
 
 include hp saved bounds cut in
 /-- The fair allocation and decision returned by Discrepancy on a disputed strip. -/
-public theorem resolve_dispute : ∃ r, Value[a, run strip rest block] = some r ∧
+public theorem resolve_dispute : ∃ r, Value[a, Replay.remaining cut,
+    run strip rest block] = some r ∧
     Allocation.Partitions r.allocation (carrier r.residue) (carrier rest.components) ∧
     EF ⟨r.allocation, a.valFuns⟩ ∧
       Resolution a (residueFraction n block) w agent strip (remainder r) := by

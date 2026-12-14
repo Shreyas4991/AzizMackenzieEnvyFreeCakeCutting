@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Sweep.Shrinkage
 public import Envyfreecakecutting.Allocation.Domination
 public import Envyfreecakecutting.GoLeft.Program
@@ -23,6 +24,8 @@ namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms MeasureTheory Core.Sweep Extraction Residue Set
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
@@ -35,11 +38,13 @@ public theorem dominates_after_blocks (hn : 1 < n) (block : ℕ) {d : Division n
     (lead : ∀ i ∉ group, ∀ j ∈ group, let μ : Measure UnitI := (a.valFuns i).val
       ((((n : ℝ) - 2) / n) ^ block) ^ 2 * μ.real reference ≤
         μ.real (d.allocation.alloc i) - μ.real (d.allocation.alloc j)) :
-    ∃ r, Value[a, iterate (cutterBlocks n (2 * block)) d.rest.cache d.rest.components] = some r ∧
+    ∃ r, Value[a, tape, iterate (cutterBlocks n (2 * block)) d.rest.cache d.rest.components] =
+      some r ∧
       let A := Allocation.union d.allocation r.allocation
       Allocation.Partitions A (carrier r.residue) cake ∧ EF ⟨A, a.valFuns⟩ ∧
       ∀ i ∉ group, ∀ j ∈ group, Allocation.Dominates ⟨A, a.valFuns⟩ i j (carrier r.residue) := by
-  obtain ⟨r, hr, h⟩ := iterate_spec (cutterBlocks n (2 * block)) _ _ valid.ordered valid.cached
+  obtain ⟨r, hr, h⟩ := iterate_spec (tape := tape)
+    (cutterBlocks n (2 * block)) _ _ valid.ordered valid.cached
   have sep i := (part.disjointResidue i).mono_right (h.share_subset i)
   refine ⟨r, hr, part.union h.toPartitions, Allocation.ef_union fair h.envyFree sep, ?_⟩
   intro i hi j hj

@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Main.Groups
 import Envyfreecakecutting.Allocation.Domination
 import Envyfreecakecutting.Discrepancy.Separation
@@ -24,6 +25,8 @@ namespace EnvyFreeCake
 
 open Algolean.Algorithms MeasureTheory Allocation Extraction GoLeft Residue Set
 
+variable {tape : List UnitI}
+
 variable {α : Type} {n : ℕ} {a : AllocInstance (Fin n) UnitI} {source : AllocInstance α UnitI}
 variable {p strip rest : Piece n} {group : Finset (Fin n)} {A B C : Alloc (Fin n) UnitI}
 
@@ -31,12 +34,12 @@ variable {p strip rest : Piece n} {group : Finset (Fin n)} {A B C : Alloc (Fin n
 public theorem GoLeft.Share.Correct.divide_group {share : Share n α}
     (correct : share.Correct a source) (ne : group.Nonempty) (proper : group ≠ Finset.univ)
     (valid : p.Valid a) :
-    GroupDivision a group (carrier p.components) Value[source, share group.sort p] := by
+    GroupDivision a group (carrier p.components) Value[source, tape, share group.sort p] := by
   have lt : group.card < n := by
     simpa using Finset.card_lt_card (Finset.ssubset_univ_iff.mpr proper)
   have size : group.sort.length < n := by simpa using lt
   have live : group.sort ≠ [] := List.length_pos_iff.mp (by simpa using ne.card_pos)
-  have h := correct group.sort (Finset.sort_nodup ..) live size p valid
+  have h := correct (tape := tape) group.sort (Finset.sort_nodup ..) live size p valid
   rw [Finset.sort_toFinset] at h
   exact h
 
@@ -91,21 +94,21 @@ private theorem finish_spec [NeZero n] [∀ i, NullSingletonClass ((source.valFu
     Measure UnitI)] {embed : Fin n ↪ α} (hn : 2 < n) {divideGroup : Share n α}
     (correct : divideGroup.Correct (restrict source embed) source)
     (valid : p.Valid (restrict source embed)) :
-    FairPartition (restrict source embed).valFuns Value[source, finish embed divideGroup p] ∅
+    FairPartition (restrict source embed).valFuns Value[source, tape, finish embed divideGroup p] ∅
       (carrier p.components) := by
-  obtain ⟨out, exec, spec⟩ := Separation.run_embed_spec embed hn correct valid
-  rw [finish, Prog.eval_bind, exec]
+  obtain ⟨out, exec, spec⟩ := Separation.run_embed_spec (tape := tape) embed hn correct valid
+  rw [finish, Replay.eval_bind, exec]
   cases out with
   | dominated group d =>
     change Separation.DominatedDivision _ _ _ _ at spec
-    simp only [Prog.eval_bind, Prog.eval_pure]
+    simp only [Replay.eval_bind, Replay.eval_pure]
     exact spec.complete (correct.divide_group spec.nonempty spec.proper spec.valid)
   | split A group strip rest =>
     change Attempt.SplitSpec _ _ _ _ _ _ at spec
     have proper : group ≠ Finset.univ := by
       simpa using (Finset.compl_ne_univ_iff_nonempty _).mpr spec.compl_nonempty
     have other := (Finset.compl_ne_univ_iff_nonempty _).mpr spec.members_nonempty
-    simp only [Prog.eval_bind, Prog.eval_pure]
+    simp only [Replay.eval_bind, Replay.eval_pure]
     exact spec.complete (correct.divide_group spec.members_nonempty proper spec.strip_valid)
       (correct.divide_group spec.compl_nonempty other spec.rest_valid)
 

@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Pass
 public import Envyfreecakecutting.Extraction.Verification
 import all Envyfreecakecutting.Extraction.Pass
@@ -21,6 +22,8 @@ namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms
 
+variable {tape : List UnitI}
+
 variable {n : ℕ}
 
 public theorem length_markers_le (round : Core.Result n) (owner : Fin n) (p : Piece n)
@@ -34,25 +37,27 @@ public theorem length_markers_le (round : Core.Result n) (owner : Fin n) (p : Pi
 
 public theorem time_extract_le (a : AllocInstance (Fin n) UnitI) (awards : List (Award n))
     (p : Piece n) (fraction : ℝ) :
-    Complexity[a, extract awards p fraction] ≤
+    Complexity[a, tape, extract awards p fraction] ≤
       (awards.length * (n - 1)) • (⟨n, 1⟩ : RWCosts) := by
-  induction awards generalizing p with
+  induction awards generalizing tape p with
   | nil => simp [extract]
   | cons w awards ih =>
-    simp only [extract, Prog.time_bind, List.length_cons, Nat.succ_mul, add_nsmul]
-    have step := time_markAward_le a w.round w.owner p fraction
+    simp only [extract, Replay.time_bind, List.length_cons, Nat.succ_mul, add_nsmul]
+    have step := time_markAward_le (tape := tape) a w.round w.owner p fraction
     have len := length_markers_le w.round w.owner p fraction
     have h₁ := step.1.trans (Nat.mul_le_mul_right n len)
     have h₂ := step.2.trans (Nat.mul_le_mul_right 1 len)
-    cases he : consider Value[a, markAward w.round w.owner p fraction] fraction with
+    cases he : consider Value[a, tape, markAward w.round w.owner p fraction] fraction with
     | accepted strips rest =>
-      simp only [Prog.time_bind]
-      have h := ih rest
-      split <;> simp only [Prog.time_pure, add_zero] <;> constructor <;>
+      simp only [Replay.time_bind]
+      have h := ih (tape := tape.drop Complexity[a, tape, markAward
+        w.round w.owner p fraction].marks)
+        rest
+      split <;> simp only [Replay.time_pure, add_zero] <;> constructor <;>
         first | exact (Nat.add_le_add h₁ h.1).trans_eq (Nat.add_comm ..)
               | exact (Nat.add_le_add h₂ h.2).trans_eq (Nat.add_comm ..)
     | disputed i strip rest =>
-      simp only [Prog.time_pure, add_zero]
+      simp only [Replay.time_pure, add_zero]
       exact ⟨h₁.trans (Nat.le_add_left ..), h₂.trans (Nat.le_add_left ..)⟩
 
 end EnvyFreeCake.Extraction

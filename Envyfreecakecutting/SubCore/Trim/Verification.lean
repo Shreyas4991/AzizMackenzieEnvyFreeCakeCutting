@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Trim.Program
 import all Envyfreecakecutting.SubCore.Trim.Program
 public import Envyfreecakecutting.Residue.Cache
@@ -35,21 +36,24 @@ namespace EnvyFreeCake.SubCore
 
 open Algolean.Algorithms MeasureTheory Residue
 
+variable {tape : List UnitI}
+
 variable {α : Type} [DecidableEq α] (a : AllocInstance α UnitI) (agent : α)
 
 variable (agents : Finset α) (cache : α → Component → ℝ) (gap : List Component) (lower target : ℝ)
 
 public theorem time_trimGap :
-    let cut := Value[a, trimGap agent agents cache gap lower target].cut
-    Complexity[a, trimGap agent agents cache gap lower target] =
+    let cut := Value[a, tape, trimGap agent agents cache gap lower target].cut
+    Complexity[a, tape, trimGap agent agents cache gap lower target] =
       if cut.hasSplit then ⟨agents.card, 1⟩ else 0 := by
   simp only [trimGap]
   split
   · simp
   split
   · simp
-  simp only [Prog.time_bind, Prog.time_pure, add_zero, Prog.eval_bind, Prog.eval_pure,
-    PrefixCut.time_refreshRows, time_splitPrefix, Finset.length_toList]
+  simp only [Replay.time_bind, Replay.time_pure, add_zero, Replay.eval_bind, Replay.eval_pure,
+    PrefixCut.replay_time_refreshRows, PrefixCut.time_refreshRows,
+      time_splitPrefix, Finset.length_toList]
   split <;> ext <;> simp
 
 /-- The upper endpoint takes precedence if both neighbors have the target's real value. -/
@@ -62,7 +66,7 @@ public theorem time_trimGap :
   simp [trimGap, h]
 
 public theorem time_trimGap_le :
-    Complexity[a, trimGap agent agents cache gap lower target] ≤ ⟨agents.card, 1⟩ := by
+    Complexity[a, tape, trimGap agent agents cache gap lower target] ≤ ⟨agents.card, 1⟩ := by
   rw [time_trimGap]
   split
   · exact le_rfl
@@ -73,7 +77,7 @@ public theorem trimGap_value [NullSingletonClass ((a.valFuns agent).val : Measur
     (ho : Ordered gap) (hc : CacheCorrect (a.valFuns agent) (cache agent) gap)
     (hl : lower ≤ target)
     (hu : target ≤ ((a.valFuns agent).val : Measure UnitI).real (carrier gap) + lower) :
-    let cut := Value[a, trimGap agent agents cache gap lower target].cut
+    let cut := Value[a, tape, trimGap agent agents cache gap lower target].cut
     ((a.valFuns agent).val : Measure UnitI).real (carrier cut.suffix) + lower = target := by
   have he := sum_cache_eq_measureReal _ ho hc
   simp only [trimGap, he]
@@ -81,7 +85,7 @@ public theorem trimGap_value [NullSingletonClass ((a.valFuns agent).val : Measur
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure]
+  simp only [Replay.eval_bind, Replay.eval_pure]
   rw [measureReal_suffix_splitPrefix a agent _ ho hc (by linarith) (by linarith)]
   ring
 
@@ -89,14 +93,15 @@ public theorem trimGap_value [NullSingletonClass ((a.valFuns agent).val : Measur
 public theorem trimGap_cacheCorrect (i : α) (hi : i ∈ agents)
     [NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns i) (cache i) gap) :
-    let result := Value[a, trimGap agent agents cache gap lower target]
+    let result := Value[a, tape, trimGap agent agents cache gap lower target]
     CacheCorrect (a.valFuns i) (result.cache i) (result.cut.prefix ++ result.cut.suffix) := by
   simp only [trimGap]
   split
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows,
+  simp only [Replay.eval_bind, Replay.eval_pure, PrefixCut.replay_eval_refreshRows,
+    PrefixCut.eval_refreshRows,
     Finset.mem_toList, ite_eq_left hi]
   exact PrefixCut.cacheCorrect_refreshCache a i _ _ hc
 
@@ -113,7 +118,7 @@ variable (lo hi : α → SymbolicValue) (b : SymbolicValue)
 public theorem length_placeTrim (i : α)
     (hl : (ofLex (lo i)).2.length = (ofLex b).2.length)
     (hu : (ofLex (hi i)).2.length = (ofLex b).2.length) :
-    (ofLex (Value[a, placeTrim agent agents cache gap lo hi b].value i)).2.length =
+    (ofLex (Value[a, tape, placeTrim agent agents cache gap lo hi b].value i)).2.length =
       (ofLex b).2.length + 1 := by
   by_cases he : i = agent
   · simp [placeTrim, he]
@@ -121,24 +126,24 @@ public theorem length_placeTrim (i : α)
 
 /-- One mark and at most one Evaluate per maintained row, including symbolic operations. -/
 public theorem time_placeTrim_le :
-    Complexity[a, placeTrim agent agents cache gap lo hi b] ≤ ⟨agents.card, 1⟩ := by
-  simpa [placeTrim, Prog.time_bind] using
+    Complexity[a, tape, placeTrim agent agents cache gap lo hi b] ≤ ⟨agents.card, 1⟩ := by
+  simpa [placeTrim, Replay.time_bind] using
     time_trimGap_le a agent agents cache gap (ofLex (lo agent)).1 (ofLex b).1
 
 /-- Symbolic marks on a physically empty input incur no Robertson–Webb queries. -/
 @[simp] public theorem time_placeTrim_nil :
-    Complexity[a, placeTrim agent agents cache [] lo hi b] = 0 := by
-  simp only [placeTrim, Prog.time_bind, Prog.time_pure, add_zero, time_trimGap]
+    Complexity[a, tape, placeTrim agent agents cache [] lo hi b] = 0 := by
+  simp only [placeTrim, Replay.time_bind, Replay.time_pure, add_zero, time_trimGap]
   simp
 
 @[simp] public theorem placeTrim_value_self :
-    Value[a, placeTrim agent agents cache gap lo hi b].value agent = b.extend 0 := by
+    Value[a, tape, placeTrim agent agents cache gap lo hi b].value agent = b.extend 0 := by
   simp [placeTrim]
 
 public theorem placeTrim_cacheCorrect (i : α) (hi' : i ∈ agents)
     [NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns i) (cache i) gap) :
-    let mark := Value[a, placeTrim agent agents cache gap lo hi b]
+    let mark := Value[a, tape, placeTrim agent agents cache gap lo hi b]
     CacheCorrect (a.valFuns i) (mark.cache i) (mark.cut.prefix ++ mark.cut.suffix) := by
   simpa [placeTrim] using trimGap_cacheCorrect a agent agents cache gap _ _ i hi' hc
 
@@ -147,13 +152,15 @@ public theorem placeTrim_cacheCorrect_of_cacheCorrect (i : α) (hi' : i ∈ agen
     [NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns i) (cache i) gap) {ds : List Component}
     (hd : CacheCorrect (a.valFuns i) (cache i) ds) :
-    CacheCorrect (a.valFuns i) (Value[a, placeTrim agent agents cache gap lo hi b].cache i) ds := by
-  simp only [placeTrim, Prog.eval_bind, Prog.eval_pure, trimGap]
+    CacheCorrect (a.valFuns i) (Value[a, tape, placeTrim agent agents
+      cache gap lo hi b].cache i) ds := by
+  simp only [placeTrim, Replay.eval_bind, Replay.eval_pure, trimGap]
   split
   · simpa
   split
   · simpa
-  simp only [Prog.eval_bind, Prog.eval_pure, PrefixCut.eval_refreshRows,
+  simp only [Replay.eval_bind, Replay.eval_pure, PrefixCut.replay_eval_refreshRows,
+    PrefixCut.eval_refreshRows,
     Finset.mem_toList, ite_eq_left hi']
   exact PrefixCut.cacheCorrect_refreshCache_of_cacheCorrect a i _ _ hc hd
 
@@ -161,7 +168,7 @@ public theorem placeTrim_cacheCorrect_of_cacheCorrect (i : α) (hi' : i ∈ agen
 public theorem sum_suffix_trimGap (i : α) (hi : i ∈ agents)
     [NullSingletonClass ((a.valFuns i).val : Measure UnitI)] (ho : Ordered gap)
     (hc : CacheCorrect (a.valFuns i) (cache i) gap) :
-    let r := Value[a, trimGap agent agents cache gap lower target]
+    let r := Value[a, tape, trimGap agent agents cache gap lower target]
     (r.cut.suffix.map (r.cache i)).sum =
       ((a.valFuns i).val : Measure UnitI).real (carrier r.cut.suffix) :=
   sum_cache_eq_measureReal _ (PrefixCut.ordered_suffix _ ho)
@@ -175,7 +182,7 @@ public theorem placeTrim_physical (i : α) (hi' : i ∈ agents)
     (hgap : (ofLex (hi i)).1 =
       ((a.valFuns i).val : Measure UnitI).real (carrier gap) + (ofLex (lo i)).1)
     (hl : lo agent < b) (hu : b ≤ hi agent) :
-    let mark := Value[a, placeTrim agent agents cache gap lo hi b]
+    let mark := Value[a, tape, placeTrim agent agents cache gap lo hi b]
     (ofLex (mark.value i)).1 =
       ((a.valFuns i).val : Measure UnitI).real (carrier mark.cut.suffix) + (ofLex (lo i)).1 := by
   by_cases he : i = agent
@@ -197,17 +204,17 @@ public theorem placeTrim_between (i : α) (hi' : i ∈ agents)
     (hd : (ofLex (lo i)).2.length = (ofLex (hi i)).2.length)
     (hdb : (ofLex b).2.length = (ofLex (hi agent)).2.length)
     (horder : lo i < hi i) (hl : lo agent < b) (hu : b ≤ hi agent) :
-    let mark := Value[a, placeTrim agent agents cache gap lo hi b]
+    let mark := Value[a, tape, placeTrim agent agents cache gap lo hi b]
     retained agent i (lo i) b < mark.value i ∧ mark.value i < retained agent i (hi i) b := by
   by_cases he : i = agent
   · subst i
     simp only [retained, ite_true, placeTrim_value_self, SymbolicValue.refine_of_ne hl.ne]
     exact ⟨SymbolicValue.extend_lt_extend (hd.trans hdb.symm) hl _ _,
       SymbolicValue.extend_lt_refine hdb hu⟩
-  · let r := Value[a, trimGap agent agents cache gap (ofLex (lo agent)).1 (ofLex b).1]
-    have hs := sum_suffix_trimGap a agent agents cache gap (ofLex (lo agent)).1
+  · let r := Value[a, tape, trimGap agent agents cache gap (ofLex (lo agent)).1 (ofLex b).1]
+    have hs := sum_suffix_trimGap (tape := tape) a agent agents cache gap (ofLex (lo agent)).1
         (ofLex b).1 i hi' ho hc
-    simp only [placeTrim, Prog.eval_bind, Prog.eval_pure, retained, ite_eq_right he]
+    simp only [placeTrim, Replay.eval_bind, Replay.eval_pure, retained, ite_eq_right he]
     apply SymbolicValue.between_spec hd horder
     · rw [hs]; exact le_add_of_nonneg_left measureReal_nonneg
     · rw [hs, hgap]; exact add_le_add_left (measureReal_mono r.cut.carrier_suffix_subset) _

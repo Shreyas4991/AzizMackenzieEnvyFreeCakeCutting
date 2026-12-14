@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Awards
 public import Envyfreecakecutting.SubCore.Recursive.Physical
 import all Envyfreecakecutting.SubCore.Recursive.Program
@@ -25,6 +26,8 @@ namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms Residue MeasureTheory
 
+variable {tape : List UnitI}
+
 variable {α ι : Type} [DecidableEq α] [LinearOrder ι]
 variable (a : AllocInstance α UnitI) (observers : Finset α)
 variable (players : List α) (cache : α → Component → ℝ) (pieces : ι →
@@ -32,13 +35,13 @@ variable (players : List α) (cache : α → Component → ℝ) (pieces : ι →
 
 /-- Successful root calls use distinct original labels and assign a whole input suffix. -/
 public theorem root_validAwards (hp : players.Nodup) {r : Result α ι}
-    (hr : Value[a, root observers players cache pieces available] = some r) :
+    (hr : Value[a, tape, root observers players cache pieces available] = some r) :
     ValidAwards players (available.sort.map fun l ↦ ⟨l, 0⟩) r.awards :=
   run_validAwards a observers players hp _ _ _ hr
 
 /-- A surplus input label remains free even when some awarded suffixes are empty. -/
 public theorem root_exists_unallocated (hp : players.Nodup) (hs : players.length < available.card)
-    {r : Result α ι} (hr : Value[a, root observers players cache pieces available] = some r) :
+    {r : Result α ι} (hr : Value[a, tape, root observers players cache pieces available] = some r) :
     ∃ l ∈ available, ∀ p ∈ r.awards, p.2.label ≠ l := by
   let used := r.awards.map fun p ↦ p.2.label
   have ha :=
@@ -54,7 +57,7 @@ and recursive calls. -/
 public theorem root_share_subset [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (ho : ∀ l, Ordered (pieces l))
     (hc : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l))
-    {r : Result α ι} (hr : Value[a, root observers players cache pieces available] = some r)
+    {r : Result α ι} (hr : Value[a, tape, root observers players cache pieces available] = some r)
     {agent : α} {l : ι} {cs : List Component} (hs : r.share agent = some (l, cs)) :
     carrier cs ⊆ carrier (pieces l) := by
   have hh := (History.physical_root a observers ho hc).run (by unfold root at hr; exact hr)
@@ -70,7 +73,7 @@ public theorem root_disjoint [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
     (hp : players.Nodup) (ho : ∀ l, Ordered (pieces l))
     (hc : ∀ l i, i ∈ observers → CacheCorrect (a.valFuns i) (cache i) (pieces l))
     (hd : Pairwise fun l k ↦ Disjoint (carrier (pieces l)) (carrier (pieces k)))
-    {r : Result α ι} (hr : Value[a, root observers players cache pieces available] = some r)
+    {r : Result α ι} (hr : Value[a, tape, root observers players cache pieces available] = some r)
     {p q : α × Entry ι} (hpa : p ∈ r.awards) (hqa : q ∈ r.awards) (hne : p.1 ≠ q.1) :
     Disjoint (carrier (r.history.suffix p.2)) (carrier (r.history.suffix q.2)) := by
   have hh := (History.physical_root a observers ho hc).run (by unfold root at hr; exact hr)
@@ -82,7 +85,7 @@ public theorem root_disjoint [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
 /-- The whole suffix award covers its original physical piece, even after descendants
 have refined the elementary intervals on that label. -/
 public theorem root_hasWhole (hp : players.Nodup) (hne : players ≠ []) {r : Result α ι}
-    (hr : Value[a, root observers players cache pieces available] = some r) :
+    (hr : Value[a, tape, root observers players cache pieces available] = some r) :
     ∃ p ∈ r.awards, p.2.label ∈ available ∧
       carrier (r.history.suffix p.2) = carrier (pieces p.2.label) := by
   obtain ⟨p, hm, hw⟩ :=
@@ -104,7 +107,7 @@ public theorem root_neat_of_distinct_favorites
     (hc : ∀ i ∈ players, ∀ l ∈ available, CacheCorrect (a.valFuns i) (cache i) (pieces l)) :
     let secondary := fun (_ : α) (_ : ι) ↦ [(1 : ℚ)]
     let assign := fun i ↦ Share.whole pieces secondary (choice i)
-    Value[a, root observers players cache pieces available] =
+    Value[a, tape, root observers players cache pieces available] =
       some ⟨History.root cache pieces, players.map fun i ↦ (i, ⟨choice i, 0⟩)⟩ ∧
       Neat a secondary available players.toFinset assign ∧
       MeetsBenchmarks a (fun _ ↦ toLex (0, [0])) players.toFinset assign ∧
@@ -112,7 +115,7 @@ public theorem root_neat_of_distinct_favorites
   dsimp only
   constructor
   · rw [root, run_of_distinct_favorites observers _ _ _ _ (fun i ↦
-      ⟨choice i, 0⟩) hf hd, Prog.eval_pure]
+      ⟨choice i, 0⟩) hf hd, Replay.eval_pure]
   have member i (hi : i ∈ players) : choice i ∈ available := by
     simpa [Finset.mem_sort] using (favorite_spec (hf i hi)).1
   have best i (hi : i ∈ players) l (hl : l ∈ available) :

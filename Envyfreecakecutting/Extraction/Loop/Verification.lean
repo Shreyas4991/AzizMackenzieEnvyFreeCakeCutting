@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.AttemptVerification
 public import Envyfreecakecutting.Extraction.Loop.Progress
 import all Envyfreecakecutting.Extraction.Loop.Progress
@@ -22,6 +24,8 @@ retries and cutter batches and leaves the earlier awards available in either out
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory Core.Sweep Residue Set GoLeft
+
+variable {tape : List UnitI}
 
 variable {n block : ℕ} {a : AllocInstance (Fin n) UnitI} {rounds : List (ℕ × Core.Result n)}
     {p q : Piece n}
@@ -58,8 +62,9 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
     {A : Alloc (Fin n) UnitI} {cake : Set UnitI}
     (fair : Allocation.FairPartition a.valFuns A (carrier p.components) cake)
     (budget : potential (comparisons rounds) β p ≤ fuel) :
-    ∃ out, Value[a, visit rounds block fuel A p] = some out ∧ out.Spec a rounds block cake := by
-  induction fuel generalizing p A with
+    ∃ out, Value[a, tape, visit rounds block fuel A p] = some out ∧
+      out.Spec a rounds block cake := by
+  induction fuel generalizing tape p A with
   | _ =>
     have hf := input.bounds.fraction_mem_Icc
     cases found : (comparisons rounds).find? (inGap β p) with
@@ -68,17 +73,19 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
       have mem := List.mem_of_find?_eq_some found
       have gap := List.find?_some found
       simp only [inGap, decide_eq_true_eq] at gap
-      obtain ⟨B, q, run, valid, part, sub, big⟩ := shrink_spec input.bounds.one_lt i _
+      obtain ⟨B, q, run, valid, part, sub, big⟩ := shrink_spec (tape := tape)
+        input.bounds.one_lt i _
         (Real.sqrt β) (Real.sqrt_nonneg _) (2 * block) input.valid fair
         (two_blocks_suffice input.bounds.one_lt (input.valid.value_nonneg i) gap.1)
       have lt := potential_lt (valid.value_mono input.valid sub) mem (weight_lt_of_gap gap.2 big)
       first
       | omega
       | rename_i k ih
-        obtain ⟨out, exec, spec⟩ := ih (input.restrict valid sub) part (by omega)
+        obtain ⟨out, exec, spec⟩ := ih (tape := Replay.remaining run)
+          (input.restrict valid sub) part (by omega)
         exact ⟨out, by
           rw [visit]
-          simpa only [found, Prog.eval_bind, run] using exec, spec⟩
+          simpa only [found, Replay.eval_bind, run] using exec, spec⟩
     | none =>
       have sep (w : Award n) (hw : w ∈ awardsOf rounds) (i : Fin n) :
           BonusSeparated β (p.value i) (w.round.bonus i w.owner) := by
@@ -86,12 +93,12 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
         change ¬ decide (_ ∧ _) = true at h
         simp only [decide_eq_true_eq] at h
         exact (le_or_gt _ _).imp_right fun above ↦ le_of_not_gt fun below ↦ h ⟨above, below⟩
-      obtain ⟨out, exec, spec⟩ := attempt_spec input
+      obtain ⟨out, exec, spec⟩ := attempt_spec (tape := tape) input
       cases out with
       | ready snaps rest =>
         refine ⟨.ready A p rest snaps, by
           rw [visit]
-          simp only [found, Prog.eval_bind, exec, Prog.eval_pure],
+          simp only [found, Replay.eval_bind, exec, Replay.eval_pure],
           fair, spec, ?_⟩
         intro s hs i k
         have mem := List.mem_map_of_mem (f := Snapshot.round) hs
@@ -101,7 +108,7 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
       | split B members strip rest =>
         exact ⟨.split (Allocation.union A B) members strip rest, by
           rw [visit]
-          simp only [found, Prog.eval_bind, exec, Prog.eval_pure], spec.toSeparated,
+          simp only [found, Replay.eval_bind, exec, Replay.eval_pure], spec.toSeparated,
           fair.union ⟨spec.partition, spec.envyFree⟩, spec.disjoint, spec.strip_valid,
           spec.rest_valid⟩
       | retry B q =>
@@ -125,16 +132,17 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
         first
         | omega
         | rename_i k ih
-          obtain ⟨out, later, hs⟩ := ih (input.restrict spec.valid sub)
+          obtain ⟨out, later, hs⟩ := ih (tape := Replay.remaining exec)
+            (input.restrict spec.valid sub)
             (fair.union ⟨spec.partition, spec.envyFree⟩) (by omega)
           exact ⟨out, by
             rw [visit]
-            simpa only [found, Prog.eval_bind, exec] using later, hs⟩
+            simpa only [found, Replay.eval_bind, exec] using later, hs⟩
 
 /-- At most two continuing steps per recorded comparison suffice. All cake given away
 during preparation is accounted for when the loop returns. -/
 public theorem run_spec (input : Attempt.ValidInput a rounds p block) :
-    ∃ out, Value[a, run rounds block p] = some out ∧
+    ∃ out, Value[a, tape, run rounds block p] = some out ∧
       out.Spec a rounds block (carrier p.components) :=
   visit_spec _ input (Allocation.FairPartition.empty _ _) (potential_le ..)
 

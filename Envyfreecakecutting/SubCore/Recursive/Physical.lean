@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Invariant
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Recursive.Program
@@ -21,6 +22,8 @@ recursive call.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms Residue MeasureTheory
+
+variable {tape : List UnitI}
 
 variable {α ι : Type} (a : AllocInstance α UnitI) (observers : Finset α)
 
@@ -61,7 +64,7 @@ variable [DecidableEq α] [DecidableEq ι]
 private theorem physical_mark [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {pieces : ι → List Component} {hist : History α ι} (h : hist.Physical a observers pieces)
     (agent : α) (margin : Entry ι) (b : SymbolicValue) (next : History α ι) (e : Entry ι)
-    (he : Value[a, hist.mark agent observers margin b] = some (next, e)) :
+    (he : Value[a, tape, hist.mark agent observers margin b] = some (next, e)) :
     next.Physical a observers pieces := by
   simp only [History.mark] at he
   split at he
@@ -70,18 +73,19 @@ private theorem physical_mark [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     have hgmem := List.mem_of_find?_eq_some hg
     let lo := hist.value ⟨margin.label, gap.right⟩
     let hi := hist.value ⟨margin.label, gap.left⟩
-    let m := Value[a, placeTrim agent observers hist.cache gap.components lo hi b]
+    let m := Value[a, tape, placeTrim agent observers hist.cache gap.components lo hi b]
     have sub := h.subset _ _ hgmem
     have ord := h.ordered _ _ hgmem
     have cache i (hmem : i ∈ observers) := h.cacheCorrect _ _ hgmem i hmem
     have newCache i (hmem : i ∈ observers) := cacheCorrect_append.mp
-      (placeTrim_cacheCorrect a agent observers hist.cache gap.components lo hi b i hmem
+      (placeTrim_cacheCorrect (tape := tape)
+        a agent observers hist.cache gap.components lo hi b i hmem
         (cache i hmem))
     have old l g (hg : g ∈ hist.gaps l) i (hm : i ∈ observers) :
         CacheCorrect (a.valFuns i) (m.cache i) g.components :=
       placeTrim_cacheCorrect_of_cacheCorrect a agent observers hist.cache gap.components lo hi b
         i hm (cache i hm) (h.cacheCorrect _ _ hg i hm)
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at he
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     suffices hall : ∀ l d, d ∈ (Function.update hist.gaps margin.label
         ((hist.gaps margin.label).flatMap fun g ↦ if g.left = gap.left then
@@ -111,7 +115,7 @@ rows of observers outside a child call. Each gap stays inside its original label
 public theorem History.Physical.run [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {pieces : ι → List Component} {history : History α ι} (h : history.Physical a observers pieces)
     {players : List α} {available : List (Entry ι)} {b : α → SymbolicValue} {r : Result α ι}
-    (hr : Value[a, Recursive.run observers players available b history] = some r) :
+    (hr : Value[a, tape, Recursive.run observers players available b history] = some r) :
     r.history.Physical a observers pieces := by
   apply History.Invariant.run (P := History.Physical a observers pieces) _ h hr
   exact ⟨fun h _ ↦ ⟨h.subset, h.ordered, h.cacheCorrect⟩, physical_mark⟩

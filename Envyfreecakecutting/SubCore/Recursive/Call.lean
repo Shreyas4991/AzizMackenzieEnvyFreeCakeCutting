@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Benchmarks
 import all Envyfreecakecutting.SubCore.Recursive.Benchmarks
 import all Envyfreecakecutting.SubCore.Recursive.Awards
@@ -23,6 +24,8 @@ any piece left unused.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type} {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι →
     List Component}
@@ -143,17 +146,17 @@ private theorem insertAgents_spec {n : ℕ} (child : SmallerCalls α ι n)
     (holders todo : List α) (hn : holders.length + todo.length ≤ n)
     (input : CallInput a observers pieces (holders ++ todo) ms b s)
     (prev : CallResult a observers pieces holders ms b s r)
-    (conflict : ∀ (holders : List α) (agent : α) (prev : Result α ι)
+    (conflict : ∀ {tape : List UnitI} (holders : List α) (agent : α) (prev : Result α ι)
       (less : (holders ++ [agent]).length ≤ n),
       CallInput a observers pieces (holders ++ [agent]) ms b s →
       CallResult a observers pieces holders ms b s prev →
-      ∃ next, Value[a, contest observers (holders ++ [agent]) ms b prev
+      ∃ next, Value[a, tape, contest observers (holders ++ [agent]) ms b prev
         (fun group h ↦ child group (by omega))] = some next ∧
         CallResult a observers pieces (holders ++ [agent]) ms b s next) :
-    ∃ next, Value[a, insertAgents observers ms b (fun i ↦
+    ∃ next, Value[a, tape, insertAgents observers ms b (fun i ↦
       s.favorite i ms) child holders todo hn r] = some next ∧
       CallResult a observers pieces (holders ++ todo) ms b s next := by
-  induction todo generalizing holders r with
+  induction todo generalizing tape holders r with
   | nil => exact ⟨r,by simp [insertAgents],by simpa using prev⟩
   | cons agent rest ih =>
     have eq : holders ++ agent :: rest = (holders ++ [agent]) ++ rest := by simp
@@ -163,17 +166,21 @@ private theorem insertAgents_spec {n : ℕ} (child : SmallerCalls α ι n)
       simpa [h] using head.room
     obtain ⟨e,he⟩ : ∃ e, s.favorite agent ms = some e :=
       Option.ne_none_iff_exists'.mp (fun h ↦ nonempty (List.argmax_eq_none.mp h))
-    have step {next} (h : CallResult a observers pieces (holders ++ [agent]) ms b s next) :=
-      ih (holders ++ [agent]) (by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hn)
+    have step (ts : List UnitI) {next} (h :
+      CallResult a observers pieces (holders ++ [agent]) ms b s next) :=
+      ih (tape := ts) (holders ++ [agent]) (by simpa [Nat.add_comm,
+        Nat.add_left_comm, Nat.add_assoc] using hn)
         (eq ▸ input) h conflict
     rw [insertAgents]
     simp only [he]
     split
     · rename_i hfree
-      obtain ⟨out,run,hout⟩ := step (prev.append_favorite head he (by simpa [reserved] using hfree))
+      obtain ⟨out,run,hout⟩ := step tape (prev.append_favorite head he
+        (by simpa [reserved] using hfree))
       exact ⟨out,run,eq ▸ hout⟩
-    · obtain ⟨next,hc,hnext⟩ := conflict holders agent r (by simp at hn ⊢; omega) head prev
-      obtain ⟨out,hr,hout⟩ := step hnext
-      exact ⟨out,by simpa [hc] using hr,eq ▸ hout⟩
+    · obtain ⟨next,hc,hnext⟩ := conflict (tape := tape) holders agent r
+        (by simp at hn ⊢; omega) head prev
+      obtain ⟨out,hr,hout⟩ := step (Replay.remaining hc) hnext
+      exact ⟨out,by simpa only [Replay.eval_bind, hc] using hr,eq ▸ hout⟩
 
 end EnvyFreeCake.SubCore.Recursive

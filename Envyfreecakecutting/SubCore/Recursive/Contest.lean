@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Call
 import all Envyfreecakecutting.SubCore.Recursive.Call
 import all Envyfreecakecutting.SubCore.Recursive.Benchmarks
@@ -27,6 +28,8 @@ current holder can mark their own piece at their target.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type} [DecidableEq α] [DecidableEq ι]
 variable {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι → List Component}
@@ -111,7 +114,7 @@ private theorem contest_marks [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     let cs := contested ms r.awards
     let fs := free ms r.awards
     let goal := target u fs b
-    ∃ t marks, Value[a, markStage observers goal (tasksFor players cs) u] = some (t,marks) ∧
+    ∃ t marks, Value[a, tape, markStage observers goal (tasksFor players cs) u] = some (t,marks) ∧
       t.Valid a observers pieces ∧ MarksFor goal (tasksFor players cs) u t marks := by
   dsimp only
   let u := r.history.record r.awards

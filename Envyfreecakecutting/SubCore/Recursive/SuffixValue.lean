@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Values
 import all Envyfreecakecutting.SubCore.Recursive.Gaps
 import all Envyfreecakecutting.SubCore.Recursive.History
@@ -21,6 +22,8 @@ actual cake.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type}
 
@@ -85,14 +88,14 @@ variable [DecidableEq α] [DecidableEq ι]
 public theorem History.DisjointGaps.mark {a : AllocInstance α UnitI} {observers : Finset α}
     {s t : History α ι} {pieces : ι → List Component} (h : s.DisjointGaps) (keys : s.OrderedKeys)
     (physical : s.Physical a observers pieces) {agent : α} {m e : Entry ι} {b : SymbolicValue}
-    (exec : Value[a, s.mark agent observers m b] = some (t, e)) : t.DisjointGaps := by
+    (exec : Value[a, tape, s.mark agent observers m b] = some (t, e)) : t.DisjointGaps := by
   simp only [History.mark] at exec
   split at exec
   · simp at exec
   · rename_i gap hg
     have hgmem := List.mem_of_find?_eq_some hg
     let pos := (gap.left + gap.right) / 2
-    let cut := (Value[a, placeTrim agent observers s.cache gap.components
+    let cut := (Value[a, tape, placeTrim agent observers s.cache gap.components
       (s.value ⟨m.label, gap.right⟩) (s.value ⟨m.label, gap.left⟩) b]).cut
     let children (g : Gap) : List Gap := if g.left = gap.left then
       [⟨gap.left,pos,cut.prefix⟩, ⟨pos,gap.right,cut.suffix⟩] else [g]
@@ -107,7 +110,7 @@ public theorem History.DisjointGaps.mark {a : AllocInstance α UnitI} {observers
           exact cut.carrier_suffix_subset
       · obtain rfl := List.mem_singleton.mp hd
         exact Set.Subset.rfl
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at exec
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at exec
     obtain ⟨rfl,rfl⟩ := exec
     intro l
     change ((Function.update s.gaps m.label ((s.gaps m.label).flatMap children)) l).Pairwise _

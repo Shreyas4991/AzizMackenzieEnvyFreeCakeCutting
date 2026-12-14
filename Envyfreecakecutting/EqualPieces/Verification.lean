@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.EqualPieces.Program
 import all Envyfreecakecutting.Residue.Basic
 import all Envyfreecakecutting.EqualPieces.Program
@@ -63,6 +65,8 @@ namespace EnvyFreeCake.EqualPieces
 
 open Algolean.Algorithms Residue MeasureTheory Set
 
+variable {tape : List UnitI}
+
 /-- The output labels carry ordered residues whose physical sets partition the input. -/
 public structure IsPartition {n : ℕ} (cs : List Component)
     (pieces : Fin n → List Component) : Prop where
@@ -108,15 +112,17 @@ variable {α : Type} (a : AllocInstance α UnitI)
 
 private theorem eval_divide_succ (step : Step α) (k : ℕ) (cs : List Component)
     (cache : Component → ℝ) :
-    Value[a, divide step (k + 1) cs cache] =
-      match Value[a, step cs cache] with
-      | (cut, row) => Fin.cons cut.prefix Value[a, divide step k cut.suffix row] := by
-  simp [divide, Prog.eval_bind]
+    Value[a, tape, divide step (k + 1) cs cache] =
+      match Value[a, tape, step cs cache] with
+      | (cut, row) => Fin.cons cut.prefix Value[a, tape.drop
+          Complexity[a, tape, step cs cache].marks,
+          divide step k cut.suffix row] := by
+  simp [divide, Replay.eval_bind]
 
 private theorem partition_divide (step : Step α) (k : ℕ) {cs : List Component}
     (cache : Component → ℝ) (hs : Ordered cs) :
-    IsPartition cs Value[a, divide step k cs cache] := by
-  induction k generalizing cs cache with
+    IsPartition cs Value[a, tape, divide step k cs cache] := by
+  induction k generalizing tape cs cache with
   | zero =>
     change IsPartition (n := 1) cs (fun _ ↦ cs)
     exact ⟨fun _ ↦ hs, fun _ _ h ↦ (h (Subsingleton.elim _ _)).elim, iUnion_const _⟩
@@ -127,18 +133,18 @@ private theorem partition_divide (step : Step α) (k : ℕ) {cs : List Component
 /-- The induction invariant is expressed using the mass being divided and the valid cache rows. -/
 private theorem mass_divide (step : Step α) (mass : List Component → ℝ)
     (valid : List Component → (Component → ℝ) → Prop) (share : ℝ) (hn : 0 ≤ share)
-    (hstep : ∀ cs row, valid cs row → share ≤ mass cs →
-      match Value[a, step cs row] with
+    (hstep : ∀ tape cs row, valid cs row → share ≤ mass cs →
+      match Value[a, tape, step cs row] with
       | (cut, updated) =>
         mass cut.prefix = share ∧ mass cut.suffix = mass cs - share ∧ valid cut.suffix updated)
     (k : ℕ) (cs : List Component) (row : Component → ℝ) (hv : valid cs row)
     (ht : mass cs = (k + 1 : ℕ) * share) :
-    ∀ i, mass (Value[a, divide step k cs row] i) = share := by
-  induction k generalizing cs row with
+    ∀ i, mass (Value[a, tape, divide step k cs row] i) = share := by
+  induction k generalizing tape cs row with
   | zero => simpa [divide] using fun _ : Fin 1 ↦ ht
   | succ k ih =>
     have hpos : 0 ≤ (k : ℝ) * share := mul_nonneg k.cast_nonneg hn
-    obtain ⟨hp, hs, hv'⟩ := hstep cs row hv (by push_cast at ht; linarith)
+    obtain ⟨hp, hs, hv'⟩ := hstep tape cs row hv (by push_cast at ht; linarith)
     rw [eval_divide_succ, Fin.forall_fin_succ]
     refine ⟨hp, ?_⟩
     intro i
@@ -154,14 +160,14 @@ variable (agent : α) (cache : Component → ℝ) (cs : List Component) (n : ℕ
 
 /-- Every label is an ordered, measurable piece, and the pieces partition the original cake. -/
 public theorem partition_equalPieces (hs : Ordered cs) :
-    IsPartition cs Value[a, equalPieces agent cache cs n hn] := by
+    IsPartition cs Value[a, tape, equalPieces agent cache cs n hn] := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simp only [equalPieces]
   split <;> exact partition_divide a _ k cache hs
 
 /-- When the cached total is zero, every label gets the same physical length. -/
 public theorem physicalLength_equalPieces_of_zero (hz : (cs.map cache).sum = 0) (i : Fin n) :
-    physicalLength (Value[a, equalPieces agent cache cs n hn] i) =
+    physicalLength (Value[a, tape, equalPieces agent cache cs n hn] i) =
       physicalLength cs / n := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simp only [equalPieces, ite_eq_left hz, Nat.cast_succ]
@@ -169,7 +175,7 @@ public theorem physicalLength_equalPieces_of_zero (hz : (cs.map cache).sum = 0) 
   have hshare : 0 ≤ share := div_nonneg (physicalLength_nonneg cs) (by positivity)
   apply mass_divide a (lengthStep share) physicalLength (fun _ _ ↦ True) share hshare
     _ k cs cache trivial _ i
-  · intro ds row _ hmax
+  · intro tape ds row _ hmax
     have hp := lengthCut_prefix hshare hmax
     refine ⟨hp, ?_, trivial⟩
     have hadd := (lengthCut ds share).physicalLength_prefix_add_suffix
@@ -183,7 +189,7 @@ public theorem physicalLength_equalPieces_of_zero (hz : (cs.map cache).sum = 0) 
 public theorem measureReal_equalPieces [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)]
     (hs : Ordered cs) (hc : CacheCorrect (a.valFuns agent) cache cs) (i : Fin n) :
     ((a.valFuns agent).val : Measure UnitI).real
-      (carrier (Value[a, equalPieces agent cache cs n hn] i)) =
+      (carrier (Value[a, tape, equalPieces agent cache cs n hn] i)) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) / n := by
   let v := a.valFuns agent
   let μ : Measure UnitI := v.val
@@ -200,9 +206,9 @@ public theorem measureReal_equalPieces [NullSingletonClass ((a.valFuns agent).va
   have hshare : 0 ≤ share := div_nonneg (htotal ▸ measureReal_nonneg) (by positivity)
   apply mass_divide a (valueStep agent share) (fun ds ↦ μ.real (carrier ds))
       (fun ds row ↦ Ordered ds ∧ CacheCorrect v row ds) share hshare _ k cs cache ⟨hs, hc⟩ _ i
-  · intro ds row ⟨hds, hrow⟩ hmax
-    let cut := Value[a, splitPrefix agent row ds share]
-    simp only [valueStep, Prog.eval_bind, Prog.eval_pure]
+  · intro tape ds row ⟨hds, hrow⟩ hmax
+    let cut := Value[a, tape, splitPrefix agent row ds share]
+    simp only [valueStep, Replay.eval_bind, Replay.eval_pure, PrefixCut.replay_eval_refreshCache]
     exact ⟨measureReal_prefix_splitPrefix a agent row hds hrow hshare hmax,
       measureReal_suffix_splitPrefix a agent row hds hrow hshare hmax,
       cut.ordered_suffix hds, (cacheCorrect_append.mp
@@ -213,11 +219,12 @@ public theorem measureReal_equalPieces [NullSingletonClass ((a.valFuns agent).va
     field_simp
 
 private theorem eval_length_division_nil (share : ℝ) (k : ℕ) :
-    Value[a, divide (lengthStep share) k [] cache] = fun _ ↦ [] := by
+    Value[a, tape, divide (lengthStep share) k [] cache] = fun _ ↦ [] := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    simp only [eval_divide_succ, lengthStep, lengthCut, Prog.eval_pure, PrefixCut.prefix_start,
+    simp only [eval_divide_succ, lengthStep, lengthCut, Replay.eval_pure, Replay.time_pure,
+      RWCosts.zero_marks, List.drop_zero, PrefixCut.prefix_start,
       PrefixCut.suffix_start]
     rw [ih]
     funext i
@@ -225,43 +232,44 @@ private theorem eval_length_division_nil (share : ℝ) (k : ℕ) :
 
 /-- An empty input gives an empty component list to every label. -/
 @[simp] public theorem eval_equalPieces_nil :
-    Value[a, equalPieces agent cache [] n hn] = fun _ ↦ [] := by
+    Value[a, tape, equalPieces agent cache [] n hn] = fun _ ↦ [] := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simpa only [equalPieces, List.map_nil, List.sum_nil, ite_true] using
     eval_length_division_nil a cache (physicalLength [] / ((k : ℝ) + 1)) k
 
 private theorem time_divide_succ (step : Step α) (k : ℕ) (cs : List Component)
     (row : Component → ℝ) :
-    Complexity[a, divide step (k + 1) cs row] =
-      let result := Value[a, step cs row]
-      Complexity[a, step cs row] +
-        Complexity[a, divide step k result.1.suffix result.2] := by
+    Complexity[a, tape, divide step (k + 1) cs row] =
+      let result := Value[a, tape, step cs row]
+      Complexity[a, tape, step cs row] +
+        Complexity[a, tape.drop Complexity[a, tape, step cs row].marks,
+          divide step k result.1.suffix result.2] := by
   simp [divide]
 
 private theorem time_divide_length (share : ℝ) (k : ℕ) :
-    Complexity[a, divide (lengthStep share) k cs cache] = 0 := by
-  induction k generalizing cs cache with
+    Complexity[a, tape, divide (lengthStep share) k cs cache] = 0 := by
+  induction k generalizing tape cs cache with
   | zero => simp [divide]
   | succ k ih => simp [time_divide_succ, lengthStep, ih]
 
 private theorem time_valueStep (share : ℝ) :
-    ∃ m ≤ 1, Complexity[a, valueStep agent share cs cache] = ⟨m, m⟩ := by
-  simp only [valueStep, Prog.time_bind, Prog.time_pure, add_zero, time_splitPrefix,
-    PrefixCut.time_refreshCache]
+    ∃ m ≤ 1, Complexity[a, tape, valueStep agent share cs cache] = ⟨m, m⟩ := by
+  simp only [valueStep, Replay.time_bind, Replay.time_pure, add_zero, time_splitPrefix,
+    PrefixCut.replay_time_refreshCache, PrefixCut.time_refreshCache]
   split
   · exact ⟨1, le_rfl, rfl⟩
   · exact ⟨0, Nat.zero_le _, rfl⟩
 
 private theorem time_divide_value (share : ℝ) (k : ℕ) :
-    ∃ m ≤ k, Complexity[a, divide (valueStep agent share) k cs cache] =
+    ∃ m ≤ k, Complexity[a, tape, divide (valueStep agent share) k cs cache] =
       ⟨m, m⟩ := by
-  induction k generalizing cs cache with
+  induction k generalizing tape cs cache with
   | zero => exact ⟨0, le_rfl, by simp [divide]; rfl⟩
   | succ k ih =>
     rw [time_divide_succ]
-    obtain ⟨i, hi, hstep⟩ := time_valueStep a agent cache cs share
-    let result := Value[a, valueStep agent share cs cache]
-    obtain ⟨j, hj, htail⟩ := ih result.2 result.1.suffix
+    obtain ⟨i, hi, hstep⟩ := time_valueStep (tape := tape) a agent cache cs share
+    let result := Value[a, tape, valueStep agent share cs cache]
+    obtain ⟨j, hj, htail⟩ := ih (tape := tape.drop i) result.2 result.1.suffix
     dsimp only [result] at htail
     refine ⟨i + j, by omega, ?_⟩
     simp only [hstep, htail]
@@ -269,14 +277,14 @@ private theorem time_divide_value (share : ℝ) (k : ℕ) :
 
 /-- Once the cutter's row is available, length-based subdivision uses no RW queries. -/
 public theorem time_equalPieces_of_zero (hz : (cs.map cache).sum = 0) :
-    Complexity[a, equalPieces agent cache cs n hn] = 0 := by
+    Complexity[a, tape, equalPieces agent cache cs n hn] = 0 := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   simpa only [equalPieces, ite_eq_left hz] using
     time_divide_length a cache cs (physicalLength cs / ((k : ℝ) + 1)) k
 
 /-- At most `n - 1` marks, with exactly one cutter-row refresh evaluation per mark. -/
 public theorem time_equalPieces :
-    ∃ m ≤ n - 1, Complexity[a, equalPieces agent cache cs n hn] = ⟨m, m⟩ := by
+    ∃ m ≤ n - 1, Complexity[a, tape, equalPieces agent cache cs n hn] = ⟨m, m⟩ := by
   by_cases hz : (cs.map cache).sum = 0
   · exact ⟨0, Nat.zero_le _, time_equalPieces_of_zero a agent cache cs n hn hz⟩
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
@@ -285,15 +293,15 @@ public theorem time_equalPieces :
 
 /-- Running without a cache yields the same pieces as supplying the initialized cutter row. -/
 public theorem eval_equalPiecesFromScratch :
-    Value[a, equalPiecesFromScratch agent cs n hn] =
-      Value[a, equalPieces agent Value[a, initCache agent cs] cs n hn] := by
+    Value[a, tape, equalPiecesFromScratch agent cs n hn] =
+      Value[a, tape, equalPieces agent Value[a, initCache agent cs] cs n hn] := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   cases k <;> simp [equalPiecesFromScratch]
 
 /-- The standalone protocol produces a partition with the specified value for every label. -/
 public theorem equalPiecesFromScratch_spec
     [NullSingletonClass ((a.valFuns agent).val : Measure UnitI)] (hs : Ordered cs) :
-    let pieces := Value[a, equalPiecesFromScratch agent cs n hn]
+    let pieces := Value[a, tape, equalPiecesFromScratch agent cs n hn]
     IsPartition cs pieces ∧ ∀ i, ((a.valFuns agent).val : Measure UnitI).real (carrier (pieces i)) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) / n := by
   rw [eval_equalPiecesFromScratch]
@@ -302,13 +310,13 @@ public theorem equalPiecesFromScratch_spec
 
 /-- From scratch, the extra cost is one evaluation per input component when `n > 1`. -/
 public theorem time_equalPiecesFromScratch :
-    ∃ m ≤ n - 1, Complexity[a, equalPiecesFromScratch agent cs n hn] =
+    ∃ m ≤ n - 1, Complexity[a, tape, equalPiecesFromScratch agent cs n hn] =
       ⟨(if n = 1 then 0 else cs.length) + m, m⟩ := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
   cases k with
   | zero => exact ⟨0, le_rfl, rfl⟩
   | succ k =>
-    obtain ⟨m, hm, h⟩ := time_equalPieces a agent
+    obtain ⟨m, hm, h⟩ := time_equalPieces (tape := tape) a agent
       Value[a, initCache agent cs] cs (k + 2) hn
     refine ⟨m, hm, ?_⟩
     ext <;> simp [equalPiecesFromScratch, h]

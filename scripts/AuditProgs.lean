@@ -53,6 +53,7 @@ private def dependencies (env : Environment) (c : ConstantInfo) : NameSet := Id.
 private def review : List Name := [
   ``Model, `Algolean.Algorithms.ModelM, ``RobertsonWebbModel, ``AllocInstance, ``ValFunction,
   ``MeasureTheory.Measure, ``MeasureTheory.FiniteMeasure,
+  `EnvyFreeCake.Replay, ``EnvyFreeCake.Runs,
   ``Prog.eval, ``Prog.time, ``Reduction, ``Prog.reduceProg, ``Cslib.FreeM.liftM,
   `Cslib.FreeM.foldFreeM, ``RobertsonWebbQuery.rec, ``RobertsonWebbQuery.casesOn]
 
@@ -108,5 +109,23 @@ run_meta do
   | .error msg => throwError "{msg}"
   | .ok count => logInfo m!"Checked {roots.size} program roots (including generated definitions) \
       and {count} reachable declarations."
+
+open EnvyFreeCake
+
+-- Asking twice can give different endpoints. The intervening evaluation consumes
+-- no mark, and all three questions are counted even when their answers coincide.
+example {α : Type} (a : AllocInstance α UnitI) (agent : α) (x y z : UnitI) (t : ℝ)
+    (hy : intervalValue (a.valFuns agent) x y = t)
+    (hz : intervalValue (a.valFuns agent) x z = t) :
+    Runs a (do
+      let u ← RobertsonWebbQuery.mark agent x t
+      let v ← RobertsonWebbQuery.eval agent x u
+      let w ← RobertsonWebbQuery.mark agent x t
+      return (u, v, w)) (y, t, z) ⟨1, 2⟩ := by
+  apply Runs.mark (Replay.Legal.of_eq hy)
+  apply Runs.eval
+  apply Runs.mark (Replay.Legal.of_eq hz)
+  rw [← hy]
+  exact .pure _
 
 end AuditProgs

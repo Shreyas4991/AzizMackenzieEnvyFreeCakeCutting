@@ -5,11 +5,12 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Main.Program
 public import Envyfreecakecutting.Agents.Extraction
 public import Envyfreecakecutting.Extraction.Loop.Complexity
 public import Envyfreecakecutting.GoLeft.Complexity
-import Envyfreecakecutting.Residue.Cache
 import all Envyfreecakecutting.Extraction.Loop.Complexity
 import all Envyfreecakecutting.Main.Program
 import all Envyfreecakecutting.Main.Separation.Program
@@ -25,6 +26,8 @@ so only the initial call pays to measure the whole interval.
 namespace EnvyFreeCake.Main
 
 open Algolean.Algorithms Extraction Extraction.Loop Core.Sweep GoLeft Residue
+
+variable {tape : List UnitI}
 
 attribute [local instance] orderedCosts
 
@@ -70,70 +73,63 @@ public theorem bound_mono : Monotone bound := by
 
 private theorem time_separation_le [NeZero n] (embed : Fin n ↪ α) (p : Piece n)
     (share : Share n α) (b : RWCosts)
-    (cost : ∀ xs, ∀ q, Complexity[a, share xs q] ≤ b) :
-    Complexity[a, Separation.run share p embed] ≤ separationCost n b := by
-  rw [Separation.run, Prog.time_bind, (prepare_embed a embed p).2, separationCost]
+    (cost : ∀ {tape : List UnitI} xs, ∀ q, Complexity[a, tape, share xs q] ≤ b) :
+    Complexity[a, tape, Separation.run share p embed] ≤ separationCost n b := by
+  rw [Separation.run, Replay.time_bind, (prepare_embed a embed p).2, separationCost]
   apply add_le_add (time_prepare_le ..)
   split
   · exact cost_nonneg _
   · exact cost_nonneg _
-  · simp only [Prog.time_bind]
+  · simp only [Replay.time_bind]
     apply add_le_add (time_run_le_of_share a share b _ _ (fun xs _ ↦ cost xs) _)
     split
     · exact cost_nonneg _
-    · rename_i group d _
+    · rename_i group d hx
       let turns := cutterBlocks n (2 * blockLength n (snapshotCount n * n))
-      have final := time_iterate_le (restrict a embed) turns d.rest.cache d.rest.components
+      have final := time_iterate_le (tape := Replay.remaining hx)
+        (restrict a embed) turns d.rest.cache d.rest.components
       simp only [turns, length_cutterBlocks] at final
-      simp only [Prog.time_bind, (iterate_embed a embed _ _ _).2]
-      split <;> simpa only [Prog.time_pure, add_zero, coreCost] using final
+      simp only [Replay.time_bind, (iterate_embed a embed _ _ _).2]
+      split <;> simpa only [Replay.time_pure, add_zero, coreCost] using final
 
 private theorem time_finish_le [NeZero n] (embed : Fin n ↪ α) (p : Piece n)
     (share : Share n α) (b : RWCosts)
-    (cost : ∀ xs, ∀ q, Complexity[a, share xs q] ≤ b) :
-    Complexity[a, finish embed share p] ≤ separationCost n b + (b + b) := by
-  rw [finish, Prog.time_bind]
+    (cost : ∀ {tape : List UnitI} xs, ∀ q, Complexity[a, tape, share xs q] ≤ b) :
+    Complexity[a, tape, finish embed share p] ≤ separationCost n b + (b + b) := by
+  rw [finish, Replay.time_bind]
   apply add_le_add (time_separation_le a embed p share b cost)
   split
   · exact cost_nonneg _
-  · simp only [Prog.time_bind, Prog.time_pure, add_zero]
+  · simp only [Replay.time_bind, Replay.time_pure, add_zero]
     exact (cost ..).trans (le_add_of_nonneg_right (cost_nonneg _))
-  · simp only [Prog.time_bind, Prog.time_pure, add_zero]
+  · simp only [Replay.time_bind, Replay.time_pure, add_zero]
     exact add_le_add (cost ..) (cost ..)
 
 /-- The bound applies even before imposing any validity conditions on the input rows. -/
-public theorem time_divide_le (embed : Fin n ↪ α) (p : Piece n) :
-    Complexity[a, divide embed p] ≤ bound n := by
-  induction n using Nat.strong_induction_on with
+public theorem time_divide_replay_le (embed : Fin n ↪ α) (p : Piece n) :
+    Complexity[a, tape, divide embed p] ≤ bound n := by
+  induction n using Nat.strong_induction_on generalizing tape with
   | ind n ih =>
     match n with
     | 0 | 1 => simp [divide, bound]
     | 2 =>
-      rw [divide, Prog.time_bind, (Core.run_embed a embed ..).2, bound]
-      have h := Core.time_run_le (restrict a embed) 0 p.cache p.components
-      split <;> simpa only [Prog.time_pure, add_zero, coreCost] using h
+      rw [divide, Replay.time_bind, (Core.run_embed_replay a embed ..).2, bound]
+      have h := Core.time_run_le (tape := tape) (restrict a embed) 0 p.cache p.components
+      split <;> simpa only [Replay.time_pure, add_zero, coreCost] using h
     | k + 3 =>
       rw [divide, bound]
       apply time_finish_le
-      intro xs q
+      intro ts xs q
       rw [share]
       split
       · rename_i ok
-        simp only [Prog.time_bind, Prog.time_pure, add_zero]
-        exact (ih xs.length ok.2 _ _).trans (bound_mono (Nat.le_of_lt_succ ok.2))
+        simp only [Replay.time_bind, Replay.time_pure, add_zero]
+        exact (ih xs.length ok.2 (tape := ts) _ _).trans (bound_mono (Nat.le_of_lt_succ ok.2))
       · exact cost_nonneg _
 
-variable (n : ℕ) [NeZero n] (a : AllocInstance (Fin n) UnitI)
-
-@[simp] public theorem time_run_one (a : AllocInstance (Fin 1) UnitI) :
-    Complexity[a, run 1] = 0 := by simp [run]
-
-/-- At most one initial evaluation per agent in addition to the cached division. -/
-public theorem time_run_le : Complexity[a, run n] ≤ (⟨n, 0⟩ : RWCosts) + bound n := by
-  rw [run]
-  split
-  · exact cost_nonneg _
-  · rw [Prog.time_bind, time_initRows, List.length_finRange, List.length_singleton, mul_one]
-    exact add_le_add le_rfl (time_divide_le ..)
+/-- Specialization of the cached bound to the supplied interpreter. -/
+public theorem time_divide_le (embed : Fin n ↪ α) (p : Piece n) :
+    Complexity[a, divide embed p] ≤ bound n := by
+  simpa only [Replay.time_nil] using time_divide_replay_le (tape := []) a embed p
 
 end EnvyFreeCake.Main

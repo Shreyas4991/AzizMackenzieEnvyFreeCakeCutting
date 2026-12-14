@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Values
 import all Envyfreecakecutting.SubCore.Recursive.History
 import all Envyfreecakecutting.SubCore.Trim.Symbolic
@@ -21,6 +22,8 @@ gain zeros at the end of their tie-breaking lists.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms
+
+variable {tape : List UnitI}
 
 variable {α ι : Type}
 
@@ -136,7 +139,7 @@ public theorem record (s : History α ι) (matched : List (α × Entry ι)) (act
 
 public theorem mark {a : AllocInstance α UnitI} {observers : Finset α} (keys : s.OrderedKeys)
     {agent : α} {m e : Entry ι} {b : SymbolicValue}
-    (hh : Value[a, s.mark agent observers m b] = some (t, e)) :
+    (hh : Value[a, tape, s.mark agent observers m b] = some (t, e)) :
     s.Refines t (fun i l ↦ i = agent ∧ l = m.label) where
   depth := (mark_spec a observers hh).2.1 ▸ Nat.le_succ _
   margin := (isMargin_mark a agent observers hh).2 _

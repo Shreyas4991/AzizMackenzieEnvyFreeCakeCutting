@@ -130,7 +130,7 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
     ∃ next, Value[a, step agent totals b] = some next ∧ next.Valid a totals ∧
       (next.held agent).isSome ∧ ∀ i, (b.held i).isSome → (next.held i).isSome := by
   obtain ⟨s,rows,he,prep⟩ := prepare_spec a agent totals h free (recorded agent) (pos agent)
-  obtain ⟨r,hr,offers⟩ := Core.offer_spec a agent rows s.piece (fun l ↦
+  obtain ⟨r,hr,offers⟩ := Core.offer_spec (tape := []) a agent rows s.piece (fun l ↦
     prep.ordered _ (s.piece_mem l))
     (fun l i ↦ prep.cached i _ (List.mem_append_left _ (s.piece_mem l)))
     (fun l j ↦ (prep.value _ (s.piece_mem l)).trans (prep.value _ (s.piece_mem j)).symm)
@@ -158,6 +158,7 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
     unfold next finish
     simp only [← test]
     exact ⟨rfl,rfl⟩
+  simp only [Replay.eval_nil] at hr
   have whole : mass a agent (share r agent) = target agent := by
     change ((a.valFuns agent).val : Measure UnitI).real (r.allocation.alloc agent) = _
     rw [offers.cutterWhole]

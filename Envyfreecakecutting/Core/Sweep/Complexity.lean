@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Sweep.Program
 public import Envyfreecakecutting.Core.Complexity
 import Envyfreecakecutting.Residue.Cache
@@ -22,35 +23,39 @@ namespace EnvyFreeCake.Core.Sweep
 
 open Algolean.Algorithms Residue SubCore.Recursive
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI)
 
 /-- Bound for an arbitrary list of cutters when the input values are already available. -/
 public theorem time_iterate_le (cutters : List (Fin n)) (cache : Fin n → Component → ℝ)
     (cs : List Component) :
     let k := n - 1 + markBound n (n - 1)
-    Complexity[a, iterate cutters cache cs] ≤ cutters.length • (⟨n * k, k⟩ : RWCosts) := by
+    Complexity[a, tape, iterate cutters cache cs] ≤ cutters.length • (⟨n * k, k⟩ : RWCosts) := by
   dsimp only
-  induction cutters generalizing cs cache with
+  induction cutters generalizing tape cs cache with
   | nil => simp [iterate_nil]
   | cons agent rest ih =>
-    have step := Core.time_run_le a agent cache cs
-    simp only [iterate_cons, Prog.time_bind, List.length_cons, succ_nsmul']
-    cases Value[a, Core.run agent cache cs] with
+    have step := Core.time_run_le (tape := tape) a agent cache cs
+    simp only [iterate_cons, Replay.time_bind, List.length_cons, succ_nsmul']
+    cases Value[a, tape, Core.run agent cache cs] with
     | none =>
-      simp only [Prog.time_pure, add_zero]
+      simp only [Replay.time_pure, add_zero]
       exact ⟨step.1.trans (Nat.le_add_right ..), step.2.trans (Nat.le_add_right ..)⟩
     | some round =>
-      simp only [Prog.time_bind, Prog.time_pure, add_zero]
-      have tail := ih round.history.cache round.residue
+      simp only [Replay.time_bind, Replay.time_pure, add_zero]
+      have tail := ih (tape := tape.drop Complexity[a, tape, Core.run agent cache cs].marks)
+        round.history.cache round.residue
       exact ⟨Nat.add_le_add step.1 tail.1, Nat.add_le_add step.2 tail.2⟩
 
 /-- From scratch the sweep uses at most `n` Core calls and `n` initial evaluations. -/
 public theorem time_run_le :
     let k := n - 1 + markBound n (n - 1)
-    Complexity[a, run n] ≤ ⟨n + n * (n * k), n * k⟩ := by
-  simp only [run, Prog.time_bind, time_initRows, List.length_finRange,
+    Complexity[a, tape, run n] ≤ ⟨n + n * (n * k), n * k⟩ := by
+  simp only [run, Replay.time_bind, replay_eval_initRows, replay_time_initRows,
+    List.drop_zero, time_initRows, List.length_finRange,
     List.length_singleton, Nat.mul_one]
-  have h := time_iterate_le a (List.finRange n) Value[a, initRows (List.finRange n)
+  have h := time_iterate_le (tape := tape) a (List.finRange n) Value[a, initRows (List.finRange n)
       [Component.whole]] [Component.whole]
   constructor
   · simpa using Nat.add_le_add_left h.1 n
@@ -58,9 +63,9 @@ public theorem time_run_le :
 
 /-- A proportional sweep starting from scratch uses at most `n³ (n²)ⁿ` primitive queries. -/
 public theorem total_run_le (hn : 0 < n) :
-    let cost := Complexity[a, run n]
+    let cost := Complexity[a, tape, run n]
     cost.evals + cost.marks ≤ n ^ 3 * (n ^ 2) ^ n := by
-  have h := time_run_le a
+  have h := time_run_le (tape := tape) a
   refine (Nat.add_le_add h.1 h.2).trans ?_
   let k := n - 1 + markBound n (n - 1)
   change n + n * (n * k) + n * k ≤ _

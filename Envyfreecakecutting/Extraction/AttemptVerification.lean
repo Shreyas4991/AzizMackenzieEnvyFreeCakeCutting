@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.AttemptSpec
 public import Envyfreecakecutting.Extraction.AttemptCases
 public import Envyfreecakecutting.Core.Sweep.Snapshots.Verification
@@ -21,6 +23,8 @@ namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory Core.Sweep GoLeft Residue Discrepancy
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 variable {rounds : List (ℕ × Core.Result n)} {p : Piece n} {block : ℕ}
@@ -29,7 +33,8 @@ variable {rounds : List (ℕ × Core.Result n)} {p : Piece n} {block : ℕ}
 inside its final residue. -/
 public theorem Attempt.ValidInput.of_sweep {record : WithSnapshots n} {keep : Finset ℕ}
     {cutters : List (Fin n)} {source : Piece n} {first : ℕ} (initial : source.Valid a)
-    (sweep : Value[a, iterateWithSnapshots keep cutters source.cache source.components first] =
+    (sweep : Value[a, tape, iterateWithSnapshots keep cutters source.cache
+      source.components first] =
       some record) (hp : p.Valid a) (sub : carrier p.components ⊆ carrier record.final.residue)
     (bounds : Bounds n block (awardsOf record.snapshots).length) :
     Attempt.ValidInput a record.snapshots p block := by
@@ -42,9 +47,9 @@ public theorem Attempt.ValidInput.of_sweep {record : WithSnapshots n} {keep : Fi
 with separate cake for the two groups. -/
 private theorem attempt_spec_of_disputed (input : Attempt.ValidInput a rounds p block)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (cut : Value[a, extract (awardsOf rounds) p (residueFraction n block)] =
+    (cut : Value[a, tape, extract (awardsOf rounds) p (residueFraction n block)] =
       .disputed w agent strip rest) :
-    ∃ out, Value[a, attempt rounds p block] = some out ∧ out.Spec a rounds p block := by
+    ∃ out, Value[a, tape, attempt rounds p block] = some out ∧ out.Spec a rounds p block := by
   obtain ⟨r, _, sweep, spec, hw, pieces, decision⟩ := resolve_dispute_spec _ input.valid
     (fun _ hw ↦ input.saved.award hw) input.bounds cut
   obtain ⟨hs, _, dis, cover⟩ := pieces.pair_spec
@@ -61,8 +66,8 @@ private theorem attempt_spec_of_disputed (input : Attempt.ValidInput a rounds p 
 
 /-- Extraction succeeds on valid input and supplies the guarantees of the returned outcome. -/
 public theorem attempt_spec (input : Attempt.ValidInput a rounds p block) :
-    ∃ out, Value[a, attempt rounds p block] = some out ∧ out.Spec a rounds p block := by
-  cases cut : Value[a, extract (awardsOf rounds) p (residueFraction n block)] with
+    ∃ out, Value[a, tape, attempt rounds p block] = some out ∧ out.Spec a rounds p block := by
+  cases cut : Value[a, tape, extract (awardsOf rounds) p (residueFraction n block)] with
   | disputed w agent strip rest => exact attempt_spec_of_disputed input cut
   | accepted xs rest =>
     obtain ⟨snaps, hs, ready⟩ := ready_of_accepted input.saved input.unique input.valid
@@ -72,9 +77,9 @@ public theorem attempt_spec (input : Attempt.ValidInput a rounds p block) :
 /-- Read the guarantee for a known outcome. On a retry or split its fields can be used
 directly, and on success it gives the saved rounds and their GoLeft guarantees. -/
 public theorem spec_of_attempt (input : Attempt.ValidInput a rounds p block) {out : Attempt n}
-    (h : Value[a, attempt rounds p block] = some out) :
+    (h : Value[a, tape, attempt rounds p block] = some out) :
     out.Spec a rounds p block := by
-  obtain ⟨_, exec, spec⟩ := attempt_spec input
+  obtain ⟨_, exec, spec⟩ := attempt_spec (tape := tape) input
   exact Option.some.inj (exec.symm.trans h) ▸ spec
 
 end EnvyFreeCake.Extraction

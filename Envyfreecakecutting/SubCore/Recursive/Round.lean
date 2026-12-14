@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Refinement
 public import Envyfreecakecutting.SubCore.Recursive.SuffixValue
 import all Envyfreecakecutting.SubCore.Recursive.SuffixValue
@@ -25,6 +26,8 @@ recorded positions and stored cake values remain consistent throughout.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type} {a : AllocInstance α UnitI} {observers : Finset α} {pieces : ι →
     List Component}
@@ -55,7 +58,7 @@ public theorem History.Valid.record {s : History α ι} (h : s.Valid a observers
 public theorem History.Valid.mark [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {s t : History α ι} (h : s.Valid a observers pieces) {agent : α} (ha : agent ∈ observers)
     {m e : Entry ι} {b : SymbolicValue} (hd : (ofLex b).2.length = s.depth)
-    (hb : s.value ⟨m.label, 1⟩ agent < b) (he : Value[a, s.mark agent observers m b] =
+    (hb : s.value ⟨m.label, 1⟩ agent < b) (he : Value[a, tape, s.mark agent observers m b] =
       some (t, e)) :
     t.Valid a observers pieces :=
   ⟨(h.keys.mark a agent observers he).1, physical_mark h.physical _ _ _ _ _ he,
@@ -78,9 +81,9 @@ private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : M
     {s : History α ι} (valid : s.Valid a observers pieces) (b : α → SymbolicValue)
     (tasks : List (α × Entry ι)) (hd : (tasks.map taskKey).Nodup)
     (ok : ∀ p ∈ tasks, p.1 ∈ observers ∧ Eligible s b p) :
-    ∃ t marks, Value[a, markStage observers b tasks s] = some (t,marks) ∧
+    ∃ t marks, Value[a, tape, markStage observers b tasks s] = some (t,marks) ∧
       t.Valid a observers pieces ∧ MarksFor b tasks s t marks := by
-  induction tasks generalizing s with
+  induction tasks generalizing tape s with
   | nil =>
     exact ⟨s, [], by simp [markStage], valid, .mk (.refl s _) .nil (by simp) (by simp)
       (by simp) (by simp) (by simp)⟩
@@ -95,7 +98,7 @@ private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : M
     split
     · rename_i hskip
       have hlt : s.value m agent < atDepth s.depth (b agent) := by simpa using hskip
-      obtain ⟨t,ms,he,hv,hs⟩ := ih valid htail (fun p hp ↦ ok p (by simp [hp]))
+      obtain ⟨t,ms,he,hv,hs⟩ := ih (tape := tape) valid htail (fun p hp ↦ ok p (by simp [hp]))
       refine ⟨t,ms,he,hv,small hs.frame,hs.distinct,hs.fresh,hs.saved,?_,hs.exactTarget,?_⟩
       · intro p hp
         obtain ⟨m,hm,hl,hr⟩ := hs.source p hp
@@ -106,17 +109,18 @@ private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : M
             (valid.valued.depth_margin hm.margin ha) hm.fits hlt)
         · exact hs.covers p hp
     · rename_i hle
-      obtain ⟨u,e,he⟩ := valid.keys.mark_exists a agent observers m _ hm.margin
+      obtain ⟨u,e,he⟩ := valid.keys.mark_exists (tape := tape) a agent observers m _ hm.margin
         (of_decide_eq_true hle) hm.positive
       obtain ⟨hlabel,hdepth,hval⟩ := mark_spec a observers he
       have hu := valid.mark ha (length_atDepth hm.fits) hm.positive he
       have step := History.Refines.mark valid.keys he
       have saved := (isMargin_mark a agent observers he).1
-      obtain ⟨t,ms,hh,hv,hs⟩ := ih hu htail (by
+      obtain ⟨t,ms,hh,hv,hs⟩ := ih (tape := Replay.remaining he) hu htail (by
         intro p hp
         obtain ⟨hi,hp⟩ := ok p (List.mem_cons_of_mem _ hp)
         exact ⟨hi, hp.mark valid.keys he⟩)
-      refine ⟨t, (agent,e)::ms, by simp [he, hh], hv, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨t, (agent,e)::ms, by simp only [Replay.eval_bind, he, hh,
+        Replay.eval_pure], hv, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · apply History.Refines.trans _ (small hs.frame)
         exact step.mono (fun _ _ h ↦ List.mem_cons.mpr (.inl (Prod.ext h.1 h.2)))
       · refine List.nodup_cons.mpr ⟨?_, hs.distinct⟩

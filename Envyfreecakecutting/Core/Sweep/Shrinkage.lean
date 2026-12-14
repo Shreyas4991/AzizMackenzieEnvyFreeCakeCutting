@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Sweep.Verification
 import Envyfreecakecutting.Core.Verification
 import all Envyfreecakecutting.Core.Sweep.Program
@@ -20,6 +21,8 @@ cuts therefore bounds the value they can assign to the final residue.
 namespace EnvyFreeCake.Core.Sweep
 
 open Algolean.Algorithms MeasureTheory Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
@@ -60,20 +63,21 @@ between those turns. -/
 public theorem residue_value_iterate_le (agent : Fin n) (hn : 1 < n) (cutters : List (Fin n))
     (cache : Fin n → Component → ℝ) (cs : List Component) (ordered : Ordered cs)
     (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs) {r : Result n}
-    (exec : Value[a, iterate cutters cache cs] = some r) :
+    (exec : Value[a, tape, iterate cutters cache cs] = some r) :
     let μ : Measure UnitI := (a.valFuns agent).val
     μ.real (carrier r.residue) ≤
       (((n : ℝ) - 2) / n) ^ cutters.count agent * μ.real (carrier cs) := by
   let μ : Measure UnitI := (a.valFuns agent).val
   let q := ((n : ℝ) - 2) / n
   have nonneg : 0 ≤ q := div_nonneg (sub_nonneg.mpr (by exact_mod_cast hn)) (Nat.cast_nonneg _)
-  induction cutters generalizing cache cs r with
+  induction cutters generalizing tape cache cs r with
   | nil =>
     obtain rfl : start cache cs = r := by simpa [iterate_nil] using exec
     simp [start]
   | cons cutter rest ih =>
-    obtain ⟨round, hr, h⟩ := Core.run_spec a cutter cache cs ordered cached
-    obtain ⟨tail, ht, _⟩ := iterate_spec rest round.history.cache round.residue h.ordered h.cached
+    obtain ⟨round, hr, h⟩ := Core.run_spec (tape := tape) a cutter cache cs ordered cached
+    obtain ⟨tail, ht, _⟩ := iterate_spec (tape := Replay.remaining hr)
+      rest round.history.cache round.residue h.ordered h.cached
     obtain rfl : combine round tail = r := by simpa [iterate_cons, hr, ht] using exec
     have tailBound := ih _ _ h.ordered h.cached ht
     change μ.real (carrier tail.residue) ≤ q ^ (cutter :: rest).count agent * μ.real (carrier cs)
@@ -91,7 +95,7 @@ of the initial residue value remains in that cutter's measure. -/
 public theorem residue_value_replicate_le (agent : Fin n) (hn : 1 < n) (k : ℕ)
     (cache : Fin n → Component → ℝ) (cs : List Component) (ordered : Ordered cs)
     (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs) {r : Result n}
-    (exec : Value[a, iterate (List.replicate k agent) cache cs] = some r) :
+    (exec : Value[a, tape, iterate (List.replicate k agent) cache cs] = some r) :
     let μ : Measure UnitI := (a.valFuns agent).val
     μ.real (carrier r.residue) ≤ (((n : ℝ) - 2) / n) ^ k * μ.real (carrier cs) := by
   simpa using residue_value_iterate_le agent hn _ cache cs ordered cached exec

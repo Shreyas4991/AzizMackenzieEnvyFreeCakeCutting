@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Core.Sweep.Snapshots.Verification
 import all Envyfreecakecutting.Core.Sweep.Snapshots.Verification
 import all Envyfreecakecutting.Core.Sweep.Snapshots.Program
@@ -22,6 +23,8 @@ namespace EnvyFreeCake.Core.Sweep
 
 open Algolean.Algorithms MeasureTheory Residue
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
 /-- The allocations in the list successively divide the cake, leaving the stated residue. -/
@@ -36,7 +39,7 @@ variable {keep : Finset ℕ} {cutters : List (Fin n)} {cache : Fin n → Compone
 
 /-- Saving every turn gives one snapshot per cutter turn. -/
 public theorem length_snapshots_of_all_saved
-    (exec : Value[a, iterateWithSnapshots keep cutters cache cs first] = some r)
+    (exec : Value[a, tape, iterateWithSnapshots keep cutters cache cs first] = some r)
     (kept : ∀ j ∈ List.range' first cutters.length, j ∈ keep) :
     r.snapshots.length = cutters.length := by
   have ids := snapshot_numbers exec
@@ -48,13 +51,13 @@ variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 public theorem iterateWithSnapshots_spec (keep : Finset ℕ) (cutters : List (Fin n))
     (cache : Fin n → Component → ℝ) (cs : List Component) (first : ℕ)
     (ord : Ordered cs) (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs) :
-    ∃ r, Value[a, iterateWithSnapshots keep cutters cache cs first] = some r ∧
+    ∃ r, Value[a, tape, iterateWithSnapshots keep cutters cache cs first] = some r ∧
       IsAllocation a (carrier cs) cutters r.final := by
-  obtain ⟨step, exec, valid⟩ := iterate_spec cutters cache cs ord cached
-  have mapped := congrArg (fun p ↦ Value[a, p])
+  obtain ⟨step, exec, valid⟩ := iterate_spec (tape := tape) cutters cache cs ord cached
+  have mapped := congrArg (fun p ↦ Value[a, tape, p])
     (map_final_iterateWithSnapshots keep cutters cache cs first)
-  simp only [Prog.eval_map, exec] at mapped
-  cases h : Value[a, iterateWithSnapshots keep cutters cache cs first] with
+  simp only [Replay.eval_map, exec] at mapped
+  cases h : Value[a, tape, iterateWithSnapshots keep cutters cache cs first] with
   | none => simp [h] at mapped
   | some r =>
     obtain rfl : r.final = step := by simpa [h] using mapped
@@ -62,16 +65,16 @@ public theorem iterateWithSnapshots_spec (keep : Finset ℕ) (cutters : List (Fi
 
 public theorem roundPartition_of_all_saved (ord : Ordered cs)
     (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs)
-    (exec : Value[a, iterateWithSnapshots keep cutters cache cs first] = some r)
+    (exec : Value[a, tape, iterateWithSnapshots keep cutters cache cs first] = some r)
     (all : ∀ j ∈ List.range' first cutters.length, j ∈ keep) :
     RoundPartition (r.snapshots.map Prod.snd) (carrier r.final.residue) (carrier cs) := by
-  induction cutters generalizing cache cs first r with
+  induction cutters generalizing tape cache cs first r with
   | nil =>
     obtain rfl : WithSnapshots.mk (start cache cs) [] = r := by simpa [record_nil] using exec
     exact .nil
   | cons i tail ih =>
     obtain ⟨round, later, hr, ht, rfl⟩ := exists_round_tail exec
-    obtain ⟨other, ho, spec⟩ := Core.run_spec a i cache cs ord cached
+    obtain ⟨other, ho, spec⟩ := Core.run_spec (tape := tape) a i cache cs ord cached
     obtain rfl := Option.some.inj (ho.symm.trans hr)
     simp only [List.length_cons, List.range'_succ, List.mem_cons] at all
     simp only [save, all first (Or.inl rfl), ite_true, List.map_cons]

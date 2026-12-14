@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Program
 public import Envyfreecakecutting.Core.Verification
 import all Envyfreecakecutting.Extraction.Program
@@ -21,6 +22,8 @@ a new boundary for each agent.
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} (a : AllocInstance (Fin n) UnitI)
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -64,13 +67,13 @@ public def Marks.Valid (marks : Marks n) (passed target : Fin n → ℝ) : Prop 
 
 private theorem cut_spec {p : Piece n} (hp : p.Valid a) (agent : Fin n) {t : ℝ}
     (ht : 0 ≤ t) (fits : t ≤ p.value agent) :
-    let halves := Value[a, cut agent p t]
+    let halves := Value[a, tape, cut agent p t]
     let l := halves.1
     let r := halves.2
     l.Valid a ∧ r.Valid a ∧ Ordered (l.components ++ r.components) ∧
       carrier (l.components ++ r.components) = carrier p.components ∧ l.value agent = t ∧
       ∀ i, l.value i + r.value i = p.value i := by
-  let k := Value[a, splitPrefix agent (p.cache agent) p.components t]
+  let k := Value[a, tape, splitPrefix agent (p.cache agent) p.components t]
   let rows := Value[a, k.refreshRows (List.finRange n) p.cache]
   let l : Piece n := ⟨k.prefix, rows⟩
   let r : Piece n := ⟨k.suffix, rows⟩
@@ -79,7 +82,7 @@ private theorem cut_spec {p : Piece n} (hp : p.Valid a) (agent : Fin n) {t : ℝ
       k.cacheCorrect_refreshCache a i (p.cache i) (hp.cached i)
   have hl : l.Valid a := ⟨k.ordered_prefix hp.ordered, fun i ↦ (cacheCorrect_append.mp (hc i)).1⟩
   have hr : r.Valid a := ⟨k.ordered_suffix hp.ordered, fun i ↦ (cacheCorrect_append.mp (hc i)).2⟩
-  simp only [cut, Prog.eval_bind, Prog.eval_pure]
+  simp only [cut, Replay.eval_bind, Replay.eval_pure, PrefixCut.replay_eval_refreshRows]
   refine ⟨hl, hr, k.ordered_append hp.ordered, ?_, ?_, ?_⟩
   · rw [carrier_append, PrefixCut.carrier_prefix_union_suffix]
   · change l.value agent = t
@@ -102,14 +105,14 @@ public theorem Marks.insert_spec {marks : Marks n} {passed target : Fin n → �
     (valid : marks.Valid a passed target) (ordered : Ordered marks.components)
     (agent : Fin n) {t : ℝ} (nonneg : 0 ≤ t) (fits : t ≤ marks.total agent)
     (goal : passed agent + t = target agent) :
-    let next := Value[a, marks.insert agent t]
+    let next := Value[a, tape, marks.insert agent t]
     next.Valid a passed target ∧ Ordered next.components ∧
       carrier next.components = carrier marks.components ∧ next.total = marks.total ∧
       next.agents.Perm (agent :: marks.agents) := by
   induction marks generalizing passed t with
   | rest p =>
     obtain ⟨hl, hr, ho, hc, hv, hs⟩ := cut_spec a valid agent nonneg fits
-    simp only [insert, Prog.eval_bind, Prog.eval_pure, Valid, components, total, agents]
+    simp only [insert, Replay.eval_bind, Replay.eval_pure, Valid, components, total, agents]
     exact ⟨⟨hl, (congrArg (passed agent + ·) hv).trans goal, hr⟩, ho, hc, funext hs, .refl _⟩
   | strip owner p tail ih =>
     obtain ⟨hp, hold, htail⟩ := valid
@@ -118,7 +121,7 @@ public theorem Marks.insert_spec {marks : Marks n} {passed target : Fin n → �
     split
     · rename_i h
       obtain ⟨hl, hr, hor, hc, hv, hs⟩ := cut_spec a hp agent nonneg h
-      simp only [Prog.eval_bind, Prog.eval_pure, Valid, components, agents, total]
+      simp only [Replay.eval_bind, Replay.eval_pure, Valid, components, agents, total]
       have shift i := hs i
       simp only [← List.append_assoc, carrier_append] at hc ⊢
       refine ⟨⟨hl, (congrArg (passed agent + ·) hv).trans goal, hr, ?_, ?_⟩, ?_,
@@ -133,7 +136,7 @@ public theorem Marks.insert_spec {marks : Marks n} {passed target : Fin n → �
       obtain ⟨v, o, c, s, perm⟩ := ih htail hot (t := t - p.value agent)
         (sub_nonneg.mpr (le_of_not_ge h)) (by change t ≤ _ + _ at fits; linarith)
         (by linarith)
-      simp only [Prog.eval_bind, Prog.eval_pure, Valid, components, total, agents]
+      simp only [Replay.eval_bind, Replay.eval_pure, Valid, components, total, agents]
       refine ⟨⟨hp, hold, v⟩, ordered_append_iff.mpr ⟨ho, o, ?_⟩, ?_, ?_, ?_⟩
       · rwa [c]
       · simp only [carrier_append, c]
@@ -144,17 +147,18 @@ private theorem markAgents_spec (agents : List (Fin n)) (target : Fin n → ℝ)
     {marks : Marks n} (valid : marks.Valid a (fun _ ↦ 0) target)
     (ordered : Ordered marks.components)
     (fits : ∀ i ∈ agents, 0 ≤ target i ∧ target i ≤ marks.total i) :
-    let next := Value[a, markAgents agents target marks]
+    let next := Value[a, tape, markAgents agents target marks]
     next.Valid a (fun _ ↦ 0) target ∧ Ordered next.components ∧
       carrier next.components = carrier marks.components ∧ next.total = marks.total ∧
       next.agents.Perm (agents ++ marks.agents) := by
-  induction agents generalizing marks with
+  induction agents generalizing tape marks with
   | nil => simpa [markAgents] using And.intro valid ordered
   | cons i agents ih =>
     obtain ⟨hl, hu⟩ := fits i List.mem_cons_self
-    obtain ⟨v, o, c, t, p⟩ := marks.insert_spec a valid ordered i hl hu (zero_add _)
-    obtain ⟨v', o', c', t', p'⟩ := ih v o fun j hj ↦ t ▸ fits j (List.mem_cons_of_mem _ hj)
-    simp only [markAgents, Prog.eval_bind]
+    obtain ⟨v, o, c, t, p⟩ := marks.insert_spec (tape := tape) a valid ordered i hl hu (zero_add _)
+    obtain ⟨v', o', c', t', p'⟩ := ih (tape := tape.drop Complexity[a, tape, marks.insert i
+      (target i)].marks) v o fun j hj ↦ t ▸ fits j (List.mem_cons_of_mem _ hj)
+    simp only [markAgents, Replay.eval_bind]
     refine ⟨v', o', c'.trans c, t'.trans t, ?_⟩
     exact (p'.trans (p.append_left agents)).trans List.perm_middle
 
@@ -168,7 +172,7 @@ The strips and the leftover cake are ordered, cover the residue, and preserve it
 public theorem markAward_spec {round : Core.Result n} {cutter owner : Fin n} {cs : List Component}
     (snapshot : Core.IsAllocation a cutter cs round) {piece : Piece n} (hp : piece.Valid a)
     {fraction : ℝ} (hf : fraction ≤ 1) :
-    let next := Value[a, markAward round owner piece fraction]
+    let next := Value[a, tape, markAward round owner piece fraction]
     next.Valid a (fun _ ↦ 0) (fun i ↦ round.bonus i owner) ∧ Ordered next.components ∧
       carrier next.components = carrier piece.components ∧ next.total = piece.value ∧
       next.agents.Perm (markers round owner piece fraction) := by
@@ -181,13 +185,13 @@ public theorem markAward_spec {round : Core.Result n} {cutter owner : Fin n} {cs
 omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
 private theorem time_cut_le (agent : Fin n) (piece : Piece n) (target : ℝ) :
-    Complexity[a, cut agent piece target] ≤ ⟨n, 1⟩ := by
-  simp only [cut, Prog.time_bind, Prog.time_pure, add_zero, time_splitPrefix,
-    PrefixCut.time_refreshRows, List.length_finRange]
+    Complexity[a, tape, cut agent piece target] ≤ ⟨n, 1⟩ := by
+  simp only [cut, Replay.time_bind, Replay.time_pure, add_zero, time_splitPrefix,
+    PrefixCut.replay_time_refreshRows, PrefixCut.time_refreshRows, List.length_finRange]
   split <;> constructor <;> simp
 
 public theorem Marks.time_insert_le (marks : Marks n) (agent : Fin n) (target : ℝ) :
-    Complexity[a, marks.insert agent target] ≤ ⟨n, 1⟩ := by
+    Complexity[a, tape, marks.insert agent target] ≤ ⟨n, 1⟩ := by
   induction marks generalizing target with
   | rest p => simpa [insert] using time_cut_le a agent p target
   | strip owner p tail ih =>
@@ -197,18 +201,19 @@ public theorem Marks.time_insert_le (marks : Marks n) (agent : Fin n) (target : 
     · simpa using ih (target - p.value agent)
 
 private theorem time_markAgents_le (agents : List (Fin n)) (target : Fin n → ℝ) (marks : Marks n) :
-    Complexity[a, markAgents agents target marks] ≤ agents.length • (⟨n, 1⟩ : RWCosts) := by
-  induction agents generalizing marks with
+    Complexity[a, tape, markAgents agents target marks] ≤ agents.length • (⟨n, 1⟩ : RWCosts) := by
+  induction agents generalizing tape marks with
   | nil => simp [markAgents]
   | cons i agents ih =>
-    simp only [markAgents, Prog.time_bind, List.length_cons, succ_nsmul']
-    have step := marks.time_insert_le a i (target i)
-    have tail := ih Value[a, marks.insert i (target i)]
+    simp only [markAgents, Replay.time_bind, List.length_cons, succ_nsmul']
+    have step := marks.time_insert_le (tape := tape) a i (target i)
+    have tail := ih (tape := tape.drop Complexity[a, tape, marks.insert i (target i)].marks)
+      Value[a, tape, marks.insert i (target i)]
     exact ⟨Nat.add_le_add step.1 tail.1, Nat.add_le_add step.2 tail.2⟩
 
 /-- Each eligible agent needs at most one mark and one evaluation per observer. -/
 public theorem time_markAward_le (round : Core.Result n) (owner : Fin n) (piece : Piece n)
-    (fraction : ℝ) : Complexity[a, markAward round owner piece fraction] ≤
+    (fraction : ℝ) : Complexity[a, tape, markAward round owner piece fraction] ≤
       (markers round owner piece fraction).length • (⟨n, 1⟩ : RWCosts) :=
   time_markAgents_le a _ _ _
 

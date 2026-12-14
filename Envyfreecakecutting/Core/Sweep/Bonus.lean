@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Allocation.Domination
 public import Envyfreecakecutting.Core.Sweep.Shrinkage
 public import Envyfreecakecutting.Core.Verification
@@ -24,6 +25,8 @@ namespace EnvyFreeCake.Core.Sweep
 
 open Algolean.Algorithms MeasureTheory Residue
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable {cache : Fin n → Component → ℝ} {cs : List Component}
 
@@ -31,9 +34,10 @@ variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 variable {before after : List (Fin n)} {cutter : Fin n} {pre final : Result n}
 variable {round : Core.Result n}
 variable (ordered : Ordered cs) (cached : ∀ i, CacheCorrect (a.valFuns i) (cache i) cs)
-variable (first : Value[a, iterate before cache cs] = some pre)
-variable (chosen : Value[a, Core.run cutter pre.cache pre.residue] = some round)
-variable (whole : Value[a, iterate (before ++ cutter :: after) cache cs] = some final)
+variable (first : Value[a, tape, iterate before cache cs] = some pre)
+variable (chosen : Value[a, Replay.remaining first,
+    Core.run cutter pre.cache pre.residue] = some round)
+variable (whole : Value[a, tape, iterate (before ++ cutter :: after) cache cs] = some final)
 
 include ordered cached first chosen whole in
 /-- The bonus in any specified round is a lower bound for the difference between the
@@ -42,13 +46,16 @@ public theorem bonus_le_value_sub (agent other : Fin n) :
     let μ : Measure UnitI := (a.valFuns agent).val
     round.bonus agent other ≤
       μ.real (final.allocation.alloc agent) - μ.real (final.allocation.alloc other) := by
-  obtain ⟨_, hp, p⟩ := iterate_spec before cache cs ordered cached
+  obtain ⟨_, hp, p⟩ := iterate_spec (tape := tape) before cache cs ordered cached
   obtain rfl := Option.some.inj (first.symm.trans hp)
-  obtain ⟨_, hr, r⟩ := Core.run_spec a cutter pre.cache pre.residue p.ordered p.cached
+  obtain ⟨_, hr, r⟩ := Core.run_spec (tape := Replay.remaining first)
+    a cutter pre.cache pre.residue p.ordered p.cached
   obtain rfl := Option.some.inj (chosen.symm.trans hr)
-  obtain ⟨tail, ht, t⟩ := iterate_spec after round.history.cache round.residue r.ordered r.cached
-  have rest : Value[a, iterate (cutter :: after) pre.cache pre.residue] =
-      some (combine round tail) := by simp [iterate_cons, chosen, ht]
+  obtain ⟨tail, ht, t⟩ := iterate_spec (tape := Replay.remaining chosen)
+    after round.history.cache round.residue r.ordered r.cached
+  have rest : Value[a, Replay.remaining first, iterate (cutter :: after) pre.cache pre.residue] =
+      some (combine round tail) := by simp only [iterate_cons,
+        Replay.eval_bind, chosen, ht, Replay.eval_pure]
   obtain rfl := Option.some.inj (whole.symm.trans (iterate_append first rest))
   have restSpec := combine_spec r t
   have sep i := (p.disjointResidue i).mono_right (restSpec.share_subset i)

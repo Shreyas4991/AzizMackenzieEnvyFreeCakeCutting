@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Physical
 import all Envyfreecakecutting.SubCore.Recursive.Gaps
 import all Envyfreecakecutting.SubCore.Recursive.History
@@ -22,6 +23,8 @@ outside the pieces on which it is working.
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {α ι : Type} [DecidableEq α] [DecidableEq ι] {a : AllocInstance α UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -54,7 +57,7 @@ private structure Cells (a : AllocInstance α UnitI) (obs : Finset α) (pieces :
 
 private theorem cells_mark {s t : History α ι} (h : Cells a obs pieces cache s)
     (agent : α) (m : Entry ι) (b : SymbolicValue) (e : Entry ι)
-    (exec : Value[a, s.mark agent obs m b] = some (t, e)) : Cells a obs pieces cache t := by
+    (exec : Value[a, tape, s.mark agent obs m b] = some (t, e)) : Cells a obs pieces cache t := by
   have keys := (h.keys.mark a agent obs exec).1
   have phys := physical_mark h.physical agent m b t e exec
   simp only [History.mark] at exec
@@ -62,7 +65,7 @@ private theorem cells_mark {s t : History α ι} (h : Cells a obs pieces cache s
   · simp at exec
   · rename_i gap hg
     have mem := List.mem_of_find?_eq_some hg
-    simp only [Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq] at exec
+    simp only [Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq] at exec
     obtain ⟨rfl, rfl⟩ := exec
     refine ⟨keys, phys, ?_, ?_⟩
     · intro l
@@ -87,7 +90,7 @@ including rows for intervals outside its candidates. -/
 public theorem cells_root {players : List α} [LinearOrder ι] {available : Finset ι}
     (ho : ∀ l, Ordered (pieces l))
     (hc : ∀ l i, i ∈ obs → CacheCorrect (a.valFuns i) (cache i) (pieces l))
-    {r : Result α ι} (hr : Value[a, root obs players cache pieces available] = some r) :
+    {r : Result α ι} (hr : Value[a, tape, root obs players cache pieces available] = some r) :
     (∀ l, Ordered ((r.history.gaps l).flatMap Gap.components)) ∧
     ∀ i ∈ obs, ∀ ds, CacheCorrect (a.valFuns i) (cache i) ds →
       CacheCorrect (a.valFuns i) (r.history.cache i) ds := by

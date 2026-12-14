@@ -36,6 +36,8 @@ private noncomputable def lengthComparison (a : AllocInstance α UnitI) (totals 
   source := a
   target := effectiveProfile a totals
   cost := (· ≤ ·)
+  allowed ts := ts = []
+  advance h _ := by simp [h]
   zero := le_rfl
   add h k := ⟨Nat.add_le_add h.1 k.1, Nat.add_le_add h.2 k.2⟩
 
@@ -76,26 +78,33 @@ private theorem agrees_cut (agent : α) (x y : UnitI) {t : ℝ} (ht : 0 < t) :
       (match byLength totals agent with
        | true => pure (min (projIcc 0 1 zero_le_one ((x : ℝ) + t) : UnitI) y)
        | false => cutWithin agent x y t) (cutWithin agent x y t) := by
+  constructor
+  rintro ts (rfl : ts = [])
   by_cases hz : totals agent = 0
-  · simp only [Agrees, lengthComparison, byLength, hz, decide_true, cutWithin, ite_eq_right ht.ne',
+  · simp only [Replay.eval_nil, Replay.time_nil, lengthComparison,
+      byLength, hz, decide_true, cutWithin, ite_eq_right ht.ne',
       Prog.eval_bind, Prog.eval_lift, Prog.eval_pure, length_mark (a := a) agent hz x ht,
       Prog.time_bind, Prog.time_lift, Prog.time_pure, add_zero, true_and]
     exact ⟨Nat.zero_le _, Nat.zero_le _⟩
   · have hv : (effectiveProfile a totals).valFuns agent = a.valFuns agent := by
       simp [effectiveProfile, hz]
     classical
-    simp only [Agrees, lengthComparison, byLength, decide_eq_false hz, cutWithin,
+    simp only [Replay.eval_nil, Replay.time_nil, lengthComparison,
+      byLength, decide_eq_false hz, cutWithin,
       ite_eq_right ht.ne', Prog.eval_bind, Prog.eval_lift, Prog.eval_pure, Prog.time_bind,
       Prog.time_lift, Prog.time_pure, RobertsonWebbModel, hv]
-    exact ⟨rfl, le_rfl⟩
+    exact ⟨trivial, le_rfl⟩
 
 private theorem agrees_eval (agent : α) (x y : UnitI) (hxy : x ≤ y) :
     (lengthComparison a totals).Agrees
       (match byLength totals agent with
        | true => pure ((y : ℝ) - x)
        | false => RobertsonWebbQuery.eval agent x y) (RobertsonWebbQuery.eval agent x y) := by
+  constructor
+  rintro ts (rfl : ts = [])
   by_cases hz : totals agent = 0 <;>
-    simp [Agrees, lengthComparison, byLength, hz, RobertsonWebbModel, effectiveProfile,
+    simp only [Replay.eval_nil, Replay.time_nil, lengthComparison] <;>
+    simp [byLength, hz, RobertsonWebbModel, effectiveProfile,
       length_value, hxy]
 
 private theorem length_queries :
@@ -157,7 +166,8 @@ public theorem Round.eval_run_effective {n : ℕ} (a : AllocInstance (Fin n) Uni
     Value[a, Round.run agent totals state] =
       Value[effectiveProfile a totals, Round.run agent (effectiveTotal ∘ totals) state] := by
   rw [run_effectiveTotal]
-  exact (run_agrees a agent totals state).1
+  simpa only [Replay.eval_nil, Replay.time_nil, lengthComparison] using
+    ((run_agrees a agent totals state).run [] rfl).1
 
 /-- Computing lengths directly costs at most as many queries as querying the uniform agents. -/
 public theorem Round.time_run_le_effective {n : ℕ} (a : AllocInstance (Fin n) UnitI)
@@ -165,6 +175,7 @@ public theorem Round.time_run_le_effective {n : ℕ} (a : AllocInstance (Fin n) 
     Complexity[a, Round.run agent totals state] ≤
       Complexity[effectiveProfile a totals, Round.run agent (effectiveTotal ∘ totals) state] := by
   rw [run_effectiveTotal]
-  exact (run_agrees a agent totals state).2
+  simpa only [Replay.eval_nil, Replay.time_nil, lengthComparison] using
+    ((run_agrees a agent totals state).run [] rfl).2
 
 end EnvyFreeCake.ConnectedPieces

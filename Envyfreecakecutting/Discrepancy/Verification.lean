@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Discrepancy.Group
 public import Envyfreecakecutting.Core.Sweep.Shrinkage
 import all Envyfreecakecutting.Discrepancy.Program
@@ -22,6 +24,8 @@ namespace EnvyFreeCake.Discrepancy
 
 open Algolean.Algorithms MeasureTheory Extraction Core.Sweep Residue
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
@@ -35,7 +39,8 @@ public theorem valid_remainder {cake : Set UnitI} {cutters : List (Fin n)} {r : 
 /-- After a sweep, each cutter values the remaining piece at most the fraction
 corresponding to a lower bound on their number of turns. -/
 public theorem remainder_value_le {p : Piece n} (hp : p.Valid a) (hn : 1 < n)
-    {cutters : List (Fin n)} {r : Result n} (exec : Value[a, iterate cutters p.cache p.components] =
+    {cutters : List (Fin n)} {r : Result n} (exec :
+      Value[a, tape, iterate cutters p.cache p.components] =
       some r) (agent : Fin n) {k : ℕ} (count : k ≤ cutters.count agent) :
     (remainder r).value agent ≤ residueFraction n k * p.value agent := by
   have valid := valid_remainder (isAllocation_of_iterate hp.ordered hp.cached exec)
@@ -45,10 +50,10 @@ public theorem remainder_value_le {p : Piece n} (hp : p.Valid a) (hn : 1 < n)
 
 private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
     {block fuel : ℕ} (hn : 1 < n) (shrink : (n : ℝ) ^ 2 * residueFraction n block ≤ 1)
-    {cutters : List (Fin n)} {r : Result n} (exec : Value[a, iterate cutters rest.cache
+    {cutters : List (Fin n)} {r : Result n} (exec : Value[a, tape, iterate cutters rest.cache
       rest.components] = some r) (budget : n ≤ (group strip (remainder r)).card + fuel) :
-    ∃ final more, Value[a, closeGap strip block fuel r] = some final ∧
-      Value[a, iterate (cutters ++ more) rest.cache rest.components] = some final ∧
+    ∃ final more, Value[a, Replay.remaining exec, closeGap strip block fuel r] = some final ∧
+      Value[a, tape, iterate (cutters ++ more) rest.cache rest.components] = some final ∧
       more.length ≤ fuel * block ∧
       ∀ i ∉ group strip (remainder final), n * strip.value i < (remainder final).value i := by
   induction fuel generalizing cutters r with
@@ -70,7 +75,8 @@ private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
       have spec := isAllocation_of_iterate hr.ordered hr.cached exec
       have hm := List.find?_some hfind
       simp only [middle, decide_eq_true_eq] at hm
-      obtain ⟨next, hx, hs⟩ := iterate_spec (List.replicate block agent) r.cache r.residue
+      obtain ⟨next, hx, hs⟩ := iterate_spec (tape := Replay.remaining exec)
+        (List.replicate block agent) r.cache r.residue
         spec.ordered spec.cached
       let combined := { next with allocation := Allocation.union r.allocation next.allocation }
       have he := iterate_append exec hx
@@ -83,7 +89,8 @@ private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
           bound shrink)
       obtain ⟨final, more, hf, he', len, gap⟩ := ih (r := combined) he (by omega)
       refine ⟨final, List.replicate block agent ++ more, ?_, ?_, ?_, gap⟩
-      · simpa only [closeGap, hfind, Prog.eval_bind, hx] using hf
+      · simpa only [closeGap, hfind, Replay.eval_bind, hx, Replay.remaining,
+          time_iterate_append exec, RWCosts.add_marks, List.drop_drop] using hf
       · simpa [List.append_assoc] using he'
       · simp only [List.length_append, List.length_replicate, Nat.succ_mul]
         omega
@@ -92,11 +99,11 @@ private theorem closeGap_spec {strip rest : Piece n} (hr : rest.Valid a)
 belongs to the high-value group or values the strip below one nth of the residue. -/
 public theorem run_spec {strip rest : Piece n} (hr : rest.Valid a) (block : ℕ) (hn : 1 < n)
     (shrink : (n : ℝ) ^ 2 * residueFraction n block ≤ 1) :
-    ∃ final more, Value[a, run strip rest block] = some final ∧ more.length ≤ n * block ∧
+    ∃ final more, Value[a, tape, run strip rest block] = some final ∧ more.length ≤ n * block ∧
       IsAllocation a (carrier rest.components) (cutterBlocks n block ++ more) final ∧
       (∀ i, (remainder final).value i ≤ residueFraction n block * rest.value i) ∧
       ∀ i ∉ group strip (remainder final), n * strip.value i < (remainder final).value i := by
-  obtain ⟨r, hr', _⟩ := iterate_spec (cutterBlocks n block) _ _ hr.ordered hr.cached
+  obtain ⟨r, hr', _⟩ := iterate_spec (tape := tape) (cutterBlocks n block) _ _ hr.ordered hr.cached
   obtain ⟨final, more, hf, he, len, gap⟩ := closeGap_spec (strip := strip) hr hn shrink hr'
     (fuel := n) (Nat.le_add_left ..)
   have spec := isAllocation_of_iterate hr.ordered hr.cached he

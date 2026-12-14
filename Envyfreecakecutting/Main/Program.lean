@@ -81,11 +81,4 @@ public noncomputable def divide {n : ℕ} (embed : Fin n ↪ α) (p : Piece n) :
     finish embed (share embed (fun _ _ e q ↦ divide e q)) p
 termination_by n
 
-/-- Divide the whole unit interval. The first measurements are unnecessary for one agent. -/
-public noncomputable def run (n : ℕ) [NeZero n] :
-    Prog (RobertsonWebbQuery (Fin n)) (Alloc (Fin n) UnitI) := do
-  if n = 1 then return ⟨fun _ ↦ carrier [Component.whole], fun _ ↦ measurableSet_carrier _⟩
-  let rows ← initRows (List.finRange n) [Component.whole]
-  divide (Function.Embedding.refl _) ⟨[Component.whole], rows⟩
-
 end EnvyFreeCake.Main

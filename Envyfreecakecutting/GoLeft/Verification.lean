@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.GoLeft.Execution
 public import Envyfreecakecutting.GoLeft.Selection
 public import Envyfreecakecutting.Core.Sweep.Snapshots.Partition
@@ -29,6 +31,8 @@ schedule leaves a fair partition and gives every outsider a lead over the select
 namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms MeasureTheory Core.Sweep Extraction Allocation Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable {α : Type} {source : AllocInstance α UnitI}
@@ -124,7 +128,8 @@ share is disjoint from the other shares and the residue, and the separated group
 public theorem run_spec {share : Share n α}
     (correct : share.Correct a source)
     {f start rest rounds previous cake} (input : Input a f start rest rounds previous cake) :
-    ∃ group d, Value[source, run share rounds rest previous] = some (group, d) ∧ group.Nonempty ∧
+    ∃ group d, Value[source, tape, run share rounds rest previous] =
+      some (group, d) ∧ group.Nonempty ∧
       group ≠ Finset.univ ∧ SeparatedDivision a f start cake group d := by
   let same (s t : Snapshot n) := decide (∀ i, s.order i = t.order i)
   obtain ⟨x, hx, enough⟩ := matching_exists rounds
@@ -151,11 +156,12 @@ public theorem run_spec {share : Share n α}
     obtain ⟨layout, safe⟩ := initial_safe input xs unused perm
     have count : xs.length = (⟨Equiv.refl _, fun _ ↦ 0⟩ : Families n).workingSize := by
       simpa [xs, matching, List.length_take] using min_eq_left size
-    have final := execute_spec correct distinct legal (by simp) count agree input.ready chosen
+    have final := execute_spec (tape := tape) correct distinct legal
+      (by simp) count agree input.ready chosen
       input.gap layout safe
     refine ⟨plan.group s.order, _, ?_, ne, proper, final⟩
     rw [run]
-    change Value[source, match rounds.find? _ with | none => _ | some t => _] = _
+    change Value[source, tape, match rounds.find? _ with | none => _ | some t => _] = _
     rw [found]
     simp [hp, List.partition_eq_filter_filter, List.splitAt_eq, xs, matching, unused, same,
       freezeMany, Function.comp_def]

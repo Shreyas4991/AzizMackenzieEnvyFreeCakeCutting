@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.GoLeft.FreezePartition
 public import Envyfreecakecutting.GoLeft.Accumulation
 import all Envyfreecakecutting.GoLeft.FreezePartition
@@ -23,6 +24,8 @@ shares, the frozen awards and the new awards pairwise disjoint.
 namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms MeasureTheory Allocation Extraction Residue Set
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable {α : Type} {source : AllocInstance α UnitI}
@@ -63,9 +66,9 @@ public theorem attach_partition {share : Share n α}
     (chosen : xs.Subperm rounds) (same : ∀ s ∈ xs, s.order = order)
     {cake : Set UnitI} {d : Division n} (layout : Layout a cake (carrier start.components) xs d) :
     let sel := select order m xs
-    let extra := Value[source, share ((participants order m.owner).take (m.offered + 1))
+    let extra := Value[source, tape, share ((participants order m.owner).take (m.offered + 1))
       (stripPool m sel.pooled)]
-    let out := Value[source, attach share order m xs d]
+    let out := Value[source, tape, attach share order m xs d]
     Layout a cake (carrier start.components) out.1 out.2 ∧
       ∀ i, (sel.allocations m.holder d.allocation extra).Pairwise
         (fun A B ↦ Disjoint (A.alloc i) (B.alloc i)) := by
@@ -93,7 +96,7 @@ public theorem attach_partition {share : Share n α}
     (fun x ↦ by have := sums x; have := b₁ x; have := max x; omega)
   have avail s (hs : s ∈ sel.pooled) := same s (pooled.subset hs) ▸ pending
   obtain ⟨valid, parts⟩ := pool_partition m ready.partition (pooled.trans chosen) avail
-  have divide := correct.divide_pool distinct legal valid
+  have divide := correct.divide_pool (tape := tape) distinct legal valid
   have paid x : Allocation.multiplicity extra x = total sel.pooled
       (fun s ↦ reserved s m.holder (some m.owner) x) := by
     have cover := partitions_iff_multiplicity.mp divide.partitions x

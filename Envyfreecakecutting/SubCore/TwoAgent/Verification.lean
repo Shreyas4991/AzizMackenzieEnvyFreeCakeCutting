@@ -35,16 +35,18 @@ private theorem add_two_trims {c d : RWCosts} {n : ℕ} (hc : c ≤ ⟨n, 1⟩) 
   exact ⟨by change c.evals + d.evals ≤ 2 * n; omega,
     by change c.marks + d.marks ≤ 2; omega⟩
 
+variable {tape : List UnitI}
+
 public theorem time_markBoth_le (cs : List Component) (target : α → SymbolicValue) :
-    Complexity[a, markBoth holder agent agents cache cs target] ≤ ⟨2 * agents.card, 2⟩ := by
-  simp only [markBoth, Prog.time_bind]
-  split <;> simp only [Prog.time_bind, Prog.time_pure, add_zero] <;>
+    Complexity[a, tape, markBoth holder agent agents cache cs target] ≤ ⟨2 * agents.card, 2⟩ := by
+  simp only [markBoth, Replay.time_bind]
+  split <;> simp only [Replay.time_bind, Replay.time_pure, add_zero] <;>
     exact add_two_trims (time_placeTrim_le ..) (time_placeTrim_le ..)
 
 @[simp] public theorem time_markBoth_nil (target : α → SymbolicValue) :
-    Complexity[a, markBoth holder agent agents cache [] target] = 0 := by
-  simp only [markBoth, Prog.time_bind, time_placeTrim_nil, zero_add]
-  split <;> simp only [Prog.time_bind, Prog.time_pure, add_zero]
+    Complexity[a, tape, markBoth holder agent agents cache [] target] = 0 := by
+  simp only [markBoth, Replay.time_bind, time_placeTrim_nil, zero_add]
+  split <;> simp only [Replay.time_bind, Replay.time_pure, add_zero]
   · rw [PrefixCut.prefix_nil, time_placeTrim_nil]
   · rw [PrefixCut.suffix_nil, time_placeTrim_nil]
 
@@ -53,17 +55,18 @@ and still valid on any other previously cached piece. -/
 public theorem markBoth_cacheCorrect (cs ds : List Component) (target : α → SymbolicValue)
     (i : α) (hi : i ∈ agents) [NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (hc : CacheCorrect (a.valFuns i) (cache i) cs) (hd : CacheCorrect (a.valFuns i) (cache i) ds) :
-    let marks := Value[a, markBoth holder agent agents cache cs target]
+    let marks := Value[a, tape, markBoth holder agent agents cache cs target]
     CacheCorrect (a.valFuns i) (marks.cache i) (marks.components ++ ds) := by
   let top j := heldValue holder j (cs.map (cache j)).sum
-  let first := Value[a, placeTrim holder agents cache cs (fun _ ↦ emptyValue) top (target holder)]
+  let first := Value[a, tape, placeTrim holder agents cache cs
+    (fun _ ↦ emptyValue) top (target holder)]
   obtain ⟨hp, hs⟩ := cacheCorrect_append.mp
-    (placeTrim_cacheCorrect a holder agents cache cs (fun _ ↦
+    (placeTrim_cacheCorrect (tape := tape) a holder agents cache cs (fun _ ↦
       emptyValue) top (target holder) i hi hc)
-  have old := placeTrim_cacheCorrect_of_cacheCorrect a holder agents cache cs
+  have old := placeTrim_cacheCorrect_of_cacheCorrect (tape := tape) a holder agents cache cs
     (fun _ ↦ emptyValue) top (target holder) i hi hc hd
-  simp only [markBoth, Prog.eval_bind]
-  split <;> simp only [Prog.eval_bind, Prog.eval_pure, Marks.components, Marks.cache]
+  simp only [markBoth, Replay.eval_bind]
+  split <;> simp only [Replay.eval_bind, Replay.eval_pure, Marks.components, Marks.cache]
   · exact cacheCorrect_append.mpr ⟨cacheCorrect_append.mpr
       ⟨placeTrim_cacheCorrect a agent agents first.cache _ _ _ _ i hi hp,
        placeTrim_cacheCorrect_of_cacheCorrect a agent agents first.cache _ _ _ _ i hi hp hs⟩,
@@ -119,11 +122,12 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
     (outside : α → ℝ) (hn : ∀ i ∈ agents, 0 ≤ outside i)
     (hf : ∀ i ∈ ({holder, agent} : Finset α), outside i ≤ (cs.map (cache i)).sum) :
     let target i := outsideValue (outside i)
-    let marks := Value[a, markBoth holder agent agents cache cs target]
+    let marks := Value[a, tape, markBoth holder agent agents cache cs target]
     marks.AtTargets a holder agent agents target := by
   let target i := outsideValue (outside i)
   let top i := heldValue holder i (cs.map (cache i)).sum
-  let first := Value[a, placeTrim holder agents cache cs (fun _ ↦ emptyValue) top (target holder)]
+  let first := Value[a, tape, placeTrim holder agents cache cs
+    (fun _ ↦ emptyValue) top (target holder)]
   let bot' i := retained holder i emptyValue (target holder)
   let top' i := retained holder i (top i) (target holder)
   let b := (target agent).extend 0
@@ -133,17 +137,18 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
   have gap i (h : i ∈ agents) : (ofLex (top i)).1 = mass a i cs + (ofLex emptyValue).1 := by
     simpa [top, heldValue, emptyValue] using sum_cache_eq_measureReal _ ho (hc i h)
   have phys i (h : i ∈ agents) : (ofLex (first.value i)).1 = mass a i first.cut.suffix := by
-    simpa [first, emptyValue] using placeTrim_physical a holder agents cache cs
+    simpa [first, emptyValue] using placeTrim_physical (tape := tape) a holder agents cache cs
       (fun _ ↦ emptyValue) top (target holder) i h ho (hc i h) (gap i h) (hpos _ hh)
         (htop holder (by simp))
   have ordered i (h : i ∈ agents) : bot' i < first.value i ∧ first.value i < top' i := by
     have nonneg : 0 ≤ (cs.map (cache i)).sum := by
       rw [sum_cache_eq_measureReal _ ho (hc i h)]; exact measureReal_nonneg
-    exact placeTrim_between a holder agents cache cs (fun _ ↦ emptyValue) top (target holder) i h ho
+    exact placeTrim_between (tape := tape) a holder agents cache cs
+      (fun _ ↦ emptyValue) top (target holder) i h ho
       (hc i h) (gap i h) rfl rfl ((root_positive nonneg).trans_le (root_feasible holder le_rfl i))
       (hpos _ hh) (htop holder (by simp))
   have rows i (h : i ∈ agents) := cacheCorrect_append.mp
-    (placeTrim_cacheCorrect a holder agents cache cs (fun _ ↦
+    (placeTrim_cacheCorrect (tape := tape) a holder agents cache cs (fun _ ↦
       emptyValue) top (target holder) i h (hc i h))
   have dim i : (ofLex (first.value i)).2.length = 3 :=
     length_placeTrim a holder agents cache cs (fun _ ↦ emptyValue) top (target holder) i rfl rfl
@@ -152,11 +157,11 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
   have topAgent : b ≤ top' agent := by
     simpa [top', retained, hne, b] using SymbolicValue.extend_le_extend (by rfl)
       (htop agent (by simp)) 0
-  change (Value[a, markBoth holder agent agents cache cs target]).AtTargets _ _ _ _ _
-  simp only [markBoth, Prog.eval_bind]
+  change (Value[a, tape, markBoth holder agent agents cache cs target]).AtTargets _ _ _ _ _
+  simp only [markBoth, Replay.eval_bind]
   by_cases left : first.value agent < b
   · dsimp only [first, top, b] at left
-    simp only [decide_eq_true left, Prog.eval_bind, Prog.eval_pure]
+    simp only [decide_eq_true left, Replay.eval_bind, Replay.eval_pure]
     have gap' i (h : i ∈ agents) : (ofLex (top' i)).1 =
         mass a i first.cut.prefix + (ofLex (first.value i)).1 := by
       simpa only [top', physical_retained, gap i h, phys i h, emptyValue, ofLex_toLex, add_zero]
@@ -173,7 +178,7 @@ public theorem markBoth_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Mea
         (ordered i h).2 left topAgent).1
     · simp [Marks.winner, Marks.winningValue, retained, hne.symm, target]
   · dsimp only [first, top, b] at left
-    simp only [decide_eq_false left, Prog.eval_bind, Prog.eval_pure]
+    simp only [decide_eq_false left, Replay.eval_bind, Replay.eval_pure]
     refine ⟨fun i h ↦ (physical_retained ..).trans (phys i h), fun i h ↦ ?_,
       placeTrim_value_self .., ?_⟩
     · have gap' : (ofLex (first.value i)).1 = mass a i first.cut.suffix + (ofLex (bot' i)).1 := by
@@ -192,13 +197,14 @@ public theorem time_contested_le :
     Complexity[a, contested holder agent agents cache pieces label available h] ≤
       ⟨2 * agents.card, 2⟩ := by
   simp only [contested, Prog.time_bind, time_oneAgent, zero_add, Prog.time_pure, add_zero]
-  exact time_markBoth_le ..
+  simpa only [Replay.time_nil] using
+    time_markBoth_le (tape := []) a holder agent agents cache (pieces label) _
 
 /-- A contested empty input piece is resolved entirely by the symbolic coordinates. -/
 @[simp] public theorem time_contested_of_nil (hempty : pieces label = []) :
     Complexity[a, contested holder agent agents cache pieces label available h] = 0 := by
   simp only [contested, Prog.time_bind, time_oneAgent, zero_add, Prog.time_pure, add_zero]
-  rw [hempty, time_markBoth_nil]
+  rw [hempty, ← Replay.time_nil, time_markBoth_nil]
 
 @[simp] public theorem Marks.pair_winner_loser {cs} (marks : Marks α cs) (holder agent : α) :
     ({marks.winner holder agent, marks.loser holder agent} : Finset α) = {holder, agent} := by
@@ -284,9 +290,10 @@ public theorem contested_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     sum_cache_eq_measureReal _ (ho _ (Finset.mem_of_mem_erase (member i)))
       (hc i hi _ (Finset.mem_of_mem_erase (member i)))
   have orig i (hi : i ∈ agents) := sum_cache_eq_measureReal _ (ho _ hm) (hc i hi _ hm)
-  have hmarks := markBoth_spec a holder agent agents cache hne hh ha (ho _ hm)
+  have hmarks := markBoth_spec (tape := []) a holder agent agents cache hne hh ha (ho _ hm)
     (fun i hi ↦ hc i hi _ hm) amount (fun i hi ↦ amount_eq i hi ▸ measureReal_nonneg)
     (fun i hi ↦ by rw [amount_eq i (obs hi), orig i (obs hi)]; exact hf i hi _ (member i))
+  simp only [Replay.eval_nil] at hmarks
   let w := marks.winner holder agent
   let l := marks.loser holder agent
   have pair : ({w, l} : Finset α) = players := marks.pair_winner_loser holder agent

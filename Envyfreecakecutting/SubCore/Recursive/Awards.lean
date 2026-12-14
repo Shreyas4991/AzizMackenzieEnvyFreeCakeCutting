@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.SubCore.Recursive.Verification
 import all Envyfreecakecutting.SubCore.Recursive.Program
 import Mathlib.Data.List.Nodup
@@ -20,6 +21,8 @@ least one agent receives all of the cake that was available on their piece when 
 namespace EnvyFreeCake.SubCore.Recursive
 
 open Algolean.Algorithms
+
+variable {tape : List UnitI}
 
 variable {α ι : Type}
 
@@ -74,17 +77,18 @@ private theorem filter_append_singleton {players : List α} (hd : players.Nodup)
 
 variable (a : AllocInstance α UnitI) (observers : Finset α)
 
-private theorem awards_grow (players : List α) (hp : players.Nodup)
+private theorem awards_grow {tape : List UnitI} (players : List α) (hp : players.Nodup)
     (contested available : List (Entry ι))
     (marks : List (α × Entry ι)) (outside : α → Option (Entry ι))
     (hlabel : contested ⊆ available)
     (hfree : ∀ i e, outside i = some e → e ∈ available ∧ e.label ∉ contested.map Entry.label)
     (child : SmallerCalls α ι players.length)
-    (hc : ∀ group h margins b hist r, group.Nodup →
-      Value[a, child group h margins b hist] = some r → ValidAwards group margins r.awards)
+    (hc : ∀ {tape : List UnitI} group h margins b hist r, group.Nodup →
+      Value[a, tape, child group h margins b hist] = some r → ValidAwards group margins r.awards)
     (outsiders : List α) (hsub : outsiders ⊆ players) (matched : List (α × Entry ι))
     (b : α → SymbolicValue) (history : History α ι) (res : Result α ι)
-    (hr : Value[a, grow players contested marks outside child outsiders hsub matched b history] =
+    (hr : Value[a, tape, grow players contested marks outside child
+      outsiders hsub matched b history] =
       some res) :
     ValidAwards players available res.awards := by
   match outsiders with
@@ -95,7 +99,7 @@ private theorem awards_grow (players : List α) (hp : players.Nodup)
     split at hr
     · simp at hr
     · rename_i e he
-      simp only [Prog.eval_bind] at hr
+      simp only [Replay.eval_bind] at hr
       split at hr
       · simp at hr
       · rename_i r h
@@ -103,7 +107,7 @@ private theorem awards_grow (players : List α) (hp : players.Nodup)
         have labels p (hm : p ∈ r.awards) : p.2.label ∈ contested.map Entry.label := by
           simpa [List.map_map, Function.comp_def, label_rightmost] using hv.labels p hm
         obtain ⟨hem, hfree⟩ := hfree i e he
-        simp only [Prog.eval_pure, Option.some.injEq] at hr
+        simp only [Replay.eval_pure, Option.some.injEq] at hr
         subst res
         apply append_whole hv.participants (filter_append_singleton hp (hsub (by simp))) hv.distinct
         · intro p hm
@@ -116,7 +120,7 @@ private theorem awards_grow (players : List α) (hp : players.Nodup)
   | i :: j :: rest =>
     rw [grow.eq_def] at hr
     dsimp only at hr
-    simp only [Prog.eval_bind] at hr
+    simp only [Replay.eval_bind] at hr
     split at hr
     · simp at hr
     · split at hr
@@ -132,12 +136,12 @@ decreasing_by simp_all [List.length_erase_of_mem]
 
 private theorem awards_contest (players : List α) (hp : players.Nodup) (available : List (Entry ι))
     (b : α → SymbolicValue) (prev : Result α ι) (child : SmallerCalls α ι players.length)
-    (hc : ∀ group h margins b hist r, group.Nodup →
-      Value[a, child group h margins b hist] = some r → ValidAwards group margins r.awards)
-    (res : Result α ι) (hr : Value[a, contest observers players available b prev child] =
+    (hc : ∀ {tape : List UnitI} group h margins b hist r, group.Nodup →
+      Value[a, tape, child group h margins b hist] = some r → ValidAwards group margins r.awards)
+    (res : Result α ι) (hr : Value[a, tape, contest observers players available b prev child] =
       some res) :
     ValidAwards players available res.awards := by
-  simp only [contest, Prog.eval_bind] at hr
+  simp only [contest, Replay.eval_bind] at hr
   split at hr
   · simp at hr
   · apply awards_grow a players hp _ available _ _ (fun _ hx ↦ List.mem_of_mem_filter hx) _ child hc
@@ -154,14 +158,14 @@ private theorem awards_contest (players : List α) (hp : players.Nodup) (availab
 private theorem awards_insertAgents {n : ℕ} (available : List (Entry ι)) (b : α → SymbolicValue)
     (favorite : α → Option (Entry ι)) (hf : ∀ i e, favorite i = some e → e ∈ available)
     (child : SmallerCalls α ι n)
-    (hc : ∀ group h margins b hist r, group.Nodup →
-      Value[a, child group h margins b hist] = some r → ValidAwards group margins r.awards)
+    (hc : ∀ {tape : List UnitI} group h margins b hist r, group.Nodup →
+      Value[a, tape, child group h margins b hist] = some r → ValidAwards group margins r.awards)
     (holders todo : List α) (hn : holders.length + todo.length ≤ n) (hp : (holders ++ todo).Nodup)
     (prev : Result α ι) (hv : ValidAwards holders available prev.awards) (res : Result α ι)
-    (hr : Value[a, insertAgents observers available b favorite child holders todo hn prev] =
+    (hr : Value[a, tape, insertAgents observers available b favorite child holders todo hn prev] =
       some res) :
     ValidAwards (holders ++ todo) available res.awards := by
-  induction todo generalizing holders prev with
+  induction todo generalizing tape holders prev with
   | nil => simpa [insertAgents] using (by simpa [insertAgents] using hr : prev = res) ▸ hv
   | cons i todo ih =>
     rw [insertAgents] at hr
@@ -176,7 +180,7 @@ private theorem awards_insertAgents {n : ℕ} (available : List (Entry ι)) (b :
         simpa using ih _ _ hp' _
           (append_whole hv.participants (List.Perm.refl _) hv.distinct hv.labels
             (hf i e he) hfree') hr
-      · simp only [Prog.eval_bind] at hr
+      · simp only [Replay.eval_bind] at hr
         split at hr
         · simp at hr
         · rename_i next h
@@ -186,9 +190,10 @@ private theorem awards_insertAgents {n : ℕ} (available : List (Entry ι)) (b :
 
 /-- Every successful recursive allocation awards each participant exactly one distinct
 input label and gives some participant an entire available suffix on nonempty input. -/
-public theorem run_validAwards (players : List α) (hp : players.Nodup) (available : List (Entry ι))
+public theorem run_validAwards {tape : List UnitI} (players : List α) (hp :
+    players.Nodup) (available : List (Entry ι))
     (b : α → SymbolicValue) (hist : History α ι) {r : Result α ι}
-    (hr : Value[a, run observers players available b hist] = some r) :
+    (hr : Value[a, tape, run observers players available b hist] = some r) :
     ValidAwards players available r.awards := by
   rw [run] at hr
   apply awards_insertAgents a observers available b _ (fun i e h ↦ (favorite_spec h).1)

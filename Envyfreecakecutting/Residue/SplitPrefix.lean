@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Residue.Program
 import all Envyfreecakecutting.Residue.Program
 public import Envyfreecakecutting.IntervalCut.Verification
@@ -22,6 +23,8 @@ value.
 namespace EnvyFreeCake.Residue
 
 open Algolean.Algorithms MeasureTheory Set
+
+variable {tape : List UnitI}
 
 variable {α : Type}
 
@@ -71,7 +74,7 @@ public theorem measureReal_prefix_splitPrefix
     {target : ℝ} (ht : 0 ≤ target)
     (hmax : target ≤ ((a.valFuns agent).val : Measure UnitI).real (carrier cs)) :
     ((a.valFuns agent).val : Measure UnitI).real
-      (carrier Value[a, splitPrefix agent cache cs target].prefix) =
+      (carrier Value[a, tape, splitPrefix agent cache cs target].prefix) =
       target := by
   let v := a.valFuns agent
   let μ : Measure UnitI := v.val
@@ -89,22 +92,24 @@ public theorem measureReal_prefix_splitPrefix
     by_cases hzero : target ≤ 0
     · simp [splitPrefix, le_antisymm hzero ht]
     by_cases hlt : target < cache c
-    · let z := Value[a, cutWithin agent c.left c.right target]
-      simp only [splitPrefix, ite_eq_right hzero, ite_eq_left hlt, Prog.eval_bind, Prog.eval_pure,
+    · let z := Value[a, tape, cutWithin agent c.left c.right target]
+      simp only [splitPrefix, ite_eq_right hzero, ite_eq_left hlt,
+        Replay.eval_bind, Replay.eval_pure,
         PrefixCut.prefix_split, carrier_cons, carrier_nil, union_empty,
         Function.Embedding.refl_apply]
       rw [Component.measureReal_carrier _ v, Component.take_left, Component.take_right,
-        projIcc_of_mem c.le (eval_cutWithin_mem a agent c.le target)]
-      exact intervalValue_eval_cutWithin a agent c.le ht (hval ▸ hlt.le)
+        projIcc_of_mem c.le (Replay.eval_cutWithin_mem (tape := tape) a agent c.le target)]
+      exact Replay.intervalValue_eval_cutWithin (tape := tape) a agent c.le ht (hval ▸ hlt.le)
     by_cases heq : target = cache c
-    · simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_left heq, Prog.eval_pure,
+    · simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_left heq,
+        Replay.eval_pure,
         PrefixCut.prefix_skip, PrefixCut.prefix_start, carrier_cons, carrier_nil, union_empty]
       exact hmass.trans heq.symm
-    let k := Value[a, splitPrefix agent cache cs (target - cache c)]
+    let k := Value[a, tape, splitPrefix agent cache cs (target - cache c)]
     have htail : μ.real (carrier k.prefix) = target - cache c :=
       ih hs hc (by linarith) (by linarith)
     simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_right heq,
-      Prog.eval_bind, Prog.eval_pure, PrefixCut.prefix_skip, carrier_cons]
+      Replay.eval_bind, Replay.eval_pure, PrefixCut.prefix_skip, carrier_cons]
     rw [measureReal_union (hb.disjoint.mono_right k.carrier_prefix_subset)
       (measurableSet_carrier _),
       hmass, htail]
@@ -117,9 +122,9 @@ public theorem measureReal_suffix_splitPrefix
     {target : ℝ} (ht : 0 ≤ target)
     (hmax : target ≤ ((a.valFuns agent).val : Measure UnitI).real (carrier cs)) :
     ((a.valFuns agent).val : Measure UnitI).real
-      (carrier Value[a, splitPrefix agent cache cs target].suffix) =
+      (carrier Value[a, tape, splitPrefix agent cache cs target].suffix) =
       ((a.valFuns agent).val : Measure UnitI).real (carrier cs) - target := by
-  have hadd := (Value[a, splitPrefix agent cache cs target]).measureReal_prefix_add_suffix hs
+  have hadd := (Value[a, tape, splitPrefix agent cache cs target]).measureReal_prefix_add_suffix hs
     ((a.valFuns agent).val : Measure UnitI)
   rw [measureReal_prefix_splitPrefix a agent cache hs hc ht hmax] at hadd
   linarith
@@ -144,8 +149,8 @@ end PrefixCut
 
 /-- The scan uses no evaluations, and charges exactly one mark when it splits a component. -/
 public theorem time_splitPrefix (cs : List Component) (target : ℝ) :
-    Complexity[a, splitPrefix agent cache cs target] =
-      ⟨0, if Value[a, splitPrefix agent cache cs target].hasSplit
+    Complexity[a, tape, splitPrefix agent cache cs target] =
+      ⟨0, if Value[a, tape, splitPrefix agent cache cs target].hasSplit
         then 1 else 0⟩ := by
   induction cs generalizing target with
   | nil => simp [splitPrefix]; rfl
@@ -156,15 +161,15 @@ public theorem time_splitPrefix (cs : List Component) (target : ℝ) :
     · simp [splitPrefix, hzero, hlt, (lt_of_not_ge hzero).ne']
     by_cases heq : target = cache c
     · simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_left heq,
-        Prog.time_pure, Prog.eval_pure, PrefixCut.hasSplit]
+        Replay.time_pure, Replay.eval_pure, PrefixCut.hasSplit]
       rfl
     simp only [splitPrefix, ite_eq_right hzero, ite_eq_right hlt, ite_eq_right heq,
-      Prog.time_bind, Prog.time_pure, add_zero, Prog.eval_bind, Prog.eval_pure,
+      Replay.time_bind, Replay.time_pure, add_zero, Replay.eval_bind, Replay.eval_pure,
         PrefixCut.hasSplit, ih]
 
 /-- The worst-case cost is one mark, regardless of the component count. -/
 public theorem time_splitPrefix_le (cs : List Component) (target : ℝ) :
-    Complexity[a, splitPrefix agent cache cs target] ≤ ⟨0, 1⟩ := by
+    Complexity[a, tape, splitPrefix agent cache cs target] ≤ ⟨0, 1⟩ := by
   rw [time_splitPrefix]
   split <;> exact ⟨le_rfl, by decide⟩
 
@@ -172,7 +177,7 @@ public theorem time_splitPrefix_le (cs : List Component) (target : ℝ) :
 Zero-valued components may allow several boundaries with the same value. -/
 public theorem time_splitPrefix_boundary (xs ys : List Component)
     (hn : ∀ c ∈ xs, 0 ≤ cache c) :
-    Complexity[a, splitPrefix agent cache (xs ++ ys) (xs.map cache).sum] = 0 := by
+    Complexity[a, tape, splitPrefix agent cache (xs ++ ys) (xs.map cache).sum] = 0 := by
   induction xs with
   | nil => simp
   | cons c cs ih =>
@@ -180,16 +185,17 @@ public theorem time_splitPrefix_boundary (xs ys : List Component)
     have hsum : 0 ≤ (cs.map cache).sum := List.sum_nonneg (by simpa using hn.2)
     simp only [List.cons_append, List.map_cons, List.sum_cons, splitPrefix]
     split
-    · exact Prog.time_pure _ _
+    · exact Replay.time_pure ..
     rw [ite_eq_right (not_lt.mpr (le_add_of_nonneg_right hsum))]
     split
-    · exact Prog.time_pure _ _
-    simpa only [Prog.time_bind, Prog.time_pure, add_zero, add_sub_cancel_left] using ih hn.2
+    · exact Replay.time_pure ..
+    simpa only [Replay.time_bind, Replay.time_pure, add_zero, add_sub_cancel_left] using ih hn.2
 
 /-- A target strictly inside a component's cached value costs one mark, even after a gap. -/
 public theorem time_splitPrefix_interior (xs : List Component) (c : Component) (ys : List Component)
     (hn : ∀ d ∈ xs, 0 ≤ cache d) {t : ℝ} (ht : 0 < t) (hlt : t < cache c) :
-    Complexity[a, splitPrefix agent cache (xs ++ c :: ys) ((xs.map cache).sum + t)] = ⟨0, 1⟩ := by
+    Complexity[a, tape, splitPrefix agent cache (xs ++ c :: ys) ((xs.map cache).sum + t)] =
+      ⟨0, 1⟩ := by
   induction xs with
   | nil => simp [splitPrefix, ht.not_ge, ht.ne', hlt]
   | cons d ds ih =>
@@ -200,6 +206,6 @@ public theorem time_splitPrefix_interior (xs : List Component) (c : Component) (
     have hgt : cache d < cache d + ((ds.map cache).sum + t) := by linarith
     simp only [List.cons_append, List.map_cons, List.sum_cons, add_assoc, splitPrefix,
       ite_eq_right hpos.not_ge, ite_eq_right hgt.not_gt, ite_eq_right hgt.ne',
-      add_sub_cancel_left, Prog.time_bind, Prog.time_pure, add_zero, ih hn.2]
+      add_sub_cancel_left, Replay.time_bind, Replay.time_pure, add_zero, ih hn.2]
 
 end EnvyFreeCake.Residue

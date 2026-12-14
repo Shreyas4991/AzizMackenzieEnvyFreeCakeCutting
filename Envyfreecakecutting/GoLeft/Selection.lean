@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.GoLeft.Program
 import Mathlib.Combinatorics.Pigeonhole
 import all Envyfreecakecutting.GoLeft.Program
@@ -20,6 +22,8 @@ large enough collection of matching rounds without any valuation queries.
 namespace EnvyFreeCake.GoLeft
 
 open Algolean.Algorithms Extraction
+
+variable {tape : List UnitI}
 
 variable {n : ℕ}
 
@@ -89,7 +93,7 @@ public theorem run_returns_group {α : Type} (a : AllocInstance α UnitI) (share
     (short : ∀ s ∈ rounds, ∃ i, (s.order i).length < n - 1)
     (lengths : ∀ s ∈ rounds, ∀ i, (s.order i).length ≤ n - 1)
     (enough : (n + 1) ^ ((n - 1) * n) * workingSize n ≤ rounds.length) :
-    ∃ group d, Value[a, run share rounds rest] = some (group, d) ∧ group.Nonempty ∧
+    ∃ group d, Value[a, tape, run share rounds rest] = some (group, d) ∧ group.Nonempty ∧
       group ≠ Finset.univ := by
   obtain ⟨x, hx, hc⟩ := matching_exists rounds lengths enough
   simp only [run]
@@ -99,7 +103,7 @@ public theorem run_returns_group {α : Type} (a : AllocInstance α UnitI) (share
   · rename_i s h
     obtain ⟨plan, hp, _, ne, proper, _⟩ := schedule_spec s.order
       (short _ (List.mem_of_find?_eq_some h))
-    simp only [hp, Prog.eval_bind, Prog.eval_pure, Option.some.injEq, Prod.mk.injEq]
+    simp only [hp, Replay.eval_bind, Replay.eval_pure, Option.some.injEq, Prod.mk.injEq]
     exact ⟨_, _, ⟨rfl, rfl⟩, ne, proper⟩
 
 end EnvyFreeCake.GoLeft

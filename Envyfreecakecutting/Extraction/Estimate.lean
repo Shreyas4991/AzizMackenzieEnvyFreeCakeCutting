@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Values
 public import Envyfreecakecutting.Extraction.Complexity
 import all Envyfreecakecutting.Extraction.Program
@@ -22,6 +24,8 @@ strip is disputed, someone values it above the resulting lower bound for signifi
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -75,19 +79,19 @@ private theorem extract_estimate (awards : List (Award n)) {p : Piece n} (hp : p
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {initial : Fin n → ℝ} (hi : ∀ i, 0 ≤ initial i) {k : ℕ} (start : within initial p.value f k) :
     let budget := k + awards.length * (n - 1)
-    match Value[a, extract awards p f] with
+    match Value[a, tape, extract awards p f] with
     | .accepted _ rest => within initial rest.value f budget
     | .disputed _ _ strip _ => ∃ i, f * ((1 - budget * f) * initial i) ≤ strip.value i := by
-  induction awards generalizing p k with
+  induction awards generalizing tape p k with
   | nil => simpa [extract] using start
   | cons w awards ih =>
     obtain ⟨_, _, snap⟩ := saved w List.mem_cons_self
-    let m := Value[a, markAward w.round w.owner p f]
-    obtain ⟨v, o, _, tot, perm⟩ := markAward_spec (owner := w.owner) a snap hp hf'
+    let m := Value[a, tape, markAward w.round w.owner p f]
+    obtain ⟨v, o, _, tot, perm⟩ := markAward_spec (tape := tape) (owner := w.owner) a snap hp hf'
     have h := consider_estimate v hf hi (tot ▸ start)
     have len : m.agents.length ≤ n - 1 :=
       perm.length_eq.trans_le (length_markers_le ..)
-    simp only [extract, Prog.eval_bind, List.length_cons, Nat.succ_mul]
+    simp only [extract, Replay.eval_bind, List.length_cons, Nat.succ_mul]
     cases he : consider m f with
     | disputed i strip rest =>
       rw [he] at h
@@ -100,22 +104,25 @@ private theorem extract_estimate (awards : List (Award n)) {p : Piece n} (hp : p
       rw [he] at h
       have part := consider_partition v o f
       rw [he] at part
-      have sub := ih (part.valid_of_mem (by simp)) (fun w hw ↦ saved w (List.mem_cons_of_mem _ hw))
+      have sub := ih (tape := tape.drop Complexity[a, tape, markAward w.round w.owner p f].marks)
+        (part.valid_of_mem (by simp)) (fun w hw ↦ saved w (List.mem_cons_of_mem _ hw))
         (h.mono (Nat.add_le_add_left len k) hf hi)
       have shift : k + (n - 1) + awards.length * (n - 1) =
           k + (awards.length * (n - 1) + (n - 1)) := by omega
-      cases hx : Value[a, extract awards rest f] with
-      | disputed j strip final => simpa only [Prog.eval_bind, hx, Prog.eval_pure, shift] using sub
-      | accepted xs final => simpa only [Prog.eval_bind, hx, Prog.eval_pure, shift] using sub
+      cases hx : Value[a, tape.drop Complexity[a, tape, markAward w.round w.owner p f].marks,
+          extract awards rest f] with
+      | disputed j strip final => simpa only [Replay.eval_bind, hx,
+          Replay.eval_pure, shift] using sub
+      | accepted xs final => simpa only [Replay.eval_bind, hx, Replay.eval_pure, shift] using sub
 
 /-- The final residue of a successful pass loses at most one threshold amount per strip. -/
 public theorem le_accepted_residue_value (awards : List (Award n)) {p : Piece n} (hp : p.Valid a)
     {f : ℝ} (hf : 0 ≤ f) (hf' : f ≤ 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {entries : List (Association n)} {rest : Piece n}
-    (h : Value[a, extract awards p f] = .accepted entries rest) (agent : Fin n) :
+    (h : Value[a, tape, extract awards p f] = .accepted entries rest) (agent : Fin n) :
     (1 - (awards.length * (n - 1) : ℕ) * f) * p.value agent ≤ rest.value agent := by
-  have est := extract_estimate awards hp hf hf' saved (initial := p.value)
+  have est := extract_estimate (tape := tape) awards hp hf hf' saved (initial := p.value)
     hp.value_nonneg (k := 0) (by intro i; simp)
   simp only [h, Nat.zero_add] at est
   exact (est agent).1
@@ -126,9 +133,9 @@ public theorem disputed_witness (awards : List (Award n)) {p : Piece n} (hp : p.
     {f : ℝ} (hf : 0 ≤ f) (hf' : f ≤ 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (h : Value[a, extract awards p f] = .disputed w agent strip rest) :
+    (h : Value[a, tape, extract awards p f] = .disputed w agent strip rest) :
     ∃ i, f * ((1 - (awards.length * (n - 1) : ℕ) * f) * p.value i) ≤ strip.value i := by
-  have est := extract_estimate awards hp hf hf' saved (initial := p.value)
+  have est := extract_estimate (tape := tape) awards hp hf hf' saved (initial := p.value)
     hp.value_nonneg (k := 0) (by intro i; simp)
   simpa [h] using est
 

@@ -40,7 +40,7 @@ public theorem time_run_le {n : ℕ} (a : AllocInstance (Fin n) UnitI) (agent : 
     match sr with
     | none => simp [finishCall, allocate]
     | some (s, rows) =>
-      have sub := Core.time_offer_le v agent rows s.piece
+      have sub := Core.time_offer_le (tape := []) v agent rows s.piece
       simp only [finishCall, allocate, Prog.time_bind]
       split <;> simpa using sub
   apply (time_run_le_effective a agent totals b).trans

@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.SnapshotPartition
 public import Envyfreecakecutting.Extraction.Advantage
 public import Envyfreecakecutting.Extraction.Estimate
@@ -20,6 +21,8 @@ in that round. Attaching strips to the other award spends part of that bonus.
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory GoLeft Residue
+
+variable {tape : List UnitI}
 
 variable {n : ℕ}
 
@@ -69,14 +72,14 @@ public theorem ready_of_accepted {rounds : List (ℕ × Core.Result n)}
     (initial : start.Valid a) (hn : 1 < n) (hf : β ∈ Set.Icc (0 : ℝ) 1)
     (shrink : (n : ℝ) ^ 2 * β ≤ 1) (loss : ((awardsOf rounds).length * (n - 1) : ℕ) * β ≤ 1 / 2)
     {entries : List (Association n)}
-    (accepted : Value[a, extract (awardsOf rounds) start β] = .accepted entries rest) :
+    (accepted : Value[a, tape, extract (awardsOf rounds) start β] = .accepted entries rest) :
     ∃ snaps, rounds.mapM (fun (j, r) ↦ Snapshot.ofRound j r entries) = some snaps ∧
       Attempt.ReadySpec a rounds start β snaps rest := by
   have nle : (n : ℝ) ≤ (n : ℝ) ^ 2 := by exact_mod_cast Nat.le_self_pow (by decide : 2 ≠ 0) n
   obtain ⟨snaps, hs, rounds_eq, spec⟩ := accepted_snapshots initial hn hf.2
     ((mul_le_mul_of_nonneg_right nle hf.1).trans shrink) unique saved accepted
   have good w hw := saved.award (w := w) hw
-  have part := extract_partition _ initial hf.2 good
+  have part := extract_partition (tape := tape) _ initial hf.2 good
   rw [accepted] at part
   refine ⟨snaps, hs, rounds_eq, hf.1, shrink, initial, snapshot_partition unique part.1 part.2 hs,
     ?_, fun s h ↦ (spec s h).1, fun s h ↦ (spec s h).2.1, fun s h ↦ (spec s h).2.2.2⟩

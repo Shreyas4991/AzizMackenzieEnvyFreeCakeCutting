@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Extraction.Partition
 import all Envyfreecakecutting.Extraction.Pass
 import all Envyfreecakecutting.Extraction.Verification
@@ -20,6 +22,8 @@ as the marks and each was below every observer's threshold at the moment it was 
 namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms MeasureTheory Residue
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
@@ -115,26 +119,28 @@ public theorem extract_accepted (awards : List (Award n)) {p : Piece n} (hp : p.
     {fraction : ℝ} (hf : fraction ≤ 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {entries : List (Association n)} {rest : Piece n}
-    (h : Value[a, extract awards p fraction] = .accepted entries rest) {e : Association n}
+    (h : Value[a, tape, extract awards p fraction] = .accepted entries rest) {e : Association n}
     (mem : e ∈ entries) :
     ∃ before after : Piece n, carrier before.components ⊆ carrier p.components ∧
       carrier rest.components ⊆ carrier before.components ∧
       MarkedAward a fraction e.award.round e.award.owner e.strips before after := by
-  induction awards generalizing p entries rest with
+  induction awards generalizing tape p entries rest with
   | nil =>
+    simp only [extract, Replay.eval_pure] at h
     obtain ⟨rfl, _⟩ := PassResult.accepted.inj h
     contradiction
   | cons w awards ih =>
     obtain ⟨_, _, snap⟩ := saved w List.mem_cons_self
-    let m := Value[a, markAward w.round w.owner p fraction]
-    obtain ⟨v, o, c, t, perm⟩ := markAward_spec (owner := w.owner) a snap hp hf
-    simp only [extract, Prog.eval_bind] at h
+    let m := Value[a, tape, markAward w.round w.owner p fraction]
+    obtain ⟨v, o, c, t, perm⟩ := markAward_spec (tape := tape) (owner := w.owner) a snap hp hf
+    simp only [extract, Replay.eval_bind] at h
     cases hc : consider m fraction with
     | disputed i strip left => rw [hc] at h; contradiction
     | accepted strips left =>
       rw [hc] at h
-      simp only [Prog.eval_bind] at h
-      cases he : Value[a, extract awards left fraction] with
+      simp only [Replay.eval_bind] at h
+      cases he : Value[a, tape.drop Complexity[a, tape, markAward w.round w.owner p fraction].marks,
+          extract awards left fraction] with
       | disputed j i strip r => rw [he] at h; contradiction
       | accepted es r =>
         rw [he] at h
@@ -146,7 +152,8 @@ public theorem extract_accepted (awards : List (Award n)) {p : Piece n} (hp : p.
         have tailSaved w hw := saved w (List.mem_cons_of_mem _ hw)
         rcases List.mem_cons.mp mem with rfl | later
         · obtain ⟨eq, small⟩ := consider_accepted hc
-          have tail := extract_partition awards vl hf tailSaved
+          have tail := extract_partition (tape := tape.drop Complexity[a,
+            tape, markAward w.round w.owner p fraction].marks) awards vl hf tailSaved
           rw [he] at tail
           exact ⟨p, left, Set.Subset.rfl, (tail.2.subset (by simp)).trans inside,
             hp, eq ▸ v, eq ▸ o, eq ▸ c, eq ▸ small, eq ▸ t, eq ▸ perm⟩
@@ -174,16 +181,17 @@ private theorem extract_disputed_bounds (awards : List (Award n)) {p : Piece n} 
     {fraction : ℝ} (hf : fraction ≤ 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (h : Value[a, extract awards p fraction] = .disputed w agent strip rest) :
+    (h : Value[a, tape, extract awards p fraction] = .disputed w agent strip rest) :
     strip.value agent ≤ w.round.bonus agent w.owner ∧
       (0 ≤ fraction → w.round.bonus agent w.owner < fraction * p.value agent) := by
-  induction awards generalizing p rest with
-  | nil => contradiction
+  induction awards generalizing tape p rest with
+  | nil => simp [extract] at h
   | cons award awards ih =>
-    simp only [extract, Prog.eval_bind] at h
+    simp only [extract, Replay.eval_bind] at h
     obtain ⟨_, _, snap⟩ := saved award List.mem_cons_self
-    obtain ⟨v, o, cover, _, perm⟩ := markAward_spec (owner := award.owner) a snap hp hf
-    cases hc : consider Value[a, markAward award.round award.owner p fraction] fraction with
+    obtain ⟨v, o, cover, _, perm⟩ := markAward_spec (tape := tape)
+      (owner := award.owner) a snap hp hf
+    cases hc : consider Value[a, tape, markAward award.round award.owner p fraction] fraction with
     | disputed i e left =>
       rw [hc] at h
       obtain ⟨rfl, rfl, rfl, rfl⟩ := PassResult.disputed.inj h
@@ -191,10 +199,12 @@ private theorem extract_disputed_bounds (awards : List (Award n)) {p : Piece n} 
         (mem_markers.mp (perm.mem_iff.mp (mem_agents_of_disputed hc))).2⟩
     | accepted strips left =>
       rw [hc] at h
-      simp only [Prog.eval_bind] at h
+      simp only [Replay.eval_bind] at h
       have part := consider_partition v o fraction
       rw [hc, cover] at part
-      cases he : Value[a, extract awards left fraction] with
+      cases he : Value[a, tape.drop Complexity[a, tape, markAward
+        award.round award.owner p fraction].marks,
+          extract awards left fraction] with
       | accepted xs r => simp [he] at h
       | disputed next j e r =>
         rw [he] at h
@@ -208,7 +218,7 @@ public theorem extract_disputed_le (awards : List (Award n)) {p : Piece n} (hp :
     {fraction : ℝ} (hf : fraction ≤ 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (h : Value[a, extract awards p fraction] = .disputed w agent strip rest) :
+    (h : Value[a, tape, extract awards p fraction] = .disputed w agent strip rest) :
     strip.value agent ≤ w.round.bonus agent w.owner :=
   (extract_disputed_bounds awards hp hf saved h).1
 
@@ -217,7 +227,7 @@ public theorem bonus_lt_of_disputed (awards : List (Award n)) {p : Piece n} (hp 
     {fraction : ℝ} (hf : fraction ∈ Set.Icc (0 : ℝ) 1)
     (saved : ∀ w ∈ awards, ∃ i cs, Core.IsAllocation a i cs w.round)
     {w : Award n} {agent : Fin n} {strip rest : Piece n}
-    (h : Value[a, extract awards p fraction] = .disputed w agent strip rest) :
+    (h : Value[a, tape, extract awards p fraction] = .disputed w agent strip rest) :
     w.round.bonus agent w.owner < fraction * p.value agent :=
   (extract_disputed_bounds awards hp hf.2 saved h).2 hf.1
 

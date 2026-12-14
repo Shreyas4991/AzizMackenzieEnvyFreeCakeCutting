@@ -25,6 +25,8 @@ namespace EnvyFreeCake
 
 open Algolean.Algorithms Comparison Residue EqualPieces Core.Sweep
 
+variable {tape : List UnitI}
+
 variable {α β : Type} {a : AllocInstance β UnitI} {e : α ↪ β}
 
 private theorem agrees_divide [DecidableEq α] (agent : α) (observers : List α)
@@ -61,8 +63,9 @@ public theorem EqualPieces.equalPiecesWithCache_embed [DecidableEq α]
     (cache : α → Component → ℝ) (cs : List Component) (k : ℕ) (hk : 0 < k) :
     let p := equalPiecesWithCache agent observers cache cs k hk e
     let q := equalPiecesWithCache agent observers cache cs k hk
-    Value[a, p] = Value[restrict a e, q] ∧ Complexity[a, p] = Complexity[restrict a e, q] :=
-  agrees_equal (a := a) (e := e) ..
+    Value[a, tape, p] = Value[restrict a e, tape, q] ∧ Complexity[a, tape, p] =
+      Complexity[restrict a e, tape, q] :=
+  (agrees_equal (a := a) (e := e) agent observers cache cs k hk).run tape trivial
 
 variable {n : ℕ} {embed : Fin n ↪ β}
 
@@ -74,12 +77,22 @@ private theorem agrees_core (agent : Fin n) (cache : Fin n → Component → ℝ
   exact agrees_offer subgroup_queries ..
 
 /-- A subgroup Core call agrees with running Core on just that group's valuations. -/
+public theorem Core.run_embed_replay (a : AllocInstance β UnitI) (embed : Fin n ↪ β) (agent : Fin n)
+    (cache : Fin n → Component → ℝ) (cs : List Component) :
+    Value[a, tape, Core.run agent cache cs embed] =
+      Value[restrict a embed, tape, Core.run agent cache cs] ∧
+    Complexity[a, tape, Core.run agent cache cs embed] =
+      Complexity[restrict a embed, tape, Core.run agent cache cs] :=
+  (agrees_core (a := a) (embed := embed) agent cache cs).run tape trivial
+
+/-- Renaming participants preserves the result and cost under Algolean's interpreter. -/
 public theorem Core.run_embed (a : AllocInstance β UnitI) (embed : Fin n ↪ β) (agent : Fin n)
     (cache : Fin n → Component → ℝ) (cs : List Component) :
     Value[a, Core.run agent cache cs embed] = Value[restrict a embed, Core.run agent cache cs] ∧
     Complexity[a, Core.run agent cache cs embed] =
-      Complexity[restrict a embed, Core.run agent cache cs] :=
-  agrees_core (a := a) (embed := embed) ..
+      Complexity[restrict a embed, Core.run agent cache cs] := by
+  simpa only [Replay.eval_nil, Replay.time_nil] using
+    Core.run_embed_replay (tape := []) a embed agent cache cs
 
 private theorem agrees_fold {ι σ : Type} (cutter : ι → Fin n)
     (done : (Fin n → Component → ℝ) → List Component → σ) (add : ι → Core.Result n → σ → σ)
@@ -98,10 +111,11 @@ private theorem agrees_fold {ι σ : Type} (cutter : ι → Fin n)
 /-- Each original cutter answers exactly the queries of the corresponding local turn. -/
 public theorem Core.Sweep.iterate_embed (a : AllocInstance β UnitI) (embed : Fin n ↪ β)
     (turns : List (Fin n)) (cache : Fin n → Component → ℝ) (cs : List Component) :
-    Value[a, iterate turns cache cs embed] = Value[restrict a embed, iterate turns cache cs] ∧
-    Complexity[a, iterate turns cache cs embed] =
-      Complexity[restrict a embed, iterate turns cache cs] :=
-  agrees_fold (a := a) (embed := embed) id start (fun _ ↦ combine) turns cache cs
+    Value[a, tape, iterate turns cache cs embed] =
+      Value[restrict a embed, tape, iterate turns cache cs] ∧
+    Complexity[a, tape, iterate turns cache cs embed] =
+      Complexity[restrict a embed, tape, iterate turns cache cs] :=
+  (agrees_fold (a := a) (embed := embed) id start (fun _ ↦ combine) turns cache cs).run tape trivial
 
 /-- The selected rounds keep their local labels and all their cached values. -/
 public theorem Core.Sweep.iterateWithSnapshots_embed (a : AllocInstance β UnitI)
@@ -109,10 +123,10 @@ public theorem Core.Sweep.iterateWithSnapshots_embed (a : AllocInstance β UnitI
     (cache : Fin n → Component → ℝ) (cs : List Component) (first : ℕ) :
     let p := iterateWithSnapshots keep turns cache cs first embed
     let q := iterateWithSnapshots keep turns cache cs first
-    Value[a, p] = Value[restrict a embed, q] ∧
-      Complexity[a, p] = Complexity[restrict a embed, q] :=
-  agrees_fold (a := a) (embed := embed) (σ := WithSnapshots n) Prod.fst
+    Value[a, tape, p] = Value[restrict a embed, tape, q] ∧
+      Complexity[a, tape, p] = Complexity[restrict a embed, tape, q] :=
+  (agrees_fold (a := a) (embed := embed) (σ := WithSnapshots n) Prod.fst
     (fun rows ds ↦ ⟨start rows ds, []⟩)
-    (save keep) (turns.zipIdx first) cache cs
+    (save keep) (turns.zipIdx first) cache cs).run tape trivial
 
 end EnvyFreeCake

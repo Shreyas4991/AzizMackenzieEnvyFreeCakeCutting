@@ -5,6 +5,7 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Main.Program
 public import Envyfreecakecutting.Main.Separation.Verification
 import all Envyfreecakecutting.Main.Program
@@ -81,15 +82,16 @@ private theorem extend_group {xs : List (Fin n)} (nodup : xs.Nodup)
 /-- A correct recursive call on each smaller population supplies the pool division
 required by GoLeft and the two final branches of Main. -/
 private theorem share_correct (child : Smaller α n)
-    (ih : ∀ k (lt : k < n), 0 < k → ∀ (e : Fin k ↪ α) (p : Piece k),
+    (ih : ∀ {tape : List UnitI} k (lt : k < n), 0 < k → ∀ (e : Fin k ↪ α) (p : Piece k),
       p.Valid (restrict a e) →
-      FairPartition (restrict a e).valFuns Value[a, child k lt e p] ∅ (carrier p.components)) :
+      FairPartition (restrict a e).valFuns Value[a, tape, child k lt
+        e p] ∅ (carrier p.components)) :
     Share.Correct (share embed child) (restrict a embed) a := by
-  intro xs nodup ne lt q valid
-  have ok := ih xs.length lt (List.length_pos_iff.mpr ne) _ _
+  intro ts xs nodup ne lt q valid
+  have ok := ih (tape := ts) xs.length lt (List.length_pos_iff.mpr ne) _ _
     (subpiece_valid (enumeration xs nodup) valid)
   rw [subpiece_components] at ok
-  simpa only [share, dite_eq_left (And.intro nodup lt), Prog.eval_bind, Prog.eval_pure] using
+  simpa only [share, dite_eq_left (And.intro nodup lt), Replay.eval_bind, Replay.eval_pure] using
     extend_group (a := a) (embed := embed) nodup ok
 
 end EnvyFreeCake.Main

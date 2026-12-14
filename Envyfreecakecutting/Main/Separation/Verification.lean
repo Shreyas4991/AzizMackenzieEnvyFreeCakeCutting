@@ -5,6 +5,8 @@ Authors: Shreyas Srinivas
 -/
 module
 
+public import Envyfreecakecutting.Execution.Replay
+import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.Main.Separation.Program
 public import Envyfreecakecutting.Agents.Extraction
 public import Envyfreecakecutting.Extraction.Loop.PreparationVerification
@@ -27,6 +29,8 @@ members of the selected group. At a Discrepancy exit, both groups prefer their o
 namespace EnvyFreeCake.Main.Separation
 
 open Algolean.Algorithms MeasureTheory Core.Sweep Allocation Discrepancy Extraction GoLeft Residue
+
+variable {tape : List UnitI}
 
 variable {n : ℕ} {a : AllocInstance (Fin n) UnitI}
 
@@ -55,10 +59,12 @@ public theorem run_embed_spec {α : Type} {source : AllocInstance α UnitI}
     (embed : Fin n ↪ α) (hn : 2 < n) {share : Share n α}
     (correct : share.Correct (restrict source embed) source)
     {p : Piece n} (valid : p.Valid (restrict source embed)) :
-    ∃ out, Value[source, run share p embed] = some out ∧ out.Spec (restrict source embed) p := by
+    ∃ out, Value[source, tape, run share p embed] = some out ∧
+      out.Spec (restrict source embed) p := by
   let a := restrict source embed
-  obtain ⟨record, prep, exec, prepared⟩ := Loop.prepare_spec hn valid
-  rw [run, Prog.eval_bind, (Loop.prepare_embed source embed p).1, exec]
+  obtain ⟨record, prep, exec, prepared⟩ := Loop.prepare_spec (tape := tape) hn valid
+  rw [run, Replay.eval_bind, (Loop.prepare_embed source embed p).1,
+    (Loop.prepare_embed source embed p).2, exec]
   cases prep with
   | split A group strip rest =>
     obtain ⟨groups, part, dis, vs, vr⟩ := prepared.outcome
@@ -73,8 +79,10 @@ public theorem run_embed_spec {α : Type} {source : AllocInstance α UnitI}
         have len := congrArg List.length accepted.rounds_eq
         simpa [Loop.snapshotCount, prepared.count] using len.ge,
         carrier record.final.residue, accepted.rounds_eq ▸ prepared.rounds, prior⟩
-    obtain ⟨group, d, hx, ne, proper, sep⟩ := GoLeft.run_spec correct input
-    obtain ⟨r, hr, part, fair, dom⟩ := dominates_after_blocks (by omega) block sep.valid group
+    obtain ⟨group, d, hx, ne, proper, sep⟩ := GoLeft.run_spec
+      (tape := Replay.remaining exec) correct input
+    obtain ⟨r, hr, part, fair, dom⟩ := dominates_after_blocks (tape := Replay.remaining hx)
+      (by omega) block sep.valid group
       sep.allocation.toPartitions sep.allocation.fair sep.inside (by
         intro i hi j hj
         simpa only [← accepted.ready.start_valid.value_eq (restrict source embed) i] using
@@ -83,14 +91,14 @@ public theorem run_embed_spec {α : Type} {source : AllocInstance α UnitI}
     refine ⟨.dominated group ⟨Allocation.union d.allocation r.allocation, remainder r⟩, ?_,
       ne, proper, vr, ⟨by simpa using part, fair⟩, ?_⟩
     · dsimp only [block] at hr
-      simp only [Prog.eval_bind, hx, (iterate_embed source embed _ _ _).1, hr, Prog.eval_pure]
+      simp only [Replay.eval_bind, hx, (iterate_embed source embed _ _ _).1, hr, Replay.eval_pure]
     · simpa only [remainder_components] using dom
 
 /-- Separation for the full population, assuming correct divisions for smaller groups. -/
 public theorem run_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     (hn : 2 < n) {share : Share n} (correct : share.Correct a)
     {p : Piece n} (valid : p.Valid a) :
-    ∃ out, Value[a, run share p] = some out ∧ out.Spec a p := by
+    ∃ out, Value[a, tape, run share p] = some out ∧ out.Spec a p := by
   exact run_embed_spec (source := a) (Function.Embedding.refl _) hn correct valid
 
 end EnvyFreeCake.Main.Separation

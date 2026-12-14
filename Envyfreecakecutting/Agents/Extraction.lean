@@ -27,6 +27,8 @@ namespace EnvyFreeCake.Extraction
 
 open Algolean.Algorithms Comparison Core.Sweep Discrepancy Residue
 
+variable {tape : List UnitI}
+
 variable {n : ℕ} {β : Type} {a : AllocInstance β UnitI} {e : Fin n ↪ β}
 
 private theorem agrees_cut (i : Fin n) (p : Piece n) (t : ℝ) :
@@ -76,7 +78,7 @@ private theorem agrees_extract (awards : List (Award n)) (p : Piece n) (f : ℝ)
 private theorem agrees_iterate (turns : List (Fin n)) (cache : Fin n → Component → ℝ)
     (cs : List Component) :
     (subgroup a e).Agrees (iterate turns cache cs e) (iterate turns cache cs) :=
-  iterate_embed a e turns cache cs
+  ⟨fun _ _ ↦ iterate_embed a e turns cache cs⟩
 
 private theorem agrees_close (strip : Piece n) (block fuel : ℕ) (r : Result n) :
     (subgroup a e).Agrees (closeGap strip block fuel r e) (closeGap strip block fuel r) := by
@@ -150,7 +152,7 @@ private theorem agrees_prepare [NeZero n] (p : Piece n) :
     (subgroup a e).Agrees (prepare n p e) (prepare n p) := by
   unfold prepare
   apply Agrees.bind
-  · exact iterateWithSnapshots_embed a e _ _ _ _ _
+  · exact ⟨fun _ _ ↦ iterateWithSnapshots_embed a e _ _ _ _ _⟩
   rintro (_ | record)
   · exact agrees_pure _
   · unfold run
@@ -159,9 +161,9 @@ private theorem agrees_prepare [NeZero n] (p : Piece n) :
 
 /-- Renaming participants preserves the saved awards, extraction outcome and query counts. -/
 public theorem prepare_embed [NeZero n] (a : AllocInstance β UnitI) (e : Fin n ↪ β) (p : Piece n) :
-    Value[a, prepare n p e] = Value[restrict a e, prepare n p] ∧
-      Complexity[a, prepare n p e] = Complexity[restrict a e, prepare n p] :=
-  agrees_prepare (a := a) (e := e) p
+    Value[a, tape, prepare n p e] = Value[restrict a e, tape, prepare n p] ∧
+      Complexity[a, tape, prepare n p e] = Complexity[restrict a e, tape, prepare n p] :=
+  (agrees_prepare (a := a) (e := e) p).run tape trivial
 
 end Loop
 end EnvyFreeCake.Extraction
