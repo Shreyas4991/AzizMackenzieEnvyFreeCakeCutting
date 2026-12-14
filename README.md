@@ -1,6 +1,6 @@
 # Envy-free cake cutting
 
-This project formalizes the Aziz–Mackenzie protocol in Algolean's Robertson–Webb query language. 
+This project formalizes a variant of the Aziz–Mackenzie protocol in Algolean's Robertson–Webb query language.
 The mathematical specification follows [version 13 of the paper](https://arxiv.org/html/1604.03655v13).
 The [authors' Lean development](https://github.com/SimonWMackenzie/aziz-mackenzie-bounded-lean)
 provides theorem statements and boundary cases for comparison.
@@ -51,18 +51,87 @@ The same question may receive different correct answers on different occasions.
 
 ### Why the query bound is smaller here
 
-[azizMackenzie_queries_cubic](Envyfreecakecutting/AzizMackenzie.lean) gives the stronger upper
-bound `n ^ (5 * n ^ 2 * (20 * n + 1))`. It counts questions to agents. Computations on
-answers already received, such as comparing two saved values, are free in this model.
+[azizMackenzie_queries_cubic](Envyfreecakecutting/AzizMackenzie.lean) proves that for
+$n$ people, the total number of queries in any legal execution is at most
 
-The paper's [§3.2](https://arxiv.org/pdf/1604.03655#page=11) gives sufficient parameter
-values. This implementation uses the number of matching snapshots required by
-[GoLeft](Envyfreecakecutting/GoLeft/Program.lean) to determine how many rounds to save.
-For `r` saved rounds, [bounds_blockLength](Envyfreecakecutting/Extraction/Bounds.lean)
-proves that `n * (n ^ 2 + 2 * (r * n * (n - 1)))` Core calls suffice for one block.
-[Main/Bounds.lean](Envyfreecakecutting/Main/Bounds.lean) bounds the full recurrence,
-including initial measurements, smaller pool divisions and both final recursive calls.
-These bounds apply to the parameter choices in this implementation.
+$$
+n^{5n^2(20n+1)} = n^{100n^3+5n^2}.
+$$
+
+We count every request to value an interval or mark where a given value is reached,
+including the initial measurements. Calculations with answers already received are free.
+
+For $n \ge 5$, [Aziz and Mackenzie, §3.2](https://arxiv.org/html/1604.03655v13) use
+$B = n^{n^{n^{n^n}}}$ to determine how many turns a cutter takes to shrink the leftover cake.
+For the **whole division**, their Proof 4.11 gives an upper bound of $B^4$ queries and
+Theorem 4.10 states the looser bound $n^B$. Our bound is smaller than $B$ itself.
+The authors explicitly say they did not optimize their parameters. Two choices explain the difference.
+
+#### We record fewer rounds for later exchanges
+
+In one round, a cutter divides the remaining cake into $n$ pieces they value equally.
+Everyone receives a share. To prepare for exchanges, people may mark strips of leftover
+cake to add to each share. Two rounds **match** if, for each original recipient, the
+same people marked strips in the same order.
+
+The paper records $C' = n^C$ rounds to find $C = n^{n^n}$ matches. Its exchange procedure,
+[GoLeft](Envyfreecakecutting/GoLeft/Program.lean), then selects just $D$ of those matches.
+The authors already show in Proof 4.7 why the following number suffices.
+
+$$
+D = \prod_{j=1}^{n-1} \bigl((n-j+1)(nj+1)\bigr)^n \le n^{3n(n-1)}.
+$$
+
+Adding strip number $j$ leaves one round out of every $(n-j+1)(nj+1)$ for future
+exchanges. Each of the $n$ shares reaches position $j$ at most once.
+
+We aim directly for $D$ matches. Each share has at most $n-1$ places for strips, each
+with a name or a blank. Across all shares there are at most $(n+1)^{n(n-1)}$ patterns.
+The [number of rounds we record](Envyfreecakecutting/Extraction/Loop/Preparation.lean)
+is $R = (n+1)^{n(n-1)}D$. If every pattern occurred fewer than $D$ times, there would
+be fewer than $R$ rounds.
+
+#### We use fewer turns to shrink the leftover cake
+
+Each round gives away at least two whole pieces. In the cutter's eyes, this removes at
+least $2/n$ of the remaining value. An attempt to prepare exchanges involves at most
+$M = Rn(n-1)$ strips. This lets us replace $B$ with a shorter
+[series of cutter turns](Envyfreecakecutting/Extraction/Bounds.lean) of length
+
+$$
+b = n(n^2+2M).
+$$
+
+The [proof of shrinkage](Envyfreecakecutting/Core/Sweep/Shrinkage.lean) shows that after
+$b$ turns as cutter, a person values the leftover cake at most $f$ times as much as at the start, where
+
+$$
+f = \left(\frac{n-2}{n}\right)^b \le \frac{1}{n^2+2M}.
+$$
+
+This gives two guarantees. The proof uses $n^2 f \le 1$ to handle disputes over strips,
+which can force another attempt. Since $Mf \le 1/2$, each person values all the strips
+accepted in one attempt at most half as much as the cake left at the start of that attempt.
+
+#### How the costs add up
+
+Let $H = n^{5n^2}$. The formula for $R$ and the inequality $n+1 \le n^2$ give $R \le H$.
+One round also costs at most $H$ queries. Smaller groups reuse the interval values
+already measured. If each smaller division needs at most $H^k$ queries, the
+[recursive estimate](Envyfreecakecutting/Main/Bounds.lean) allows $H^{k+20}$ for the
+current division, including retries and up to $n(n-1)+2$ smaller divisions.
+Each recursive call involves fewer people. Allowing $n$ levels and counting the initial
+measurements gives $H^{20n+1}$ queries.
+
+For $n \ge 5$, we have $100n^3+5n^2 \le 105n^3 < n^6 \le n^{n^n} = C$.
+Our total query bound is therefore below even the number of rounds the paper records,
+$C' = n^C < B$. For five people, the paper specifies $5^{5^{3125}}$ recorded rounds.
+We record about $4.88 \times 10^{47}$ rounds and bound the whole division by $5^{12625}$ queries.
+
+This comparison concerns the upper bounds for these two variants. It does not show
+that ours asks fewer questions on every input. [Georgy Sokolov (2023)](https://arxiv.org/abs/2306.03854)
+already obtained an upper bound of $n^{8n^2(1+o(1))}$ for a modified protocol.
+That bound grows more slowly than ours.
 
 ## Milestones
 
