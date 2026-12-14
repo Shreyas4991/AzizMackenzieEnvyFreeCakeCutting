@@ -56,6 +56,28 @@ private theorem reserved_pending {s : Snapshot n} (m : Move n)
   have lt : m.offered < (s.strips m.owner).length := by simpa [Snapshot.order] using pending
   simp [reserved, rank_eq, Snapshot.pending, lt, stripCount]
 
+private theorem pool_multiplicity {share : Share n α} (correct : share.Correct a source)
+    {order : Fin n → List (Fin n)} (distinct : DistinctOrders order) {families : Families n}
+    {m : Move n} (legal : LegalMove order families m) (pending : m.offered < (order m.owner).length)
+    {xs rounds : List (Snapshot n)} {start rest : Piece n} {f : ℝ}
+    (ready : Ready a f start rest rounds)
+    (chosen : xs.Subperm rounds) (same : ∀ s ∈ xs, s.order = order)
+    (x : UnitI) :
+    let extra := Value[source, tape, share ((participants order m.owner).take (m.offered + 1))
+      (stripPool m xs)]
+    Allocation.multiplicity extra x = total xs (fun s ↦ reserved s m.holder (some m.owner) x) := by
+  intro extra
+  have avail s (hs : s ∈ xs) := same s hs ▸ pending
+  obtain ⟨valid, parts⟩ := pool_partition m ready.partition chosen avail
+  have divide := correct.divide_pool (tape := tape) distinct legal valid
+  have cover := partitions_iff_multiplicity.mp divide.partitions x
+  have pieces := piece_partition_count parts x
+  simp only [List.map_map, Function.comp_def] at pieces
+  calc
+    _ = hit x (carrier (stripPool m xs).components) := by simpa using cover
+    _ = _ := pieces.symm.trans (congrArg List.sum (List.map_congr_left (fun s hs ↦
+      (reserved_pending m (same s hs ▸ legal.focus_rank) (avail s hs) x).symm)))
+
 /-- One successful smaller-group division preserves the physical partition. -/
 public theorem attach_partition {share : Share n α}
     (correct : share.Correct a source)
@@ -75,8 +97,7 @@ public theorem attach_partition {share : Share n α}
   intro sel extra out
   have perm : (sel.frozen ++ sel.pooled ++ sel.keep).Perm xs := select_perm ..
   have src s (hs : s ∈ xs) := ready_strips ready (chosen.subset hs)
-  have frozen_sub : ∀ s ∈ sel.frozen, s ∈ xs := fun s hs ↦
-    perm.mem_iff.mp (by simp [hs])
+  have frozen : sel.frozen.Subperm xs := select_frozen_subperm ..
   have pooled : sel.pooled.Subperm xs := select_pooled_subperm ..
   have sums x : stock sel.frozen x + stock sel.pooled x + stock sel.keep x +
       d.multiplicity x = hit x cake := by
@@ -87,30 +108,20 @@ public theorem attach_partition {share : Share n α}
   let d₁ := freezeMany m.holder none sel.frozen d
   let d₂ := freezeMany m.holder (some m.owner) sel.pooled d₁
   have first : Frozen a _ _ _ _ d d₁ := freezeMany_spec m.holder none sel.frozen d layout.valid
-    layout.inside (fun s hs ↦ src s (frozen_sub s hs)) (fun x ↦ by
+    layout.inside (fun s hs ↦ src s (frozen.subset hs)) (fun x ↦ by
       have := sums x; have := max x; omega)
-  have b₁ x : d₁.multiplicity x = stock sel.frozen x + d.multiplicity x := by
-    simpa [total, reserved] using first.balance x
   have second : Frozen a _ _ _ _ d₁ d₂ := freezeMany_spec m.holder (some m.owner) sel.pooled d₁
     first.valid first.inside (fun s hs ↦ src s (pooled.subset hs))
-    (fun x ↦ by have := sums x; have := b₁ x; have := max x; omega)
-  have avail s (hs : s ∈ sel.pooled) := same s (pooled.subset hs) ▸ pending
-  obtain ⟨valid, parts⟩ := pool_partition m ready.partition (pooled.trans chosen) avail
-  have divide := correct.divide_pool (tape := tape) distinct legal valid
+    (fun x ↦ by have := sums x; have := first.balance_none x; have := max x; omega)
   have paid x : Allocation.multiplicity extra x = total sel.pooled
-      (fun s ↦ reserved s m.holder (some m.owner) x) := by
-    have cover := partitions_iff_multiplicity.mp divide.partitions x
-    have pieces := piece_partition_count parts x
-    simp only [List.map_map, Function.comp_def] at pieces
-    calc
-      _ = hit x (carrier (stripPool m sel.pooled).components) := by simpa using cover
-      _ = _ := pieces.symm.trans (congrArg List.sum (List.map_congr_left (fun s hs ↦
-        (reserved_pending m (same s (pooled.subset hs) ▸ legal.focus_rank) (avail s hs) x).symm)))
+      (fun s ↦ reserved s m.holder (some m.owner) x) :=
+    pool_multiplicity (tape := tape) correct distinct legal pending ready
+      (pooled.trans chosen) (fun s hs ↦ same s (pooled.subset hs)) x
   have accounted x : stock sel.keep x + (Allocation.multiplicity d₂.allocation x +
       Allocation.multiplicity extra x) + pieceHit x d₂.rest = hit x cake := by
     have old := second.balance x
     change Allocation.multiplicity d₂.allocation x + pieceHit x d₂.rest + _ = _ at old
-    have := sums x; have := b₁ x; have := paid x; omega
+    have := sums x; have := first.balance_none x; have := paid x; omega
   have actual : out = (sel.keep, ⟨Allocation.union d₂.allocation extra, d₂.rest⟩) := by
     simp [out, attach, sel, d₁, d₂, freezeMany, extra]
   rw [actual]
@@ -128,7 +139,7 @@ public theorem attach_partition {share : Share n α}
     have := max x
     simp only [Selection.allocations, List.map_cons, List.map_append, List.sum_cons,
       List.sum_append, List.map_map, Function.comp_def, List.map_nil, List.sum_nil, Nat.add_zero,
-      total] at *
+      total] at h ⊢
     omega
 
 end EnvyFreeCake.GoLeft

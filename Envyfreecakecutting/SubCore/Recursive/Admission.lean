@@ -62,15 +62,12 @@ private theorem next_outsider (sub : out ⊆ g.players) (many : 2 ≤ out.length
   have existsFree : ∃ m, g.cs.find? (fun e ↦ !reserved r.awards e) = some m := by
     apply Option.ne_none_iff_exists'.mp
     intro empty
-    have incl : (g.cs.map Entry.label).toFinset ⊆ (r.awards.map fun p ↦ p.2.label).toFinset := by
+    have cl := nd.length_le_of_subset (l₂ := r.awards.map fun p ↦ p.2.label) (by
       intro l hl
-      obtain ⟨m,hm,rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hl)
-      apply List.mem_toFinset.mpr ∘ reserved_iff.mp
-      simpa using List.find?_eq_none.mp empty m hm
-    have cl := Finset.card_le_card incl
-    simp only [List.toFinset_card_of_nodup nd,List.toFinset_card_of_nodup child.awards.distinct,
-      List.length_map] at cl
-    simp only [List.length_append] at pm
+      obtain ⟨m,hm,rfl⟩ := List.mem_map.mp hl
+      apply reserved_iff.mp
+      simpa using List.find?_eq_none.mp empty m hm)
+    simp only [List.length_map, List.length_append] at cl pm
     omega
   obtain ⟨m,hfind⟩ := existsFree
   have hm := List.mem_of_find?_eq_some hfind
@@ -87,7 +84,7 @@ private theorem next_outsider (sub : out ⊆ g.players) (many : 2 ≤ out.length
         ((ready.valid.valued.depth_margin (ready.oldSaved _ hq) ha).trans
           (ready.valid.valued.depth_margin (ready.oldSaved _ hp) ha).symm)
             (ready.oldOwn p hp q hq ne))
-    ready.trimmed ready.markSource (fun e he ↦ (ready.restricted out _ he).2.label) hm
+    ready.trimmed (fun e he ↦ (ready.restricted out _ he).2.label) hm
     (by simpa using List.find?_some hfind)
   exact ⟨m,p,hfind,hp⟩
 
@@ -110,61 +107,57 @@ private theorem margin_relax (ready : g.Ready a observers pieces) {more fewer : 
 
 include ready h child
 
-private theorem promote (sub : out ⊆ g.players) (many : 2 ≤ out.length)
-    {m : Entry ι} {i : α} {e : Entry ι}
-    (free : g.cs.find? (fun e ↦ !reserved r.awards e) = some m)
-    (trim : rightmost (outsiderMarks g.marks out) m = some (i, e)) :
+private theorem promoted_domain {i : α} (e : Entry ι) (ho : i ∈ out) (hi : i ∈ g.players) :
+    ((r.awards ++ [(i, e)]).map Prod.fst).Perm (g.ws (out.erase i)) := by
+  have nd := ready.agents.filter fun j ↦ decide (j ∉ out)
+  have oldNot : i ∉ g.ws out := by simp [RoundData.ws,winners,ho]
+  simp only [List.map_append,List.map_singleton]
+  apply (child.awards.participants.append_right [i]).trans
+  apply (List.perm_ext_iff_of_nodup (List.nodup_append.mpr ⟨nd,by simp,?_⟩)
+    (ready.agents.filter _)).mpr
+  · intro j
+    by_cases eq : j = i
+    · subst j
+      simp [h.outsiders.erase_eq_filter,hi]
+    · simp [h.outsiders.erase_eq_filter,eq]
+  · simpa using fun j (hj : j ∈ g.ws out) (eq : j = i) ↦ oldNot (eq ▸ hj)
+
+omit h in
+private theorem promoted_within {i : α} {e : Entry ι} (eMem : e ∈ g.ms out)
+    (p : α × Entry ι) (hp : p ∈ r.awards ++ [(i, e)]) :
+    ∃ d ∈ g.ms (out.erase i), p.2.Within d := by
+  have relaxed (c) (hc : c ∈ g.cs) := margin_relax ready (fun _ hx ↦
+      List.mem_of_mem_erase hx : out.erase i ⊆ out) hc
+  have oldWithin : ∃ d ∈ g.ms out, p.2.Within d := by
+    simp only [List.mem_append, List.mem_singleton] at hp
+    rcases hp with hh | rfl
+    · exact child.preferences.within _ hh
+    · exact ⟨e,eMem,.refl _⟩
+  obtain ⟨d,hd,within⟩ := oldWithin
+  obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hd
+  exact ⟨_,List.mem_map_of_mem hc,within.trans (relaxed c hc)⟩
+
+private theorem promote_award (many : 2 ≤ out.length) {i : α} {e : Entry ι}
+    (ho : i ∈ out) (hi : i ∈ g.players) (mark : (i, e) ∈ g.marks)
+    (eMem : e ∈ g.ms out) (unowned : ∀ q ∈ r.awards, q.2.label ≠ e.label)
+    (eExact : r.history.value e i = atDepth r.history.depth (g.goal i)) :
     let awards := r.awards ++ [(i,e)]
     Growing g a observers pieces (out.erase i) awards
       (copyBenchmarks r.history awards b) r.history := by
-  let awards := r.awards ++ [(i,e)]
-  have hm := List.mem_of_find?_eq_some free
-  have unused : reserved r.awards m = false := by simpa using List.find?_some free
-  obtain ⟨hin,hl,_⟩ := rightmost_spec trim
-  obtain ⟨mark,ho⟩ := List.mem_filter.mp hin
-  have ho : i ∈ out := of_decide_eq_true ho
-  have hi := sub ho
-  have newSize := List.length_erase_of_mem ho
-  have nd := ready.agents.filter fun j ↦ decide (j ∉ out)
-  have oldNd := child.awards.participants.nodup_iff.mpr nd
-  have oldNot : i ∉ g.ws out := by simp [RoundData.ws,winners,ho]
-  have dom : (awards.map Prod.fst).Perm (g.ws (out.erase i)) := by
-    simp only [awards,List.map_append,List.map_singleton]
-    apply (child.awards.participants.append_right [i]).trans
-    apply (List.perm_ext_iff_of_nodup (List.nodup_append.mpr ⟨nd,by simp,?_⟩)
-      (ready.agents.filter _)).mpr
-    · intro j
-      by_cases eq : j = i
-      · subst j
-        simp [h.outsiders.erase_eq_filter,hi]
-      · simp [h.outsiders.erase_eq_filter,eq]
-    · simpa using fun j (hj : j ∈ g.ws out) (eq : j = i) ↦ oldNot (eq ▸ hj)
+  intro awards
+  have dom : (awards.map Prod.fst).Perm _ := promoted_domain ready h child e ho hi
   have newNd := dom.nodup_iff.mpr (ready.agents.filter _)
   have frame := Growing.childFrame ready h child
-  have relaxed (c) (hc : c ∈ g.cs) := margin_relax ready (fun _ hx ↦
-      List.mem_of_mem_erase hx : out.erase i ⊆ out) hc
-  have eqMargin : outsiderMargin g.marks out m = e := by simp [outsiderMargin,trim]
-  have eMem : e ∈ g.ms out := eqMargin ▸ List.mem_map_of_mem hm
   have saved := frame.margin (ready.markSaved _ mark)
-  have eExact : r.history.value e i = atDepth r.history.depth (g.goal i) := by
-    rw [frame.fixed (ready.markSaved _ mark) i (fun hh ↦ oldNot hh.1)
-      (ready.valid.valued.depth_margin (ready.markSaved _ mark) (ready.observed _ hi)),
-        ready.markExact (i,e) mark,
-      atDepth_atDepth (ready.goalFits _ hi) frame.depth]
-  have unowned q (hq : q ∈ r.awards) : q.2.label ≠ e.label := fun he ↦ Bool.false_ne_true
-    (unused.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,he.trans hl⟩)))
   have ndLabels : (awards.map fun p ↦ p.2.label).Nodup := by
-    simp only [awards,List.map_append,List.map_singleton,List.nodup_append,
-      List.nodup_singleton,true_and]
-    refine ⟨child.awards.distinct,?_⟩
-    intro l hl k hk
-    obtain rfl := List.mem_singleton.mp hk
-    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hl
-    exact unowned p hp
+    simp only [awards, List.map_append, List.map_singleton, List.nodup_append]
+    refine ⟨child.awards.distinct, by simp, ?_⟩
+    simp only [List.mem_singleton, forall_eq]
+    exact List.forall_mem_map.mpr unowned
   have get p (hp : p ∈ awards) : copyBenchmarks r.history awards b p.1 =
       r.history.value p.2 p.1 := by
-    cases p with
-    | mk j d => simp [copyBenchmarks, lookup_of_mem newNd hp]
+    rcases p with ⟨j,d⟩
+    simp [copyBenchmarks, lookup_of_mem newNd hp]
   have cases' p (hp : p ∈ awards) : p ∈ r.awards ∨ p = (i,e) := by simpa [awards] using hp
   have saves p (hp : p ∈ awards) : r.history.IsMargin p.2 := by
     rcases cases' p hp with hh | rfl
@@ -177,22 +170,12 @@ private theorem promote (sub : out ⊆ g.players) (many : 2 ≤ out.length)
     rw [get p hp,← child.valid.valued.depth_margin (saves _ hp) (observes _ hp),atDepth_length]
   refine ⟨child.valid,frame.mono ?_,h.outsiders.erase _,?_,fun j hj ↦
     h.unled j (List.mem_of_mem_erase hj),
-    dom,ndLabels,saves,?_,fun p hp ↦ (targetEq p hp).symm,?_,?_,?_⟩
+    dom,ndLabels,saves,promoted_within ready child eMem,fun p hp ↦ (targetEq p hp).symm,?_,?_,?_⟩
   · rintro j l ⟨hw,hc⟩
     refine ⟨List.mem_filter.mpr ⟨List.mem_of_mem_filter hw,?_⟩,hc⟩
     exact decide_eq_true fun he ↦
       (of_decide_eq_true (List.mem_filter.mp hw).2) (List.mem_of_mem_erase he)
-  · intro empty
-    rw [empty,List.length_nil] at newSize
-    omega
-  · intro p hp
-    have oldWithin : ∃ d ∈ g.ms out, p.2.Within d := by
-      rcases cases' p hp with hh | rfl
-      · exact child.preferences.within _ hh
-      · exact ⟨e,eMem,.refl _⟩
-    obtain ⟨d,hd,within⟩ := oldWithin
-    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hd
-    exact ⟨_,List.mem_map_of_mem hc,within.trans (relaxed c hc)⟩
+  · exact List.ne_nil_of_length_pos (by rw [List.length_erase_of_mem ho]; omega)
   · intro p hp q hq
     rcases cases' p hp with hp | rfl <;> rcases cases' q hq with hq | rfl
     · exact child.preferences.envyFree _ hp _ hq
@@ -208,5 +191,31 @@ private theorem promote (sub : out ⊆ g.players) (many : 2 ≤ out.length)
     rcases cases' p hp with hp | rfl
     · exact Growing.child_meets_goal ready h child hp
     · exact eExact.ge
+
+private theorem promote (sub : out ⊆ g.players) (many : 2 ≤ out.length)
+    {m : Entry ι} {i : α} {e : Entry ι}
+    (free : g.cs.find? (fun e ↦ !reserved r.awards e) = some m)
+    (trim : rightmost (outsiderMarks g.marks out) m = some (i, e)) :
+    let awards := r.awards ++ [(i,e)]
+    Growing g a observers pieces (out.erase i) awards
+      (copyBenchmarks r.history awards b) r.history := by
+  have hm := List.mem_of_find?_eq_some free
+  have unused : reserved r.awards m = false := by simpa using List.find?_some free
+  obtain ⟨hin,hl,_⟩ := rightmost_spec trim
+  obtain ⟨mark,ho⟩ := List.mem_filter.mp hin
+  have ho : i ∈ out := of_decide_eq_true ho
+  have hi := sub ho
+  have oldNot : i ∉ g.ws out := by simp [RoundData.ws,winners,ho]
+  have frame := Growing.childFrame ready h child
+  have eqMargin : outsiderMargin g.marks out m = e := by simp [outsiderMargin,trim]
+  have eMem : e ∈ g.ms out := eqMargin ▸ List.mem_map_of_mem hm
+  have eExact : r.history.value e i = atDepth r.history.depth (g.goal i) := by
+    rw [frame.fixed (ready.markSaved _ mark) i (fun hh ↦ oldNot hh.1)
+      (ready.valid.valued.depth_margin (ready.markSaved _ mark) (ready.observed _ hi)),
+        ready.markExact (i,e) mark,
+      atDepth_atDepth (ready.goalFits _ hi) frame.depth]
+  have unowned q (hq : q ∈ r.awards) : q.2.label ≠ e.label := fun he ↦ Bool.false_ne_true
+    (unused.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,he.trans hl⟩)))
+  exact promote_award ready h child many ho hi mark eMem unowned eExact
 
 end EnvyFreeCake.SubCore.Recursive

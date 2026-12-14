@@ -77,6 +77,51 @@ private structure MarksFor (b : α → SymbolicValue) (tasks : List (α × Entry
   covers : ∀ p ∈ tasks, t.value p.2 p.1 < atDepth t.depth (b p.1) ∨
     ∃ e, (p.1,e) ∈ marks ∧ e.label = p.2.label
 
+private theorem MarksFor.cons {s u t : History α ι} {b : α → SymbolicValue}
+    {agent : α} {m e : Entry ι} {tail ms : List (α × Entry ι)}
+    (valid : s.Valid a observers pieces) (ha : agent ∈ observers) (hm : Eligible s b (agent, m))
+    (huniq : (agent, m.label) ∉ tail.map taskKey)
+    (he : Value[a, tape, s.mark agent observers m (atDepth s.depth (b agent))] = some (u, e))
+    (hu : u.Valid a observers pieces) (hs : MarksFor b tail u t ms) :
+    MarksFor b ((agent, m) :: tail) s t ((agent, e) :: ms) := by
+  obtain ⟨hlabel,hdepth,hval⟩ := mark_spec a observers he
+  have step := History.Refines.mark valid.keys he
+  have saved := (isMargin_mark a agent observers he).1
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · apply History.Refines.trans _ (hs.frame.mono fun _ _ h ↦ List.mem_cons_of_mem _ h)
+    exact step.mono (fun _ _ h ↦ List.mem_cons.mpr (.inl (Prod.ext h.1 h.2)))
+  · refine List.nodup_cons.mpr ⟨?_, hs.distinct⟩
+    rintro h
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp h
+    exact hs.fresh p hp saved
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact valid.keys.mark_fresh he
+    · exact fun h ↦ hs.fresh p hp (step.margin h)
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact hs.frame.margin saved
+    · exact hs.saved p hp
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ⟨m, by simp, hlabel, (valid.keys.mark a agent observers he).2⟩
+    · obtain ⟨l,hl,hl',hr⟩ := hs.source p hp
+      exact ⟨l, List.mem_cons_of_mem _ hl, hl', hr⟩
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · change t.value e agent = _
+      have no : (agent,e.label) ∉ tail.map taskKey := hlabel ▸ huniq
+      rw [hs.frame.fixed saved _ no (hu.valued.depth_margin saved ha), hval,
+        ← atDepth_succ hm.fits, ← hdepth, atDepth_atDepth
+          (hm.fits.trans step.depth) hs.frame.depth]
+    · exact hs.exactTarget p hp
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact Or.inr ⟨e, List.mem_cons_self, hlabel⟩
+    · rcases hs.covers p hp with h | ⟨d,hd,hl⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨d,List.mem_cons_of_mem _ hd,hl⟩
+
 private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
     {s : History α ι} (valid : s.Valid a observers pieces) (b : α → SymbolicValue)
     (tasks : List (α × Entry ι)) (hd : (tasks.map taskKey).Nodup)
@@ -111,48 +156,12 @@ private theorem markStage_spec [∀ i, NullSingletonClass ((a.valFuns i).val : M
     · rename_i hle
       obtain ⟨u,e,he⟩ := valid.keys.mark_exists (tape := tape) a agent observers m _ hm.margin
         (of_decide_eq_true hle) hm.positive
-      obtain ⟨hlabel,hdepth,hval⟩ := mark_spec a observers he
       have hu := valid.mark ha (length_atDepth hm.fits) hm.positive he
-      have step := History.Refines.mark valid.keys he
-      have saved := (isMargin_mark a agent observers he).1
       obtain ⟨t,ms,hh,hv,hs⟩ := ih (tape := Replay.remaining he) hu htail (by
         intro p hp
         obtain ⟨hi,hp⟩ := ok p (List.mem_cons_of_mem _ hp)
         exact ⟨hi, hp.mark valid.keys he⟩)
-      refine ⟨t, (agent,e)::ms, by simp only [Replay.eval_bind, he, hh,
-        Replay.eval_pure], hv, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · apply History.Refines.trans _ (small hs.frame)
-        exact step.mono (fun _ _ h ↦ List.mem_cons.mpr (.inl (Prod.ext h.1 h.2)))
-      · refine List.nodup_cons.mpr ⟨?_, hs.distinct⟩
-        rintro h
-        obtain ⟨p,hp,rfl⟩ := List.mem_map.mp h
-        exact hs.fresh p hp saved
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact valid.keys.mark_fresh he
-        · exact fun h ↦ hs.fresh p hp (step.margin h)
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact hs.frame.margin saved
-        · exact hs.saved p hp
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact ⟨m, by simp, hlabel, (valid.keys.mark a agent observers he).2⟩
-        · obtain ⟨l,hl,hl',hr⟩ := hs.source p hp
-          exact ⟨l, List.mem_cons_of_mem _ hl, hl', hr⟩
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · change t.value e agent = _
-          have no : (agent,e.label) ∉ tail.map taskKey := hlabel ▸ huniq
-          rw [hs.frame.fixed saved _ no (hu.valued.depth_margin saved ha), hval,
-            ← atDepth_succ hm.fits, ← hdepth, atDepth_atDepth
-              (hm.fits.trans step.depth) hs.frame.depth]
-        · exact hs.exactTarget p hp
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact Or.inr ⟨e, List.mem_cons_self, hlabel⟩
-        · rcases hs.covers p hp with h | ⟨d,hd,hl⟩
-          · exact Or.inl h
-          · exact Or.inr ⟨d,List.mem_cons_of_mem _ hd,hl⟩
+      exact ⟨t, (agent, e) :: ms, by simp only [Replay.eval_bind, he, hh, Replay.eval_pure],
+        hv, hs.cons valid ha hm huniq he hu⟩
 
 end EnvyFreeCake.SubCore.Recursive

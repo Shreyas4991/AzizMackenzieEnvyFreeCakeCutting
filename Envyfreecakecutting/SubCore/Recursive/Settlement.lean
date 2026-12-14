@@ -89,22 +89,35 @@ public theorem ValidAwards.all_labels {players : List α} {ms : List (Entry ι)}
     {awards : List (α × Entry ι)}
     (aw : ValidAwards players ms awards) (size : players.length = ms.length) :
     ∀ m ∈ ms, m.label ∈ awards.map fun p ↦ p.2.label := by
-  classical
-  let used := (awards.map fun p ↦ p.2.label).toFinset
-  let available := (ms.map Entry.label).toFinset
-  have sub : used ⊆ available := by
-    intro l hl
-    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hl)
-    exact List.mem_toFinset.mpr (aw.labels _ hp)
-  have len : awards.length = players.length := by simpa using aw.participants.length_eq
-  have eq : used = available := Finset.eq_of_subset_of_card_le sub (by
-    simp only [used,List.toFinset_card_of_nodup aw.distinct,List.length_map,len,size]
-    simpa [available] using List.toFinset_card_le (ms.map Entry.label))
   intro m hm
-  apply List.mem_toFinset.mp
-  change m.label ∈ used
-  rw [eq]
-  exact List.mem_toFinset.mpr (List.mem_map_of_mem hm)
+  by_contra absent
+  have nd := List.nodup_cons.mpr ⟨absent, aw.distinct⟩
+  have le := nd.length_le_of_subset (l₂ := ms.map Entry.label) (by
+    intro l hl
+    rcases List.mem_cons.mp hl with rfl | hl
+    · exact List.mem_map_of_mem hm
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hl
+    exact aw.labels _ hp)
+  have len := aw.participants.length_eq
+  simp only [List.length_cons, List.length_map] at le len
+  omega
+
+private theorem unallocated_free (ready : g.Ready a observers pieces) {i : α}
+    (hi : i ∈ g.players) (aw : ValidAwards (g.ws [i]) (g.ms [i]) r.awards)
+    (m : Entry ι) (empty : ∀ q ∈ r.awards, q.2.label ≠ m.label)
+    (hm : m ∈ g.available) : m ∈ g.fs := by
+  have equal : (g.ws [i]).length = (g.ms [i]).length := by
+    have len := (filter_append_singleton ready.agents hi).length_eq.trans ready.count.symm
+    simpa [RoundData.ms, margins, RoundData.ws, winners] using len
+  apply List.mem_filter.mpr
+  refine ⟨hm,?_⟩
+  by_contra! hres
+  have hc : m ∈ g.cs := List.mem_filter.mpr ⟨hm,by simpa using hres⟩
+  have hall := aw.all_labels equal _ (List.mem_map_of_mem (f :=
+      outsiderMargin g.marks [i]) hc)
+  rw [(ready.restricted [i] m hc).2.label] at hall
+  obtain ⟨p,hp,he⟩ := List.mem_map.mp hall
+  exact empty p hp he
 
 private theorem settle (ready : g.Ready a observers pieces) {i : α}
     (h : Growing g a observers pieces [i] matched b s) (hi : i ∈ g.players)
@@ -115,27 +128,9 @@ private theorem settle (ready : g.Ready a observers pieces) {i : α}
   let frame := Growing.childFrame ready h child
   obtain ⟨f,hf,choice,hvalue⟩ := Growing.child_choice ready h child (by simp : i ∈ [i]) hi
   have domain := filter_append_singleton ready.agents hi
-  have equal : (g.ws [i]).length = (g.ms [i]).length := by
-    have d := domain.length_eq
-    change (g.ws [i] ++ [i]).length = g.players.length at d
-    simp only [List.length_append,List.length_singleton] at d
-    change _ = (g.cs.map _).length
-    rw [List.length_map]
-    have := ready.count
-    omega
   have memLabel p (hp : p ∈ r.awards) : p.2.label ∈ g.cs.map Entry.label :=
     Ready.margin_labels ready [i] ▸ child.awards.labels _ hp
-  have nonreserved m (empty : ∀ q ∈ r.awards, q.2.label ≠ m.label)
-      (hm : m ∈ g.available) : m ∈ g.fs := by
-    apply List.mem_filter.mpr
-    refine ⟨hm,?_⟩
-    by_contra! hres
-    have hc : m ∈ g.cs := List.mem_filter.mpr ⟨hm,by simpa using hres⟩
-    have hall := child.awards.all_labels equal _ (List.mem_map_of_mem (f :=
-        outsiderMargin g.marks [i]) hc)
-    rw [(ready.restricted [i] m hc).2.label] at hall
-    obtain ⟨p,hp,he⟩ := List.mem_map.mp hall
-    exact empty p hp he
+  have nonreserved := unallocated_free (r := r) ready hi child.awards
   have lower i (hi : i ∈ g.players) :=
     atDepth_le_atDepth_of_le (ready.benchFits i hi) (ready.goalFits i hi) frame.depth
       (ready.benchLe i hi)

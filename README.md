@@ -5,6 +5,8 @@ The mathematical specification follows [version 13 of the paper](https://arxiv.o
 The [authors' Lean development](https://github.com/SimonWMackenzie/aziz-mackenzie-bounded-lean)
 provides theorem statements and boundary cases for comparison.
 
+If you find any mistakes, feel free to create a github issue. I am testing how reliably I can formalize quickly in a lightweight framework. Since the robertson-webb query model is technically uncomputable (both mark and eval work on real numbers), this might be a good case for lightweight formalization. 
+
 Start with [AzizMackenzie.lean](Envyfreecakecutting/AzizMackenzie.lean) for the algorithm,
 both query bounds and its correctness theorem. Import `Envyfreecakecutting.AzizMackenzie` to use them.
 

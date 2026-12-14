@@ -124,6 +124,26 @@ private theorem prepare_spec (h : b.Valid a totals) (free : b.held agent = none)
   rw [parts.1] at result
   exact result
 
+private theorem accepts_eq (h : b.Valid a totals) {rows}
+    {s : Selection b.layout.gaps n}
+    (prep : IsPreparation a agent (cs := b.layout.cells) (totals agent) b.cache s rows)
+    {r : Core.Result n} (offers : Core.IsOffer a agent rows s.piece r) (target : Fin n → ℝ) :
+    accepts agent (fun i p ↦ (p.map (r.history.cache i)).sum) target b.held (share r) =
+      accepts agent (mass a) target b.held (share r) := by
+  have oldOrd := (b.layout.parts h.ordered (fun ho ↦ ⟨(ordered_append_iff.mp ho).1,
+    (ordered_append_iff.mp ho).2.1⟩)).2
+  have own i : ((share r i).map (r.history.cache i)).sum = mass a i (share r i) :=
+    sum_cache_eq_measureReal _ (share_interval prep offers i).1 (cacheCorrect_append.mp
+      ((split_facts offers i).2 i)).2
+  have old i p (hm : b.held i = some p) : (p.map (r.history.cache i)).sum = mass a i p := by
+    have mem := h.accounted.mem.mpr hm
+    have hc := (b.layout.parts (h.cached i) (fun h ↦ cacheCorrect_append.mp h)).2 _ mem
+    exact sum_cache_eq_measureReal _ (oldOrd _ mem) (offers.preserves i _ (prep.preserves i _ hc))
+  funext i
+  cases hm : b.held i with
+  | none => simp [accepts, benchmark, hm, own]
+  | some p => simp [accepts, benchmark, hm, own, old i _ hm]
+
 private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
     (recorded : ∀ i, totals i =
       ((a.valFuns i).val : Measure UnitI).real univ) (pos : ∀ i, 0 < totals i) :
@@ -136,21 +156,8 @@ private theorem step_spec (h : b.Valid a totals) (free : b.held agent = none)
     (fun l j ↦ (prep.value _ (s.piece_mem l)).trans (prep.value _ (s.piece_mem j)).symm)
   let target (i : Fin n) := totals i / (3 * n)
   let take := accepts agent (mass a) target b.held (share r)
-  have oldOrd := (b.layout.parts h.ordered (fun ho ↦ ⟨(ordered_append_iff.mp ho).1,
-    (ordered_append_iff.mp ho).2.1⟩)).2
-  have own i : ((share r i).map (r.history.cache i)).sum = mass a i (share r i) :=
-    sum_cache_eq_measureReal _ (share_interval prep offers i).1 (cacheCorrect_append.mp
-      ((split_facts offers i).2 i)).2
-  have old i p (hm : b.held i = some p) : (p.map (r.history.cache i)).sum = mass a i p := by
-    have mem := h.accounted.mem.mpr hm
-    have hc := (b.layout.parts (h.cached i) (fun h ↦ cacheCorrect_append.mp h)).2 _ mem
-    exact sum_cache_eq_measureReal _ (oldOrd _ mem) (offers.preserves i _ (prep.preserves i _ hc))
-  have test : accepts agent (fun i p ↦
-      (p.map (r.history.cache i)).sum) target b.held (share r) = take := by
-    funext i
-    cases hm : b.held i with
-    | none => simp [take, accepts, benchmark, hm, own]
-    | some p => simp [take, accepts, benchmark, hm, own, old i _ hm]
+  have test : accepts agent (fun i p ↦ (p.map (r.history.cache i)).sum) target b.held (share r) =
+      take := accepts_eq a agent totals h prep offers target
   let next := finish agent totals b s r
   have fields : next.layout =
       Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take)) ∧

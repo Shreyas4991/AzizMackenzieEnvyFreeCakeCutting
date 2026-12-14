@@ -63,6 +63,31 @@ private theorem cuttingValue_add (v : ValFunction UnitI) (mode : Bool) {g : List
   | false => exact cut.measureReal_prefix_add_suffix ho _
   | true => exact cut.physicalLength_prefix_add_suffix
 
+private theorem refreshed_rows {g : List Component} (cut : PrefixCut g)
+    (cache : Fin n → Component → ℝ) (hc : ∀ i, CacheCorrect (a.valFuns i) (cache i) g) :
+    let rows := Value[a, cut.refreshRows (List.finRange n) cache]
+    (∀ i, CacheCorrect (a.valFuns i) (rows i) cut.prefix ∧
+      CacheCorrect (a.valFuns i) (rows i) cut.suffix) ∧
+    ∀ i ds, CacheCorrect (a.valFuns i) (cache i) ds → CacheCorrect (a.valFuns i) (rows i) ds := by
+  intro rows
+  simp only [rows, PrefixCut.eval_refreshRows, List.mem_finRange, ↓reduceIte]
+  exact ⟨fun i ↦ cacheCorrect_append.mp (cut.cacheCorrect_refreshCache a i (cache i) (hc i)),
+    fun i _ h ↦ cut.cacheCorrect_refreshCache_of_cacheCorrect a i (cache i) (hc i) h⟩
+
+omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] in
+private theorem CutValues.skip {mode : Bool} {target : ℝ} {gs k}
+    {s : Selection gs (k + 1)} {rows}
+    (ok : CutValues a agent mode target s rows) {g}
+    (cached : ∀ i, CacheCorrect (a.valFuns i) (rows i) g) :
+    CutValues a agent mode target (.skip g s) rows := by
+  refine ⟨ok.value, ?_⟩
+  · intro i p hp
+    simp only [Selection.pieces, Selection.unused, List.mem_append, List.mem_cons] at hp
+    rcases hp with h | rfl | h
+    · exact ok.cached i _ (List.mem_append_left _ h)
+    · exact cached i
+    · exact ok.cached i _ (List.mem_append_right _ h)
+
 private theorem collect_spec (mode : Bool) (target : ℝ) (ht : 0 < target) (k : ℕ)
     (gs : List (List Component)) (cache : Fin n → Component → ℝ)
     (ordered : ∀ g ∈ gs, Ordered g)
@@ -90,18 +115,13 @@ private theorem collect_spec (mode : Bool) (target : ℝ) (ht : 0 < target) (k :
     by_cases fit : target ≤ cachedMass mode (cache agent) g
     · let cut := Value[a, EqualPieces.nextCut agent mode target g (cache agent)]
       let updated := Value[a, cut.refreshRows (List.finRange n) cache]
-      have row i : updated i = Value[a, cut.refreshCache i (cache i)] := by
-        simp [updated, PrefixCut.eval_refreshRows]
-      have both i := cacheCorrect_append.mp (cut.cacheCorrect_refreshCache a i (cache i) (hc i))
-      have keeps i ds (h : CacheCorrect (a.valFuns i) (cache i) ds) :
-          CacheCorrect (a.valFuns i) (updated i) ds :=
-        row i ▸ cut.cacheCorrect_refreshCache_of_cacheCorrect a i (cache i) (hc i) h
+      obtain ⟨both, keeps⟩ := refreshed_rows a cut cache hc
       have pre : mass cut.prefix = target := cut_value a agent mode target _ ho
           (hc agent) ht.le (eq ▸ fit)
       have sum := cuttingValue_add (a.valFuns agent) mode cut ho
       obtain ⟨s, rows, he, ok, saved⟩ := collect_spec mode target ht k (cut.suffix :: gs) updated
         (List.forall_mem_cons.mpr ⟨cut.ordered_suffix ho, tailOrd⟩)
-        (fun i ↦ List.forall_mem_cons.mpr ⟨row i ▸ (both i).2, fun d hd ↦
+        (fun i ↦ List.forall_mem_cons.mpr ⟨(both i).2, fun d hd ↦
           keeps i d (tailCache i d hd)⟩)
         (by simp only [List.length_cons, Nat.cast_add, Nat.cast_one, List.map_cons, List.sum_cons]
             dsimp only [mass] at pre
@@ -113,19 +133,13 @@ private theorem collect_spec (mode : Bool) (target : ℝ) (ht : 0 < target) (k :
         simp [he, cut]
       · intro i p hp
         obtain rfl | hm := List.mem_cons.mp hp
-        · exact saved i _ (row i ▸ (both i).1)
+        · exact saved i _ ((both i).1)
         · exact ok.cached i p hm
     · obtain ⟨s, rows, he, ok, saved⟩ :=
         collect_spec mode target ht (k + 1) gs cache tailOrd tailCache
         (by rw [eq] at fit; push_cast; linarith)
-      refine ⟨.skip g s, rows, ?_, ⟨ok.value, ?_⟩, saved⟩
-      · simp [collect, fit, he]
-      · intro i p hp
-        simp only [Selection.pieces, Selection.unused, List.mem_append, List.mem_cons] at hp
-        rcases hp with h | rfl | h
-        · exact ok.cached i _ (List.mem_append_left _ h)
-        · exact saved i _ (hc i)
-        · exact ok.cached i _ (List.mem_append_right _ h)
+      exact ⟨.skip g s, rows, by simp [collect, fit, he],
+        ok.skip a agent (fun i ↦ saved i _ (hc i)), saved⟩
 termination_by (k, gs.length)
 
 private theorem nonempty_of_cuttingValue_pos (v : ValFunction UnitI) (mode : Bool)

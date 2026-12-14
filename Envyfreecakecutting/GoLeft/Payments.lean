@@ -31,6 +31,15 @@ public theorem select_perm (order : Fin n → List (Fin n)) (m : Move n)
   rw [List.append_assoc]
   exact ((discard_perm ..).append_left _).trans (discard_perm ..)
 
+public theorem select_frozen_subperm (order : Fin n → List (Fin n)) (m : Move n)
+    (xs : List (Snapshot n)) : (select order m xs).frozen.Subperm xs :=
+  ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).subperm.trans
+    (select_perm order m xs).subperm
+
+public theorem select_keep_subperm (order : Fin n → List (Fin n)) (m : Move n)
+    (xs : List (Snapshot n)) : (select order m xs).keep.Subperm xs :=
+  (List.sublist_append_right _ _).subperm.trans (select_perm order m xs).subperm
+
 public theorem select_pooled_subperm (order : Fin n → List (Fin n)) (m : Move n)
     (xs : List (Snapshot n)) : (select order m xs).pooled.Subperm xs :=
   ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _)).subperm.trans

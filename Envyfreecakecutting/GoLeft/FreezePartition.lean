@@ -74,6 +74,12 @@ private structure Frozen (a : AllocInstance (Fin n) UnitI) (ref : Set UnitI)
     μ.real (out.allocation.alloc i) = μ.real (d.allocation.alloc i) +
       (xs.map fun s ↦ μ.real ((s.freeze h).alloc i)).sum
 
+/-- If no strip is set aside, freezing transfers every point to the division. -/
+private theorem Frozen.balance_none {ref : Set UnitI} {xs : List (Snapshot n)}
+    {h : Equiv.Perm (Fin n)} {d out : Division n} (frozen : Frozen a ref xs h none d out)
+    (x : UnitI) : out.multiplicity x = stock xs x + d.multiplicity x := by
+  simpa [total, reserved] using frozen.balance x
+
 private theorem freezeMany_spec (h : Equiv.Perm (Fin n)) (pool : Option (Fin n))
     (xs : List (Snapshot n)) (d : Division n) (hr : d.rest.Valid a) {ref : Set UnitI}
     (inside : carrier d.rest.components ⊆ ref)

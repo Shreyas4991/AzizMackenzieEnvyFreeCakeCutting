@@ -69,6 +69,14 @@ private theorem reserve_sum_le (s : Snapshot n) (i j : Fin n) (holder : Equiv.Pe
   rw [split]
   linarith
 
+/-- The required advantage covers any loss when this snapshot is frozen. -/
+public theorem gain_add_required_nonneg (s : Snapshot n) (i j : Fin n)
+    {holder : Equiv.Perm (Fin n)} {offered : Fin n → ℕ}
+    (received : ∀ k, rank s.order k (holder k) ≤ offered k) :
+    0 ≤ s.gain i j holder + s.required i j offered :=
+  (Finset.sum_nonneg fun k _ ↦ reserve_nonneg s i j k (offered k)).trans
+    (reserve_sum_le s i j holder offered received)
+
 /-- Once a snapshot is frozen, its saved requirement covers any disadvantage in that
 snapshot and releases the reserve for any chosen family. -/
 public theorem reserve_le_gain_add_required (s : Snapshot n) (i j k : Fin n)

@@ -54,6 +54,42 @@ public structure SeparatedDivision (a : AllocInstance (Fin n) UnitI) (f : ℝ) (
 
 variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
+private theorem Secured.after_freeze {order : Fin n → List (Fin n)} {st : Families n} {m : Move n}
+    (legal : LegalMove order st m)
+    (bounds : ∀ k, st.offered k ≤ (order k).length) {xs rounds : List (Snapshot n)}
+    (size : xs.length = st.workingSize) (same : ∀ s ∈ xs, s.order = order)
+    {start rest : Piece n} {f : ℝ} (ready : Ready a f start rest rounds)
+    (chosen : xs.Subperm rounds)
+    {d out : Division n} (safe : Secured a xs st.offered d)
+    (frozen : Frozen a (carrier start.components) xs m.holder none d out)
+    (i j : Fin n) (v : ℝ)
+    (hv : ∀ s ∈ xs, v ≤ s.gain i j m.holder + s.required i j st.offered) (nonneg : 0 ≤ v) :
+    let μ : Measure UnitI := (a.valFuns i).val
+    v ≤ μ.real (out.allocation.alloc i) - μ.real (out.allocation.alloc j) := by
+  intro μ
+  have pos : 0 < xs.length := size ▸ st.workingSize_pos
+  obtain ⟨s, hs⟩ := List.length_pos_iff_exists_mem.mp pos
+  have eq t (ht : t ∈ xs) := ((ready.extracted t (chosen.subset ht)).measured).gain_eq m.holder
+    (same t ht ▸ legal.holder_mem bounds) i j
+  let credit t := μ.real ((Snapshot.freeze t m.holder).alloc i) -
+    μ.real ((t.freeze m.holder).alloc j) + t.required i j st.offered
+  have le t (ht : t ∈ xs) : v ≤ credit t := by
+    change v ≤ (_ - _) + _
+    rw [eq t ht]
+    exact hv t ht
+  have cover := (le s hs).trans (List.single_le_sum (l := xs.map credit)
+    (by intro z hz; obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hz; exact nonneg.trans (le t ht))
+    (credit s) (List.mem_map_of_mem hs))
+  have sum : (xs.map credit).sum =
+      (xs.map fun t ↦ μ.real ((t.freeze m.holder).alloc i)).sum -
+      (xs.map fun t ↦ μ.real ((t.freeze m.holder).alloc j)).sum +
+      (xs.map fun t ↦ t.required i j st.offered).sum := by
+    simp [credit, sub_eq_add_neg, List.sum_map_add, List.sum_neg, List.map_map,
+      Function.comp_def]
+  rw [sum] at cover
+  rw [frozen.value, frozen.value]
+  linarith [safe i j]
+
 private theorem finish_spec {order : Fin n → List (Fin n)} {st : Families n} {m : Move n}
     (legal : LegalMove order st m) (done : (order m.owner).length = m.offered)
     (bounds : ∀ k, st.offered k ≤ (order k).length) {xs rounds : List (Snapshot n)}
@@ -68,46 +104,12 @@ private theorem finish_spec {order : Fin n → List (Fin n)} {st : Families n} {
   have frozen : Frozen a _ _ _ _ d out := freezeMany_spec m.holder none xs d layout.valid
     layout.inside (fun s hs ↦ ready_strips ready (chosen.subset hs))
     (fun x ↦ (layout.count x).le.trans (hit_le_one ..))
-  have part : Partitions out.allocation (carrier out.rest.components) cake := by
-    apply partitions_iff_multiplicity.mpr
-    intro x
-    exact (by simpa [total, reserved] using frozen.balance x :
-      out.multiplicity x = stock xs x + d.multiplicity x).trans (layout.count x)
-  have pay (i j : Fin n) (v : ℝ) (hv : ∀ s ∈ xs, v ≤ s.gain i j m.holder +
-      s.required i j st.offered) (nonneg : 0 ≤ v) :
-      let μ : Measure UnitI := (a.valFuns i).val
-      v ≤ μ.real (out.allocation.alloc i) - μ.real (out.allocation.alloc j) := by
-    let μ : Measure UnitI := (a.valFuns i).val
-    have pos : 0 < xs.length := size ▸ st.workingSize_pos
-    obtain ⟨s, hs⟩ := List.length_pos_iff_exists_mem.mp pos
-    have eq t (ht : t ∈ xs) := ((ready.extracted t (chosen.subset ht)).measured).gain_eq m.holder
-      (same t ht ▸ legal.holder_mem bounds) i j
-    let credit t := μ.real ((Snapshot.freeze t m.holder).alloc i) -
-      μ.real ((t.freeze m.holder).alloc j) + t.required i j st.offered
-    have le t (ht : t ∈ xs) : v ≤ credit t := by
-      change v ≤ (_ - _) + _
-      rw [eq t ht]
-      exact hv t ht
-    have cover := (le s hs).trans (List.single_le_sum (l := xs.map credit)
-      (by intro z hz; obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hz; exact nonneg.trans (le t ht))
-      (credit s) (List.mem_map_of_mem hs))
-    have sum : (xs.map credit).sum =
-        (xs.map fun t ↦ μ.real ((t.freeze m.holder).alloc i)).sum -
-        (xs.map fun t ↦ μ.real ((t.freeze m.holder).alloc j)).sum +
-        (xs.map fun t ↦ t.required i j st.offered).sum := by
-      simp [credit, sub_eq_add_neg, List.sum_map_add, List.sum_neg, List.map_map,
-        Function.comp_def]
-    rw [sum] at cover
-    change v ≤ μ.real (out.allocation.alloc i) - μ.real (out.allocation.alloc j)
-    rw [frozen.value, frozen.value]
-    linarith [safe i j]
+  have part : Partitions out.allocation (carrier out.rest.components) cake :=
+    partitions_iff_multiplicity.mpr fun x ↦ (frozen.balance_none x).trans (layout.count x)
+  have pay := Secured.after_freeze legal bounds size same ready chosen safe frozen
   refine ⟨frozen.valid, frozen.inside, ⟨part, ef_iff_measureReal.mpr (fun i j ↦
     sub_nonneg.mp (pay i j 0 (fun s hs ↦ ?_) le_rfl))⟩, fun i hi j hj ↦ ?_⟩
-  · have rank := same s hs ▸ legal.holder_rank
-    have h := reserve_le_gain_add_required s i j m.owner m.holder st.offered rank
-    split at h
-    · exact (le_max_right ..).trans h
-    · exact h
+  · exact gain_add_required_nonneg s i j (same s hs ▸ legal.holder_rank)
   · apply pay i j _ _ (mul_nonneg (sq_nonneg f) (ready.start_valid.value_nonneg i))
     intro s hs
     have eq := same s hs
@@ -137,8 +139,7 @@ private theorem execute_spec {share : Share n α}
     let sel := select order m xs
     let out := Value[source, tape, attach share order m xs d]
     have keep : out.1 = sel.keep := by simp [out, attach, sel]
-    have subset : sel.keep.Subperm xs := (List.sublist_append_right _ _).subperm.trans
-      (select_perm order m xs).subperm
+    have subset : sel.keep.Subperm xs := select_keep_subperm ..
     obtain ⟨layout', dis⟩ :=
       attach_partition (tape := tape) correct distinct legal pending ready chosen same layout
     have safe' : Secured a out.1 (Function.update st.offered m.owner (m.offered + 1)) out.2 :=

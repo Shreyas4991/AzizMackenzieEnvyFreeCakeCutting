@@ -58,6 +58,49 @@ variable [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)]
 
 local notation "β" => residueFraction n block
 
+private theorem separated_of_no_gap
+    (found : (comparisons rounds).find? (inGap β p) = none)
+    (w : Award n) (hw : w ∈ awardsOf rounds) (i : Fin n) :
+    BonusSeparated β (p.value i) (w.round.bonus i w.owner) := by
+  have h := List.find?_eq_none.mp found (w, i) (mem_comparisons.mpr hw)
+  change ¬ decide (_ ∧ _) = true at h
+  simp only [decide_eq_true_eq] at h
+  exact (le_or_gt _ _).imp_right fun above ↦ le_of_not_gt fun below ↦ h ⟨above, below⟩
+
+private theorem potential_lt_of_retry (input : Attempt.ValidInput a rounds p block)
+    (found : (comparisons rounds).find? (inGap β p) = none)
+    {B : Alloc (Fin n) UnitI} (spec : Attempt.RetrySpec a rounds p β B q) :
+    potential (comparisons rounds) β q < potential (comparisons rounds) β p := by
+  have hf := input.bounds.fraction_mem_Icc
+  obtain ⟨w, hw, i, small, next⟩ := spec.marker
+  obtain ⟨cutter, cs, snap⟩ := input.saved.award hw
+  have sub := spec.partition.residue_subset
+  have pos : 0 < β := by
+    by_contra! h
+    have zero := le_antisymm h hf.1
+    change _ < β * _ at small
+    simp [zero, (snap.bonus_nonneg i w.owner).not_gt] at small
+  have nle : (2 : ℝ) ≤ n := by exact_mod_cast input.bounds.one_lt
+  have tiny : β ≤ 1 / 4 := by
+    have h := input.bounds.shrink
+    change (n : ℝ) ^ 2 * β ≤ 1 at h
+    nlinarith [mul_nonneg (show 0 ≤ (n : ℝ) ^ 2 - 4 by nlinarith) pos.le]
+  exact potential_lt (spec.valid.value_mono input.valid sub)
+    (c := (w, i)) (mem_comparisons.mpr hw) (weight_lt_of_retry pos tiny
+      (spec.valid.value_nonneg i) (input.valid.value_nonneg i) (snap.bonus_nonneg i _)
+      (separated_of_no_gap found w hw i) small next)
+
+omit [∀ i, NullSingletonClass ((a.valFuns i).val : Measure UnitI)] in
+private theorem snapshots_separated {snaps : List (Snapshot n)}
+    (found : (comparisons rounds).find? (inGap β p) = none)
+    (spec : Attempt.ReadySpec a rounds p β snaps q) :
+    ∀ s ∈ snaps, ∀ i k, BonusSeparated β (p.value i) (s.round.bonus i k) := by
+  intro s hs i k
+  have mem := List.mem_map_of_mem (f := Snapshot.round) hs
+  rw [spec.rounds_eq] at mem
+  obtain ⟨⟨j, r⟩, hr, rfl⟩ := List.mem_map.mp mem
+  exact separated_of_no_gap found ⟨j, k, _⟩ (mem_awardsOf.mpr hr) i
+
 private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p block)
     {A : Alloc (Fin n) UnitI} {cake : Set UnitI}
     (fair : Allocation.FairPartition a.valFuns A (carrier p.components) cake)
@@ -66,7 +109,6 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
       out.Spec a rounds block cake := by
   induction fuel generalizing tape p A with
   | _ =>
-    have hf := input.bounds.fraction_mem_Icc
     cases found : (comparisons rounds).find? (inGap β p) with
     | some c =>
       obtain ⟨w, i⟩ := c
@@ -87,24 +129,13 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
           rw [visit]
           simpa only [found, Replay.eval_bind, run] using exec, spec⟩
     | none =>
-      have sep (w : Award n) (hw : w ∈ awardsOf rounds) (i : Fin n) :
-          BonusSeparated β (p.value i) (w.round.bonus i w.owner) := by
-        have h := List.find?_eq_none.mp found (w, i) (mem_comparisons.mpr hw)
-        change ¬ decide (_ ∧ _) = true at h
-        simp only [decide_eq_true_eq] at h
-        exact (le_or_gt _ _).imp_right fun above ↦ le_of_not_gt fun below ↦ h ⟨above, below⟩
       obtain ⟨out, exec, spec⟩ := attempt_spec (tape := tape) input
       cases out with
       | ready snaps rest =>
-        refine ⟨.ready A p rest snaps, by
+        exact ⟨.ready A p rest snaps, by
           rw [visit]
           simp only [found, Replay.eval_bind, exec, Replay.eval_pure],
-          fair, spec, ?_⟩
-        intro s hs i k
-        have mem := List.mem_map_of_mem (f := Snapshot.round) hs
-        rw [spec.rounds_eq] at mem
-        obtain ⟨⟨j, r⟩, hr, rfl⟩ := List.mem_map.mp mem
-        exact sep ⟨j, k, _⟩ (mem_awardsOf.mpr hr) i
+          fair, spec, snapshots_separated found spec⟩
       | split B members strip rest =>
         exact ⟨.split (Allocation.union A B) members strip rest, by
           rw [visit]
@@ -112,23 +143,8 @@ private theorem visit_spec (fuel : ℕ) (input : Attempt.ValidInput a rounds p b
           fair.union ⟨spec.partition, spec.envyFree⟩, spec.disjoint, spec.strip_valid,
           spec.rest_valid⟩
       | retry B q =>
-        obtain ⟨w, hw, i, small, next⟩ := spec.marker
-        obtain ⟨cutter, cs, snap⟩ := input.saved.award hw
         have sub := spec.partition.residue_subset
-        have pos : 0 < β := by
-          by_contra! h
-          have zero := le_antisymm h hf.1
-          change _ < β * _ at small
-          simp [zero, (snap.bonus_nonneg i w.owner).not_gt] at small
-        have nle : (2 : ℝ) ≤ n := by exact_mod_cast input.bounds.one_lt
-        have tiny : β ≤ 1 / 4 := by
-          have h := input.bounds.shrink
-          change (n : ℝ) ^ 2 * β ≤ 1 at h
-          nlinarith [mul_nonneg (show 0 ≤ (n : ℝ) ^ 2 - 4 by nlinarith) pos.le]
-        have lt := potential_lt (spec.valid.value_mono input.valid sub)
-          (c := (w, i)) (mem_comparisons.mpr hw) (weight_lt_of_retry pos tiny
-            (spec.valid.value_nonneg i) (input.valid.value_nonneg i) (snap.bonus_nonneg i _)
-            (sep w hw i) small next)
+        have lt := potential_lt_of_retry input found spec
         first
         | omega
         | rename_i k ih
