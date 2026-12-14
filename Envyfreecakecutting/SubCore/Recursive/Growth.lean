@@ -108,11 +108,9 @@ omit [DecidableEq α] in
 public theorem label_not_mem_contested_of_mem_free {ms : List (Entry ι)}
     {awards : List (α × Entry ι)} {m : Entry ι} (hm : m ∈ free ms awards) :
     m.label ∉ (contested ms awards).map Entry.label := by
-  intro eq
-  obtain ⟨e,he,hl⟩ := List.mem_map.mp eq
-  have yes := reserved_iff.mp (List.mem_filter.mp he).2
-  have unused : reserved awards m = false := by simpa using (List.mem_filter.mp hm).2
-  exact Bool.false_ne_true (unused.symm.trans (reserved_iff.mpr (hl ▸ yes)))
+  rw [mem_labels_contested, ← reserved_iff]
+  simp only [free, List.mem_filter] at hm
+  grind only
 
 private theorem Ready.margin_labels (ready : g.Ready a observers pieces) (out : List α) :
     (g.ms out).map Entry.label = g.cs.map Entry.label := by

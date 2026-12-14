@@ -55,9 +55,7 @@ public def carrier (cs : List Component) : Set UnitI :=
 
 public theorem carrier_append (cs ds : List Component) :
     carrier (cs ++ ds) = carrier cs ∪ carrier ds := by
-  induction cs with
-  | nil => simp
-  | cons c cs ih => simp [ih, union_assoc]
+  induction cs <;> simp [*, union_assoc]
 
 public theorem Component.measurableSet_carrier (c : Component) : MeasurableSet c.carrier := by
   unfold Component.carrier
@@ -99,69 +97,45 @@ public def Ordered (cs : List Component) : Prop :=
 
 public theorem mem_carrier_iff {x : UnitI} {cs : List Component} :
     x ∈ carrier cs ↔ ∃ c ∈ cs, x ∈ c.carrier := by
-  induction cs with
-  | nil => simp
-  | cons c cs ih => simp [ih]
+  induction cs <;> simp [*]
+
+private theorem before_carrier_left {cs : List Component} {s : Set UnitI} :
+    Before (carrier cs) s ↔ ∀ c ∈ cs, Before c.carrier s := by
+  simp only [Before, mem_carrier_iff]
+  grind only
+
+private theorem before_carrier_right {cs : List Component} {s : Set UnitI} :
+    Before s (carrier cs) ↔ ∀ c ∈ cs, Before s c.carrier := by
+  simp only [Before, mem_carrier_iff]
+  grind only
 
 public theorem ordered_iff_pairwise {cs : List Component} :
     Ordered cs ↔ cs.Pairwise fun c d ↦ Before c.carrier d.carrier := by
-  induction cs with
-  | nil => simp
-  | cons c cs ih =>
-    rw [ordered_cons,List.pairwise_cons,← ih]
-    apply and_congr_left
-    intro _
-    constructor
-    · exact fun h d hd x hx y hy ↦ h x hx y (mem_carrier_iff.mpr ⟨d,hd,hy⟩)
-    · intro h x hx y hy
-      obtain ⟨d,hd,hy⟩ := mem_carrier_iff.mp hy
-      exact h d hd x hx y hy
+  induction cs <;> simp [before_carrier_right, *]
 
 /-- Sorting disjoint intervals by their right endpoints orders all points they contain. -/
 public theorem ordered_mergeSort {cs : List Component}
     (h : cs.Pairwise fun c d ↦ Disjoint c.carrier d.carrier) :
     Ordered (cs.mergeSort fun c d ↦ decide (c.right ≤ d.right)) := by
-  have sort := List.pairwise_mergeSort (le := fun c d : Component ↦ decide (c.right ≤ d.right))
-    (fun _ _ _ h₁ h₂ ↦ decide_eq_true ((of_decide_eq_true h₁).trans (of_decide_eq_true h₂)))
-    (fun a b ↦ by simpa using le_total a.right b.right) cs
-  have dis :=
-      ((List.mergeSort_perm cs (fun c d ↦ decide (c.right ≤ d.right))).pairwise_iff (fun h ↦
-      Disjoint.symm h)).mpr h
+  have sort := List.pairwise_mergeSort' (fun c d : Component ↦ c.right ≤ d.right) cs
+  have dis := ((List.mergeSort_perm cs (fun c d ↦ decide (c.right ≤ d.right))).pairwise_iff
+    (fun h ↦ Disjoint.symm h)).mpr h
   apply ordered_iff_pairwise.mpr
-  apply (List.pairwise_and_iff.mpr ⟨sort,dis⟩).imp
-  intro c d ⟨le,sep⟩ x hx y hy
+  apply (List.pairwise_and_iff.mpr ⟨sort, dis⟩).imp
+  intro c d ⟨le, sep⟩ x hx y hy
   by_contra! hxy
   have dx := Component.mem_carrier.mp hy
-  have hx' := (Component.mem_carrier.mp hx).2.trans (of_decide_eq_true le)
+  have hx' := (Component.mem_carrier.mp hx).2.trans le
   apply Set.disjoint_left.mp sep hx
   apply Component.mem_carrier.mpr
-  exact ⟨by cases h : d.closedLeft <;> simp [h] at dx ⊢ <;> grind,hx'⟩
-
-private theorem ordered_parts {xs ys : List Component} (h : Ordered (xs ++ ys)) :
-    Ordered xs ∧ Ordered ys ∧ Before (carrier xs) (carrier ys) := by
-  induction xs with
-  | nil => exact ⟨trivial, h, fun _ hx ↦ hx.elim⟩
-  | cons c cs ih =>
-    obtain ⟨hl, hr, hb⟩ := ih h.2
-    have hc : Before c.carrier (carrier (cs ++ ys)) := h.1
-    rw [carrier_append] at hc
-    exact ⟨⟨fun x hx y hy ↦ hc x hx y (Or.inl hy), hl⟩, hr,
-      fun x hx y hy ↦ hx.elim (fun h ↦ hc x h y (Or.inr hy)) (fun h ↦ hb x h y hy)⟩
+  exact ⟨by cases h : d.closedLeft <;> simp [h] at dx ⊢ <;> grind only, hx'⟩
 
 /-- Concatenating two cell lists preserves order exactly when every point in the first
 precedes every point in the second. -/
 public theorem ordered_append_iff {xs ys : List Component} :
     Ordered (xs ++ ys) ↔ Ordered xs ∧ Ordered ys ∧ Before (carrier xs) (carrier ys) := by
-  refine ⟨ordered_parts, ?_⟩
-  induction xs with
-  | nil => exact fun h ↦ h.2.1
-  | cons c xs ih =>
-    rintro ⟨⟨hc, hx⟩, hy, hb⟩
-    refine ⟨?_, ih ⟨hx, hy, fun z hz ↦ hb z (Or.inr hz)⟩⟩
-    intro z hz t ht
-    change t ∈ carrier (xs ++ ys) at ht
-    rw [carrier_append] at ht
-    exact ht.elim (hc z hz t) (hb z (Or.inl hz) t)
+  rw [before_carrier_left]
+  simp only [ordered_iff_pairwise, List.pairwise_append, before_carrier_right]
 
 /-- A cut before the residue, after a whole component and part of its tail, or inside a component.
 -/
@@ -263,13 +237,14 @@ public theorem ordered_append {cs} (k : PrefixCut cs) (hs : Ordered cs) :
       exact hs.1 x (hu ▸ Or.inr hx)
 
 public theorem ordered_prefix {cs} (k : PrefixCut cs) (hs : Ordered cs) : Ordered k.prefix :=
-  (ordered_parts (k.ordered_append hs)).1
+  (ordered_append_iff.mp (k.ordered_append hs)).1
 
 public theorem ordered_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) : Ordered k.suffix :=
-  (ordered_parts (k.ordered_append hs)).2.1
+  (ordered_append_iff.mp (k.ordered_append hs)).2.1
 
 public theorem before_prefix_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) :
-    Before (carrier k.prefix) (carrier k.suffix) := (ordered_parts (k.ordered_append hs)).2.2
+    Before (carrier k.prefix) (carrier k.suffix) :=
+  (ordered_append_iff.mp (k.ordered_append hs)).2.2
 
 public theorem disjoint_prefix_suffix {cs} (k : PrefixCut cs) (hs : Ordered cs) :
     Disjoint (carrier k.prefix) (carrier k.suffix) := (k.before_prefix_suffix hs).disjoint

@@ -43,18 +43,9 @@ public theorem State.Accounted.mem {b : State n} (h : b.Accounted) {i p} :
 public theorem State.Accounted.room {b : State n} (h : b.Accounted) (agent : Fin n)
     (free : b.held agent = none) :
     b.layout.entries.length < n := by
-  have erase (is : List (Fin n)) : claims (is.erase agent) b.held = claims is b.held := by
-    induction is with
-    | nil => rfl
-    | cons i is ih =>
-      by_cases eq : i = agent
-      · simp [eq, claims, free]
-      · cases e : b.held i <;> simp_all [claims]
-  have hn := agent.isLt
-  rw [h.length_eq, ← erase]
-  apply (List.length_filterMap_le ..).trans_lt
-  rw [List.length_erase_of_mem (List.mem_finRange agent), List.length_finRange]
-  omega
+  rw [h.length_eq]
+  apply lt_of_lt_of_eq _ List.length_finRange
+  exact List.length_filterMap_lt_length_iff_exists.mpr ⟨agent, List.mem_finRange _, by simp [free]⟩
 
 namespace Round
 
@@ -97,16 +88,10 @@ private theorem rebuild_accounted {b : State n} (hb : b.Accounted) (agent : Fin 
     (Layout.pack (s.render (blocks agent r take) (b.layout.boundaries take))).entries.Perm
       (claims (List.finRange n) (update take b.held (share r))) := by
   let owners := (List.finRange n).map (owner agent r)
-  have inverse := owner_label agent bij.1
-  have perm : owners.Perm (List.finRange n) := by
-    apply List.perm_ext_iff_of_nodup _ (List.nodup_finRange n) |>.mpr
-    · intro i
-      simpa [owners] using (show ∃ j, owner agent r j = i from ⟨_, inverse i⟩)
-    · apply (List.nodup_finRange n).map
-      intro x y he
-      obtain ⟨i,rfl⟩ := bij.2 x
-      obtain ⟨j,rfl⟩ := bij.2 y
-      exact congrArg (fun i ↦ (r.award i).label) (by simpa [inverse] using he : i = j)
+  have inverse : Function.LeftInverse (owner agent r) (fun i ↦ (r.award i).label) :=
+    owner_label agent bij.1
+  have perm : owners.Perm (List.finRange n) :=
+    Equiv.Perm.map_finRange_perm ⟨_, _, inverse.rightInverse_of_surjective bij.2, inverse⟩
   have tagged (is : List (Fin n)) :
       (is.flatMap (block r take)).filterMap Layout.ownerEntry =
         is.filterMap (fun i ↦ if take i then some (i,share r i) else none) := by

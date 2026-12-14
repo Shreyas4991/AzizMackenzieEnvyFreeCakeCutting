@@ -32,10 +32,11 @@ namespace EnvyFreeCake.Residue
 public theorem physicalLength_whole : physicalLength [Component.whole] = 1 := by
   simp [Component.whole]
 
-public theorem physicalLength_nonneg (cs : List Component) : 0 ≤ physicalLength cs := by
-  induction cs with
-  | nil => simp
-  | cons c cs ih => exact physicalLength_cons c cs ▸ add_nonneg (sub_nonneg.mpr c.le) ih
+@[simp] public theorem physicalLength_nonneg (cs : List Component) : 0 ≤ physicalLength cs := by
+  apply List.sum_nonneg
+  exact List.forall_mem_map.mpr fun c _ ↦ sub_nonneg.mpr c.le
+
+grind_pattern physicalLength_nonneg => physicalLength cs
 
 public theorem physicalLength_eq_zero_of_carrier_eq_empty {cs : List Component}
     (he : carrier cs = ∅) :

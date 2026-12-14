@@ -89,18 +89,11 @@ public theorem ValidAwards.all_labels {players : List α} {ms : List (Entry ι)}
     {awards : List (α × Entry ι)}
     (aw : ValidAwards players ms awards) (size : players.length = ms.length) :
     ∀ m ∈ ms, m.label ∈ awards.map fun p ↦ p.2.label := by
-  intro m hm
-  by_contra absent
-  have nd := List.nodup_cons.mpr ⟨absent, aw.distinct⟩
-  have le := nd.length_le_of_subset (l₂ := ms.map Entry.label) (by
-    intro l hl
-    rcases List.mem_cons.mp hl with rfl | hl
-    · exact List.mem_map_of_mem hm
-    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hl
-    exact aw.labels _ hp)
-  have len := aw.participants.length_eq
-  simp only [List.length_cons, List.length_map] at le len
-  omega
+  have sub : (awards.map fun p ↦ p.2.label) ⊆ ms.map Entry.label :=
+    fun {_} ↦ List.forall_mem_map.mpr aw.labels _
+  have perm := (aw.distinct.subperm sub).perm_of_length_le
+    (by simp [← size, ← aw.participants.length_eq])
+  exact fun _ hm ↦ perm.mem_iff.mpr (List.mem_map_of_mem hm)
 
 private theorem unallocated_free (ready : g.Ready a observers pieces) {i : α}
     (hi : i ∈ g.players) (aw : ValidAwards (g.ws [i]) (g.ms [i]) r.awards)
@@ -111,8 +104,9 @@ private theorem unallocated_free (ready : g.Ready a observers pieces) {i : α}
     simpa [RoundData.ms, margins, RoundData.ws, winners] using len
   apply List.mem_filter.mpr
   refine ⟨hm,?_⟩
-  by_contra! hres
-  have hc : m ∈ g.cs := List.mem_filter.mpr ⟨hm,by simpa using hres⟩
+  rw [Bool.not_eq_true', Bool.eq_false_iff]
+  intro hres
+  have hc : m ∈ g.cs := List.mem_filter.mpr ⟨hm, hres⟩
   have hall := aw.all_labels equal _ (List.mem_map_of_mem (f :=
       outsiderMargin g.marks [i]) hc)
   rw [(ready.restricted [i] m hc).2.label] at hall

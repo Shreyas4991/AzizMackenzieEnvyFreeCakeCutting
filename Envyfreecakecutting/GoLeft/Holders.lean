@@ -42,14 +42,12 @@ private theorem rank_latest (s : Families n) (distinct : DistinctOrders order) (
 private theorem rank_le_full (distinct : DistinctOrders order) {k : Fin n}
     (full : n - 1 ≤ (order k).length) (agent : Fin n) :
     rank order k agent ≤ (order k).length := by
-  have all : (k :: order k).toFinset = Finset.univ := by
-    apply Finset.eq_univ_of_card
-    rw [List.toFinset_card_of_nodup (distinct k), Fintype.card_fin, List.length_cons]
-    have := (distinct k).length_le_card
-    simp only [List.length_cons, Fintype.card_fin] at this
-    omega
-  have mem : agent ∈ k :: order k := List.mem_toFinset.mp (all ▸ Finset.mem_univ _)
-  exact Nat.le_of_lt_succ (List.idxOf_lt_length_of_mem mem)
+  apply Nat.le_of_lt_succ
+  apply List.idxOf_lt_length_of_mem (l := k :: order k)
+  by_contra absent
+  have count := (List.nodup_cons.mpr ⟨absent, distinct k⟩).length_le_card
+  simp only [List.length_cons, Fintype.card_fin] at count
+  omega
 
 /-- The selected holder has the offered rank. Every other holder has already been offered
 all the strips through their own mark on the family they now hold. -/

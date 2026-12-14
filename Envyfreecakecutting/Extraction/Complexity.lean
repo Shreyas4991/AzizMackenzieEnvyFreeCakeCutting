@@ -28,12 +28,8 @@ variable {n : ℕ}
 
 public theorem length_markers_le (round : Core.Result n) (owner : Fin n) (p : Piece n)
     (fraction : ℝ) : (markers round owner p fraction).length ≤ n - 1 := by
-  let xs := markers round owner p fraction
-  have hn : xs.Nodup := List.Nodup.filter _ (by simp [List.nodup_finRange])
-  have hx : owner ∉ xs := fun h ↦ (mem_markers.mp h).1 rfl
-  have h := (List.nodup_cons.mpr ⟨hx, hn⟩).length_le_card
-  simpa [List.length_cons, xs] using (show xs.length ≤ n - 1 by
-    simp only [List.length_cons, Fintype.card_fin] at h; omega)
+  have nd : (owner :: markers round owner p fraction).Nodup := by simp
+  simpa using Nat.sub_le_sub_right nd.length_le_card 1
 
 public theorem time_extract_le (a : AllocInstance (Fin n) UnitI) (awards : List (Award n))
     (p : Piece n) (fraction : ℝ) :

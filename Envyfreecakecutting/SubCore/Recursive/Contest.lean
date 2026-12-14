@@ -52,39 +52,42 @@ variable {s : History α ι} {r : Result α ι} {holders : List α} {agent : α}
 variable {ms : List (Entry ι)} {b : α → SymbolicValue}
 
 omit [DecidableEq α] in
-public theorem reserved_iff {awards : List (α × Entry ι)} {e : Entry ι} :
+@[simp, grind =] public theorem reserved_iff {awards : List (α × Entry ι)} {e : Entry ι} :
     reserved awards e = true ↔ e.label ∈ awards.map fun p ↦ p.2.label := by simp [reserved]
+
+omit [DecidableEq α] in
+@[simp] public theorem reserved_eq_false {awards : List (α × Entry ι)} {e : Entry ι} :
+    reserved awards e = false ↔ ∀ p ∈ awards, p.2.label ≠ e.label := by
+  simp [reserved]
+
+omit [DecidableEq α] in
+/-- A contested label occurs both in the available pieces and in the awards. -/
+public theorem mem_labels_contested {awards : List (α × Entry ι)} {l : ι} :
+    l ∈ (contested ms awards).map Entry.label ↔
+      l ∈ ms.map Entry.label ∧ l ∈ awards.map fun p ↦ p.2.label := by
+  simp only [contested, List.mem_map, List.mem_filter, reserved_iff]
+  grind only
 
 omit [DecidableEq α] in
 private theorem contested_length {players : List α} {awards : List (α × Entry ι)}
     (hd : (ms.map Entry.label).Nodup) (h : ValidAwards players ms awards) :
     (contested ms awards).length = players.length := by
-  let used := awards.map fun p ↦ p.2.label
   have unique : ((contested ms awards).map Entry.label).Nodup :=
     ((List.filter_sublist ..).map _).nodup hd
-  have equal : ((contested ms awards).map Entry.label).toFinset = used.toFinset := by
-    ext l
-    simp only [List.mem_toFinset, List.mem_map, contested, List.mem_filter]
-    constructor
-    · rintro ⟨e, ⟨_,hr⟩, rfl⟩
-      exact reserved_iff.mp hr
-    · intro hl
-      obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hl
-      obtain ⟨e,he,eq⟩ := List.mem_map.mp (h.labels _ hp)
-      exact ⟨e, ⟨he,reserved_iff.mpr (eq ▸ hl)⟩,eq⟩
-  have card := congrArg Finset.card equal
-  simpa [List.toFinset_card_of_nodup unique, used, List.toFinset_card_of_nodup h.distinct,
-    ← h.participants.length_eq] using card
+  have perm : ((contested ms awards).map Entry.label).Perm (awards.map fun p ↦ p.2.label) := by
+    apply (List.perm_ext_iff_of_nodup unique h.distinct).mpr
+    intro l
+    rw [mem_labels_contested, and_iff_right_of_imp]
+    exact List.forall_mem_map.mpr h.labels l
+  simpa [← h.participants.length_eq] using perm.length_eq
 
 omit [DecidableEq α] in
 private theorem exists_free {awards : List (α × Entry ι)} (aw : ValidAwards holders ms awards)
     (hd : (ms.map Entry.label).Nodup) (room : holders.length < ms.length) : free
       ms awards ≠ [] := by
+  have split : (contested ms awards ++ free ms awards).Perm ms := List.filter_append_perm _ _
   intro empty
-  have full : contested ms awards = ms := List.filter_eq_self.mpr fun m hm ↦ by
-    have := List.filter_eq_nil_iff.mp empty m hm
-    simpa using this
-  exact room.ne (full ▸ contested_length hd aw).symm
+  simpa [empty, contested_length hd aw, room.ne] using split.length_eq
 
 omit [DecidableEq α] [DecidableEq ι] in
 private theorem target_spec {u : History α ι} (val : u.Valid a observers pieces)
@@ -127,7 +130,7 @@ private theorem contest_marks [∀ i, NullSingletonClass ((a.valFuns i).val : Me
     ((List.filter_sublist ..).map _).nodup input.labels
   apply markStage_spec valid _ _ (tasksFor_nodup input.agents hd)
   rintro ⟨i,m⟩ hp
-  obtain ⟨hi,hm⟩ := mem_tasksFor.mp hp
+  obtain ⟨hi,hm⟩ := List.pair_mem_product.mp hp
   have ha := input.observed _ hi
   have fit : (ofLex (b i)).2.length ≤ u.depth :=
     ((input.feasible _ hi).1.trans prev.refines.depth).step
@@ -147,8 +150,7 @@ private theorem record_free {aw : List (α × Entry ι)} {m : Entry ι}
   | none => exact record_spectator m he
   | some e =>
     obtain ⟨xs,ys,eq,_⟩ := List.lookup_eq_some_iff.mp he
-    have free (p) (hp : p ∈ aw) : p.2.label ≠ m.label := fun hl ↦ Bool.false_ne_true
-      (h.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨p,hp,hl⟩)))
+    have free := reserved_eq_false.mp h
     have ne := free (i,e) (by simp [eq])
     have notEq : m ≠ e := fun hh ↦ ne (congrArg Entry.label hh.symm)
     have no : aw.any (fun p ↦ decide (p.2 = m)) = false := List.any_eq_false.mpr
@@ -186,8 +188,6 @@ private theorem old_above_target
     apply lt_of_le_of_lt _ boost
     apply SymbolicValue.extend_le_extend ((prev.valid.valued.depth_margin
       (margin _ hf) ha).trans depth.symm)
-    apply prev.preferences.unallocated _ member f hf
-    exact fun q hq hl ↦
-      Bool.false_ne_true (no.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,hl⟩)))
+    exact prev.preferences.unallocated _ member f hf (reserved_eq_false.mp no)
 
 end EnvyFreeCake.SubCore.Recursive

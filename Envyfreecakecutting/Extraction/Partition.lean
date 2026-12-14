@@ -185,11 +185,10 @@ public theorem Partition.subperm {xs ys : List (Piece n)} {cake : Set UnitI}
     have eq : (⋃ q ∈ p :: ys, carrier q.components) =
         carrier p.components ∪ ⋃ q ∈ ys, carrier q.components := by
       ext x
-      simp only [Set.mem_iUnion, List.mem_cons, Set.mem_union]
-      grind
+      simp
     rw [eq]
     exact .cons (valid p List.mem_cons_self) (ih tail (fun q hq ↦ valid q (by simp [hq])))
-      (Set.disjoint_iUnion_right.mpr fun q ↦ Set.disjoint_iUnion_right.mpr (sep q))
+      (Set.disjoint_iUnion₂_right.mpr sep)
 
 private theorem Partition.replaceLast {pieces : List (Piece n)} {p : Piece n} {cake : Set UnitI}
     (h : Partition a (pieces ++ [p]) cake) {ys : List (Piece n)}

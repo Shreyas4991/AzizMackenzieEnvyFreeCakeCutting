@@ -49,9 +49,10 @@ public theorem evalQuery_eval {α : Type} (a : AllocInstance α UnitI) (agent : 
 public theorem intervalValue_of_lt (h : y < x) : intervalValue v x y = 0 := by
   simp [intervalValue, Icc_eq_empty_of_lt h, FiniteMeasure.coeFn_def]
 
-@[grind .]
-public theorem intervalValue_nonneg (x y : UnitI) : 0 ≤ intervalValue v x y :=
+@[simp] public theorem intervalValue_nonneg (x y : UnitI) : 0 ≤ intervalValue v x y :=
   NNReal.coe_nonneg _
+
+grind_pattern intervalValue_nonneg => intervalValue v x y
 
 public theorem monotone_intervalValue (x : UnitI) : Monotone (intervalValue v x) :=
   fun _ _ h ↦ NNReal.coe_le_coe.mpr (v.val.apply_mono (Icc_subset_Icc_right h))

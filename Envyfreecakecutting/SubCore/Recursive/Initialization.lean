@@ -138,7 +138,7 @@ private theorem marked_targets
     intro hl
     obtain ⟨⟨j,e⟩,hp,eq⟩ := List.mem_map.mp hl
     exact label_not_mem_contested_of_mem_free hm (List.mem_map.mpr ⟨e,
-      (mem_tasksFor.mp hp).2,congrArg Prod.snd eq⟩)
+      (List.pair_mem_product.mp hp).2,congrArg Prod.snd eq⟩)
   refine ⟨hd, ?_, ?_, ?_⟩
   · intro m hm
     rw [fixed m hm]
@@ -147,10 +147,9 @@ private theorem marked_targets
       ((best m hm).trans ((le_max_right ..).trans_eq eq.symm)) _
   · intro absent
     have safe := input.feasible.refines toRecord input.valid.valued input.observed input.margins
-    have attainable := outside_attains (cs := g.cs) (fs := g.fs) (fun m hm ↦ by
-      by_cases hh : reserved r.awards m = true
-      · exact .inl (List.mem_filter.mpr ⟨hm,hh⟩)
-      · exact .inr (List.mem_filter.mpr ⟨hm,by simpa using hh⟩)) (fun _ hm ↦ subFs hm)
+    have split : (g.cs ++ g.fs).Perm ms := List.filter_append_perm (reserved r.awards) ms
+    have attainable := outside_attains (cs := g.cs) (fs := g.fs)
+      (fun _ hm ↦ List.mem_append.mp (split.mem_iff.mpr hm)) (fun _ hm ↦ subFs hm)
       margin (fun m hh ↦ margin _ (subFs hh)) input.observed fs_ne vu v safe marked hi absent hf
     exact ⟨f,hfree,hf,
       (fixed _ hfree).trans (congrArg (atDepth _) (eq.trans (max_eq_right attainable)).symm)⟩
@@ -173,7 +172,7 @@ private theorem ready_of_marks :
   have markFrame : u.Refines t (activeOn g.players ms) := marked.frame.mono (by
     intro i l h
     obtain ⟨⟨j,e⟩,hp,eq⟩ := List.mem_map.mp h
-    obtain ⟨hj,hm⟩ := mem_tasksFor.mp hp
+    obtain ⟨hj,hm⟩ := List.pair_mem_product.mp hp
     have hi : j = i := congrArg Prod.fst eq
     have hl : e.label = l := congrArg Prod.snd eq
     exact ⟨hi ▸ hj,hl ▸ List.mem_map_of_mem (subCs hm)⟩)
@@ -192,7 +191,7 @@ private theorem ready_of_marks :
   · simp [g, RoundData.cs, contested_length input.labels prev.awards]
   · intro p hp
     obtain ⟨m,ht,_⟩ := marked.source _ hp
-    exact (mem_tasksFor.mp ht).1
+    exact (List.pair_mem_product.mp ht).1
   · exact fun out m hm ↦ marked.margin_within dcs hm (margin _ (subCs hm))
   · exact fun out i ho hi m hm ↦ marked.outsider_le v dcs hm (margin _ (subCs hm)) hi ho
       (input.observed _ hi)

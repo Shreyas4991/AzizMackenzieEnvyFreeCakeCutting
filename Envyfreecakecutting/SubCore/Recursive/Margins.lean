@@ -45,26 +45,10 @@ public theorem History.Valued.value_le_of_within (h : s.Valued a observers) (key
 private abbrev tasksFor (players : List α) (margins : List (Entry ι)) :=
   players.flatMap fun i ↦ margins.map (i, ·)
 
-private theorem mem_tasksFor {players : List α} {ms : List (Entry ι)} {i : α} {m : Entry ι} :
-    (i,m) ∈ tasksFor players ms ↔ i ∈ players ∧ m ∈ ms := by
-  simp [tasksFor]
-
 private theorem tasksFor_nodup {players : List α} {ms : List (Entry ι)} (hp : players.Nodup)
     (hm : (ms.map Entry.label).Nodup) : ((tasksFor players ms).map taskKey).Nodup := by
-  induction players with
-  | nil => simp [tasksFor]
-  | cons i rest ih =>
-    obtain ⟨hi, hd⟩ := List.nodup_cons.mp hp
-    rw [tasksFor, List.flatMap_cons, List.map_append, List.nodup_append]
-    refine ⟨?_, ih hd, ?_⟩
-    · simpa [List.map_map, Function.comp_def, taskKey] using hm.map (f :=
-        Prod.mk i) (fun _ _ h ↦ congrArg Prod.snd h)
-    · intro x hx y hy he
-      obtain ⟨m, _, rfl⟩ := List.mem_map.mp hx
-      obtain ⟨e, _, rfl⟩ := List.mem_map.mp ‹m ∈ _›
-      obtain ⟨⟨j,f⟩, hj, rfl⟩ := List.mem_map.mp hy
-      have eq : i = j := congrArg Prod.fst he
-      exact hi (eq ▸ (mem_tasksFor.mp hj).1)
+  simpa only [tasksFor, List.map_flatMap, List.map_map, Function.comp_def, taskKey,
+    SProd.sprod, List.product] using hp.product hm
 
 variable [DecidableEq α] [DecidableEq ι]
 
@@ -97,7 +81,8 @@ private theorem MarksFor.within (h : MarksFor b (tasksFor players ms) s t marks)
     (hd : (ms.map Entry.label).Nodup) {p : α × Entry ι} (hp : p ∈ marks)
     {m : Entry ι} (hm : m ∈ ms) (hl : p.2.label = m.label) : p.2.Within m := by
   obtain ⟨d, ht, hd', hpos⟩ := h.source p hp
-  obtain rfl : d = m := List.inj_on_of_nodup_map hd (mem_tasksFor.mp ht).2 hm (hd'.symm.trans hl)
+  obtain rfl : d = m :=
+    List.inj_on_of_nodup_map hd (List.pair_mem_product.mp ht).2 hm (hd'.symm.trans hl)
   exact ⟨hl, hpos.le⟩
 
 private theorem MarksFor.margin_within (h : MarksFor b (tasksFor players ms) s t marks)
@@ -120,7 +105,7 @@ private theorem MarksFor.outsider_le (h : MarksFor b (tasksFor players ms) s t m
     (ho : i ∈ outsiders) (ha : i ∈ observers) :
     t.value (outsiderMargin marks outsiders m) i ≤ atDepth t.depth (b i) := by
   obtain ⟨saved,within⟩ := h.margin_within (outsiders := outsiders) hd hm hs
-  rcases h.covers (i,m) (mem_tasksFor.mpr ⟨hi, hm⟩) with small | ⟨e,he,hl⟩
+  rcases h.covers (i,m) (List.pair_mem_product.mpr ⟨hi, hm⟩) with small | ⟨e,he,hl⟩
   · exact (valid.valued.value_le_of_within valid.keys saved
       (h.frame.margin hs) within ha).trans small.le
   · have hh : (i, e) ∈ outsiderMarks marks outsiders := List.mem_filter.mpr ⟨he, by simpa using ho⟩
@@ -145,7 +130,7 @@ private theorem MarksFor.trim_beyond (h : MarksFor b (tasksFor players ms) s t m
     {e m : Entry ι} (hm : m ∈ ms) (saved : t.IsMargin e) (input : t.IsMargin m) (hw : e.Within m)
     (hb : atDepth t.depth (b i) < t.value e i) :
     ∃ d, (i,d) ∈ marks ∧ d.label = m.label ∧ e.position < d.position := by
-  rcases h.covers (i,m) (mem_tasksFor.mpr ⟨hi,hm⟩) with small | ⟨d,hd,hl⟩
+  rcases h.covers (i,m) (List.pair_mem_product.mpr ⟨hi,hm⟩) with small | ⟨d,hd,hl⟩
   · exact ((hb.trans_le (v.valued.value_le_of_within v.keys saved input hw ha)).not_gt small).elim
   · exact ⟨d,hd,hl,
       (v.valued.lt_iff_position v.keys (h.saved _ hd) saved (hl.trans hw.label.symm) ha).mp
@@ -165,7 +150,7 @@ private theorem MarksFor.wins_protected (h : MarksFor b (tasksFor players ms) s 
   obtain ⟨⟨j,f⟩,hf⟩ := rightmost_exists hd hl
   obtain ⟨mem,lab,best⟩ := rightmost_spec hf
   obtain ⟨g,ht,_⟩ := h.source _ mem
-  have hj := (mem_tasksFor.mp ht).1
+  have hj := (List.pair_mem_product.mp ht).1
   by_cases he : j = i
   · exact he ▸ ⟨f,hf⟩
   · have small := (low j hj he).trans_eq (h.exactTarget (j,f) mem).symm

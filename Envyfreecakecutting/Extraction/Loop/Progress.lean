@@ -36,7 +36,7 @@ private theorem weight_mono {f u v b : ℝ} (le : u ≤ v) : weight f u b ≤ we
   have high := mul_le_mul_of_nonneg_left le (Real.sqrt_nonneg f)
   have low := mul_le_mul_of_nonneg_left le (sq_nonneg f)
   unfold weight
-  split_ifs <;> first | omega | linarith
+  grind only
 
 private theorem weight_lt_of_gap {f u v b : ℝ} (gap : b < Real.sqrt f * v)
     (large : Real.sqrt f * u ≤ b) : weight f u b < weight f v b := by
@@ -66,30 +66,16 @@ private noncomputable def potential (cs : List (Comparison n)) (f : ℝ) (p : Pi
 
 private theorem potential_le (cs : List (Comparison n)) (f : ℝ) (p : Piece n) :
     potential cs f p ≤ 2 * cs.length := by
-  induction cs with
-  | nil => simp [potential]
-  | cons c cs ih =>
-    simp only [potential, List.map_cons, List.sum_cons, List.length_cons] at *
-    unfold weight at *
-    split_ifs <;> omega
-
-private theorem sum_lt_of_mem {α : Type} {xs : List α} {v w : α → ℕ}
-    (le : ∀ c ∈ xs, v c ≤ w c) {c : α} (hc : c ∈ xs) (lt : v c < w c) :
-    (xs.map v).sum < (xs.map w).sum := by
-  induction xs with
-  | nil => contradiction
-  | cons d xs ih =>
-    simp only [List.map_cons, List.sum_cons]
-    have tail := fun k hk ↦ le k (List.mem_cons_of_mem d hk)
-    rcases List.mem_cons.mp hc with rfl | mem
-    · exact Nat.add_lt_add_of_lt_of_le lt (List.sum_le_sum tail)
-    · exact Nat.add_lt_add_of_le_of_lt (le d List.mem_cons_self) (ih tail mem)
+  unfold potential
+  simpa [Nat.mul_comm] using List.sum_le_length_nsmul
+    (cs.map fun c ↦ weight f (p.value c.2) (c.1.round.bonus c.2 c.1.owner)) 2
+    (by simp [weight]; grind)
 
 private theorem potential_lt {cs : List (Comparison n)} {f : ℝ} {p q : Piece n}
     (mono : ∀ i, q.value i ≤ p.value i) {c : Comparison n} (mem : c ∈ cs)
     (lt : weight f (q.value c.2) (c.1.round.bonus c.2 c.1.owner) <
       weight f (p.value c.2) (c.1.round.bonus c.2 c.1.owner)) :
     potential cs f q < potential cs f p :=
-  sum_lt_of_mem (fun c _ ↦ weight_mono (mono c.2)) mem lt
+  List.sum_lt_sum _ _ (fun c _ ↦ weight_mono (mono c.2)) ⟨c, mem, lt⟩
 
 end EnvyFreeCake.Extraction.Loop

@@ -81,9 +81,8 @@ public noncomputable def Division.multiplicity (d : Division n) (x : UnitI) : �
 
 private theorem sum_flatMap {ι α : Type} (f : α → ℕ) (g : ι → List α) (xs : List ι) :
     ((xs.flatMap g).map f).sum = (xs.map fun i ↦ ((g i).map f).sum).sum := by
-  induction xs with
-  | nil => rfl
-  | cons i xs ih => simp [ih]
+  rw [List.map_flatMap, List.flatMap_def, List.sum_flatten, List.map_map]
+  rfl
 
 private theorem extracted_count (s : Snapshot n) (x : UnitI) :
     (s.extractedPieces.map (pieceHit x)).sum = ∑ k, stripCount x (s.strips k) := by
@@ -135,10 +134,10 @@ private theorem count_destinations (s : Snapshot n) (h : Equiv.Perm (Fin n)) (po
     | none => simp [reserved, held, stripCount]
     | some j =>
       simp only [reserved, Option.map_some, Option.getD_some]
-      rw [Finset.sum_eq_single j]
+      rw [Finset.sum_eq_single_of_mem j (Finset.mem_univ _)]
       · simp [held, past]
-      · intro k _ hne; simp [held, Ne.symm hne, stripCount]
-      · simp
+      · intro k _ hne
+        simp [held, Ne.symm hne, stripCount]
   rw [freeze_count s h x cap, reserved_eq]
   have ret : stripCount x (s.returned h pool) =
       ∑ k, stripCount x ((s.strips k).drop (past k + held k)) := by

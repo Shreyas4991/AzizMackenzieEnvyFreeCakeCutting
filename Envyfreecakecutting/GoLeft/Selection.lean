@@ -8,7 +8,6 @@ module
 public import Envyfreecakecutting.Execution.Replay
 import all Envyfreecakecutting.Execution.Replay
 public import Envyfreecakecutting.GoLeft.Program
-import Mathlib.Combinatorics.Pigeonhole
 import all Envyfreecakecutting.GoLeft.Program
 
 /-!
@@ -47,25 +46,15 @@ private theorem large_class {α β : Type} [Fintype β] [Nonempty β] [Decidable
     (key : α → β) (xs : List α) {k : ℕ} (hk : 0 < k)
     (enough : Fintype.card β * k ≤ xs.length) :
     ∃ x ∈ xs, k ≤ (xs.filter fun y ↦ decide (key x = key y)).length := by
-  let count (b : β) := (xs.filter fun y ↦ decide (b = key y)).length
-  have sum : ∑ b, count b = xs.length := by
-    dsimp only [count]
-    clear count enough
-    induction xs with
-    | nil => simp
-    | cons x xs ih =>
-      have add (b : β) : ((x :: xs).filter fun y ↦ decide (b = key y)).length =
-          (if b = key x then 1 else 0) + (xs.filter fun y ↦ decide (b = key y)).length := by
-        by_cases h : b = key x <;> simp [h, Nat.add_comm]
-      simp only [add, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true, ih,
-        List.length_cons, Nat.add_comm 1]
-  obtain ⟨b, _, hb⟩ := Finset.exists_le_sum_fiber_of_maps_to_of_nsmul_le_sum
-    (s := Finset.univ) (t := Finset.univ) (f := id) (w := count)
-    (fun i _ ↦ Finset.mem_univ i) Finset.univ_nonempty (b := k) (by simpa [sum] using enough)
-  have hc : k ≤ count b := by simpa [Finset.filter_eq'] using hb
-  obtain ⟨x, hx⟩ := List.length_pos_iff_exists_mem.mp (hk.trans_le hc)
+  have sum : ∑ _ : β, k ≤ ∑ b : β, ((xs : Multiset α).map key).count b := by
+    rw [Multiset.sum_count_eq_card (fun _ _ ↦ Finset.mem_univ _)]
+    simpa using enough
+  obtain ⟨b, _, hb⟩ := Finset.exists_le_of_sum_le Finset.univ_nonempty sum
+  rw [Multiset.count_map] at hb
+  change k ≤ (xs.filter fun x ↦ decide (b = key x)).length at hb
+  obtain ⟨x, hx⟩ := List.length_pos_iff_exists_mem.mp (hk.trans_le hb)
   obtain ⟨mem, eq⟩ := List.mem_filter.mp hx
-  exact ⟨x, mem, (of_decide_eq_true eq) ▸ hc⟩
+  exact ⟨x, mem, (of_decide_eq_true eq) ▸ hb⟩
 
 private theorem matching_exists (rounds : List (Snapshot n))
     (lengths : ∀ s ∈ rounds, ∀ i, (s.order i).length ≤ n - 1)

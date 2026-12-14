@@ -27,23 +27,26 @@ public noncomputable def hit (x : X) (s : Set X) : ℕ := by
 
 @[simp] public theorem hit_empty (x : X) : hit x ∅ = 0 := by simp [hit]
 
-public theorem hit_le_one (x : X) (s : Set X) : hit x s ≤ 1 := by
-  unfold hit
-  split <;> decide
+@[simp] public theorem hit_pos {x : X} {s : Set X} : 0 < hit x s ↔ x ∈ s := by
+  by_cases h : x ∈ s <;> simp [hit, h]
+
+@[simp] public theorem hit_le_one (x : X) (s : Set X) : hit x s ≤ 1 :=
+  Set.indicator_le_self s (fun _ ↦ (1 : ℕ)) x
+
+grind_pattern hit_le_one => hit x s
 
 public theorem hit_union {x : X} {s t : Set X} (h : hit x s + hit x t ≤ 1) :
     hit x (s ∪ t) = hit x s + hit x t := by
-  by_cases hs : x ∈ s <;> by_cases ht : x ∈ t <;> simp_all [hit]
+  apply Set.indicator_union_of_notMem_inter (s := s) (t := t) (f := fun _ ↦ (1 : ℕ))
+  rintro ⟨hs, ht⟩
+  simp [hit, hs, ht] at h
 
 public theorem disjoint_of_hits {s t : Set X} (h : ∀ x, hit x s + hit x t ≤ 1) :
     Disjoint s t := Set.disjoint_left.mpr fun x hs ht ↦ by simpa [hit, hs, ht] using h x
 
 public theorem hit_union_of_disjoint {s t : Set X} (h : Disjoint s t) (x : X) :
-    hit x (s ∪ t) = hit x s + hit x t := by
-  apply hit_union
-  by_cases hs : x ∈ s
-  · simp [hit, hs, Set.disjoint_left.mp h hs]
-  · simpa [hit, hs] using hit_le_one x t
+    hit x (s ∪ t) = hit x s + hit x t :=
+  congrFun (Set.indicator_union_of_disjoint h (fun _ ↦ (1 : ℕ))) x
 
 variable {α : Type} [MeasurableSpace X] [Fintype α]
 
@@ -72,6 +75,10 @@ private theorem multiplicity_eq_card (A : Alloc α X) (x : X) :
     multiplicity A x = (by classical exact (Finset.univ.filter fun i ↦ x ∈ A.alloc i).card) := by
   classical simp [multiplicity, hit, Finset.sum_boole]
 
+@[simp] public theorem multiplicity_pos {A : Alloc α X} {x : X} :
+    0 < multiplicity A x ↔ ∃ i, x ∈ A.alloc i := by
+  simp [multiplicity_eq_card, Finset.card_pos, Finset.Nonempty]
+
 /-- Counting every point once is equivalent to coverage and both disjointness conditions. -/
 public theorem partitions_iff_multiplicity {A : Alloc α X} {rest cake : Set X} :
     Partitions A rest cake ↔ ∀ x, multiplicity A x + hit x rest = hit x cake := by
@@ -80,18 +87,9 @@ public theorem partitions_iff_multiplicity {A : Alloc α X} {rest cake : Set X} 
   · intro h x
     rw [← h.covers, hit_union_of_disjoint (Set.disjoint_iUnion_left.mpr h.disjointResidue)]
     congr 1
-    rw [multiplicity_eq_card]
-    by_cases mem : ∃ i, x ∈ A.alloc i
-    · obtain ⟨i, hi⟩ := mem
-      have uniq : (Finset.univ.filter fun j ↦ x ∈ A.alloc j) = {i} := by
-        ext j
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-        exact ⟨fun hj ↦ by_contra fun ne ↦ Set.disjoint_left.mp (h.disjoint ne) hj hi,
-          fun eq ↦ eq ▸ hi⟩
-      simp [uniq, hit, Set.mem_iUnion.mpr ⟨i, hi⟩]
-    · simpa [hit, mem, Finset.filter_false_of_mem] using
-        (Finset.filter_eq_empty_iff.mpr (fun i _ ↦ fun hi ↦ mem ⟨i, hi⟩) :
-          (Finset.univ.filter fun i ↦ x ∈ A.alloc i) = ∅)
+    simpa only [Finset.mem_univ, Set.iUnion_true] using!
+      (Finset.indicator_biUnion_apply Finset.univ A.alloc (f := fun _ ↦ (1 : ℕ))
+        (fun _ _ _ _ ne ↦ h.disjoint ne) x).symm
   · intro h
     have cap x := (h x).le.trans (hit_le_one x cake)
     constructor
@@ -105,11 +103,7 @@ public theorem partitions_iff_multiplicity {A : Alloc α X} {rest cake : Set X} 
     · exact fun i ↦ disjoint_of_hits fun x ↦
         (Nat.add_le_add_right (hit_share_le A i x) _).trans (cap x)
     · ext x
-      have eq := h x
-      rw [multiplicity_eq_card] at eq
-      have pos : 0 < (Finset.univ.filter fun i ↦ x ∈ A.alloc i).card ↔ ∃ i, x ∈ A.alloc i := by
-        simp [Finset.card_pos, Finset.Nonempty]
-      simp only [Set.mem_union, Set.mem_iUnion]
-      by_cases hr : x ∈ rest <;> by_cases hc : x ∈ cake <;> simp_all [hit]
+      rw [← hit_pos (s := cake), ← h x]
+      simp
 
 end EnvyFreeCake.Allocation

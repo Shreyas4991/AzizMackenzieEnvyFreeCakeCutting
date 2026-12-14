@@ -67,12 +67,7 @@ private theorem label_rightmost {marks : List (α × Entry ι)} {e : Entry ι} :
 private theorem filter_append_singleton {players : List α} (hd : players.Nodup)
     {agent : α} (hm : agent ∈ players) :
     ((players.filter fun i ↦ decide (i ∉ [agent])) ++ [agent]).Perm players := by
-  have he : players.filter (fun i ↦ decide (i ∉ [agent])) = players.erase agent := by
-    rw [hd.erase_eq_filter]
-    congr 1
-    funext i
-    by_cases h : i = agent <;> simp [h]
-  rw [he]
+  rw [← hd.sdiff_eq_filter, List.diff_cons, List.diff_nil]
   exact (List.perm_append_singleton ..).trans (List.perm_cons_erase hm).symm
 
 variable (a : AllocInstance α UnitI) (observers : Finset α)

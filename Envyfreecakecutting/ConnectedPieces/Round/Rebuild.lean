@@ -98,12 +98,10 @@ private theorem interleave_perm (gs : List (List Component)) (edges : List (List
     cases edges with
     | nil => simp at len
     | cons e edges =>
-      classical
-      apply List.perm_iff_count.mpr
-      intro x
-      have h := (ih edges (by simpa using len)).count_eq x
-      simp [interleave, List.count_cons] at h ⊢
-      omega
+      simp only [interleave, List.headD_cons, List.tail_cons, List.flatten_cons, List.map_cons]
+      apply List.perm_cons_append_cons
+      rw [List.append_assoc]
+      exact (ih edges (by simpa using len)).append_left e
 
 /-- Every output slot comes from a selected piece, an old boundary or an unused gap,
 with exactly its original multiplicity. -/
@@ -118,12 +116,13 @@ public theorem Selection.render_perm {gs k} (s : Selection gs k)
     cases edges with
     | nil => simp at he
     | cons e edges =>
-      classical
-      apply List.perm_iff_count.mpr
-      intro x
-      have h := (ih blocks edges hb (by simpa using he)).count_eq x
-      simp [Selection.render, Selection.unused, List.count_cons] at h ⊢
-      omega
+      simp only [Selection.render, Selection.unused, List.headD_cons, List.tail_cons,
+        List.flatten_cons, List.map_cons]
+      apply List.perm_cons_append_cons
+      rw [List.append_assoc, List.append_assoc]
+      have h := ih blocks edges hb (by simpa using he)
+      rw [List.append_assoc] at h
+      exact (h.append_left e).trans (List.perm_append_comm_assoc ..)
   | take cut tail ih =>
     cases blocks with
     | nil => simp at hb

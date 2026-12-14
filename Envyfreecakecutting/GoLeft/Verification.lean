@@ -98,11 +98,9 @@ private theorem initial_safe {f start rest rounds previous cake}
   have ignored s (hs : s ∈ unused) := arrange.mem_iff.mp (List.mem_append_right xs hs)
   have frozen : Frozen a _ _ _ _ _ d := freezeMany_spec (Equiv.refl _) none unused _
     all.valid all.inside (fun s hs ↦ ready_strips input.ready (ignored s hs))
-    (fun x ↦ by have := count x; have := hit_le_one x cake; omega)
+    (fun x ↦ by have := count x; grind (ematch := 1))
   refine ⟨⟨frozen.valid, frozen.inside, fun x ↦ ?_⟩, fun i j ↦ ?_⟩
-  · have eq : d.multiplicity x = stock unused x + (Division.mk previous rest).multiplicity x :=
-      by simpa [total, reserved] using frozen.balance x
-    rw [eq, ← Nat.add_assoc]
+  · rw [frozen.balance_none, ← Nat.add_assoc]
     exact count x
   · let μ : Measure UnitI := (a.valFuns i).val
     have zero s (hs : s ∈ xs) : s.required i j (fun _ ↦ 0) = 0 := by

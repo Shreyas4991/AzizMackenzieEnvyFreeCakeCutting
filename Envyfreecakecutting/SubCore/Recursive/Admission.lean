@@ -36,17 +36,12 @@ variable (child : CallResult a observers pieces (g.ws out) (g.ms out) b (s.recor
 
 omit [DecidableEq ι] in
 /-- Separating out a list of distinct participants preserves the population. -/
-public theorem filter_notMem_append_perm {players : List α} (hp : players.Nodup) (ho : out.Nodup)
-    (sub : out ⊆ players) : ((players.filter fun i ↦ i ∉ out) ++ out).Perm players := by
-  apply (List.perm_ext_iff_of_nodup (List.nodup_append.mpr ⟨hp.filter _,ho,?_⟩) hp).mpr
-  · intro i
-    simp only [List.mem_append,List.mem_filter,decide_eq_true_eq]
-    exact ⟨fun h ↦ h.elim And.left (fun h ↦ sub h),fun hi ↦ by
-      by_cases ho : i ∈ out
-      · exact .inr ho
-      · exact .inl ⟨hi,ho⟩⟩
-  · intro i hi j hj eq
-    exact (of_decide_eq_true (List.mem_filter.mp hi).2) (eq ▸ hj)
+public theorem filter_notMem_append_perm {players : List α} (hp : players.Nodup)
+    (ho : out.Nodup) (sub : out ⊆ players) :
+    ((players.filter fun i ↦ i ∉ out) ++ out).Perm players := by
+  rw [← hp.sdiff_eq_filter]
+  exact List.perm_append_comm.trans
+    (List.subperm_append_diff_self_of_count_le (List.subperm_ext_iff.mp (ho.subperm sub)))
 
 include ready h child
 
@@ -66,7 +61,7 @@ private theorem next_outsider (sub : out ⊆ g.players) (many : 2 ≤ out.length
       intro l hl
       obtain ⟨m,hm,rfl⟩ := List.mem_map.mp hl
       apply reserved_iff.mp
-      simpa using List.find?_eq_none.mp empty m hm)
+      simpa only [Bool.not_eq_true', Bool.not_eq_false] using List.find?_eq_none.mp empty m hm)
     simp only [List.length_map, List.length_append] at cl pm
     omega
   obtain ⟨m,hfind⟩ := existsFree
@@ -109,25 +104,19 @@ include ready h child
 
 private theorem promoted_domain {i : α} (e : Entry ι) (ho : i ∈ out) (hi : i ∈ g.players) :
     ((r.awards ++ [(i, e)]).map Prod.fst).Perm (g.ws (out.erase i)) := by
-  have nd := ready.agents.filter fun j ↦ decide (j ∉ out)
-  have oldNot : i ∉ g.ws out := by simp [RoundData.ws,winners,ho]
-  simp only [List.map_append,List.map_singleton]
+  simp only [List.map_append, List.map_singleton]
   apply (child.awards.participants.append_right [i]).trans
-  apply (List.perm_ext_iff_of_nodup (List.nodup_append.mpr ⟨nd,by simp,?_⟩)
-    (ready.agents.filter _)).mpr
-  · intro j
-    by_cases eq : j = i
-    · subst j
-      simp [h.outsiders.erase_eq_filter,hi]
-    · simp [h.outsiders.erase_eq_filter,eq]
-  · simpa using fun j (hj : j ∈ g.ws out) (eq : j = i) ↦ oldNot (eq ▸ hj)
+  refine (List.perm_append_singleton ..).trans ?_
+  apply (List.perm_ext_iff_of_nodup (List.nodup_cons.mpr
+    ⟨by simp [ho], ready.agents.filter _⟩) (ready.agents.filter _)).mpr
+  intro j
+  simp only [List.mem_cons, List.mem_filter, decide_eq_true_eq, h.outsiders.mem_erase_iff]
+  grind only
 
 omit h in
 private theorem promoted_within {i : α} {e : Entry ι} (eMem : e ∈ g.ms out)
     (p : α × Entry ι) (hp : p ∈ r.awards ++ [(i, e)]) :
     ∃ d ∈ g.ms (out.erase i), p.2.Within d := by
-  have relaxed (c) (hc : c ∈ g.cs) := margin_relax ready (fun _ hx ↦
-      List.mem_of_mem_erase hx : out.erase i ⊆ out) hc
   have oldWithin : ∃ d ∈ g.ms out, p.2.Within d := by
     simp only [List.mem_append, List.mem_singleton] at hp
     rcases hp with hh | rfl
@@ -135,7 +124,7 @@ private theorem promoted_within {i : α} {e : Entry ι} (eMem : e ∈ g.ms out)
     · exact ⟨e,eMem,.refl _⟩
   obtain ⟨d,hd,within⟩ := oldWithin
   obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hd
-  exact ⟨_,List.mem_map_of_mem hc,within.trans (relaxed c hc)⟩
+  exact ⟨_, List.mem_map_of_mem hc, within.trans (margin_relax ready List.erase_subset hc)⟩
 
 private theorem promote_award (many : 2 ≤ out.length) {i : α} {e : Entry ι}
     (ho : i ∈ out) (hi : i ∈ g.players) (mark : (i, e) ∈ g.marks)
@@ -150,10 +139,9 @@ private theorem promote_award (many : 2 ≤ out.length) {i : α} {e : Entry ι}
   have frame := Growing.childFrame ready h child
   have saved := frame.margin (ready.markSaved _ mark)
   have ndLabels : (awards.map fun p ↦ p.2.label).Nodup := by
-    simp only [awards, List.map_append, List.map_singleton, List.nodup_append]
-    refine ⟨child.awards.distinct, by simp, ?_⟩
-    simp only [List.mem_singleton, forall_eq]
-    exact List.forall_mem_map.mpr unowned
+    rw [List.map_append, List.map_singleton, ← List.concat_eq_append, List.nodup_concat]
+    simp only [List.mem_map, not_exists, not_and]
+    exact ⟨unowned, child.awards.distinct⟩
   have get p (hp : p ∈ awards) : copyBenchmarks r.history awards b p.1 =
       r.history.value p.2 p.1 := by
     rcases p with ⟨j,d⟩
@@ -214,8 +202,8 @@ private theorem promote (sub : out ⊆ g.players) (many : 2 ≤ out.length)
       (ready.valid.valued.depth_margin (ready.markSaved _ mark) (ready.observed _ hi)),
         ready.markExact (i,e) mark,
       atDepth_atDepth (ready.goalFits _ hi) frame.depth]
-  have unowned q (hq : q ∈ r.awards) : q.2.label ≠ e.label := fun he ↦ Bool.false_ne_true
-    (unused.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,he.trans hl⟩)))
+  have unowned q (hq : q ∈ r.awards) : q.2.label ≠ e.label :=
+    fun he ↦ reserved_eq_false.mp unused q hq (he.trans hl)
   exact promote_award ready h child many ho hi mark eMem unowned eExact
 
 end EnvyFreeCake.SubCore.Recursive

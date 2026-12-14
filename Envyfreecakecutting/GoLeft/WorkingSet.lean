@@ -57,31 +57,18 @@ private theorem workingSize_step (s : Families n) (m : Move n) {order : Fin n �
     (h : LegalMove order s m) :
     let next : Families n := ⟨m.holder, Function.update s.offered m.owner (m.offered + 1)⟩
     s.workingSize = (n - m.offered) * ((m.offered + 1) * n + 1) * next.workingSize := by
-  unfold Families.workingSize
-  dsimp only
-  rw [← Finset.prod_erase_mul _ _ (Finset.mem_univ m.owner),
-    ← Finset.prod_erase_mul _ (fun k ↦ familySize n (Function.update s.offered m.owner
-        (m.offered + 1) k)) (Finset.mem_univ m.owner), Function.update_self, ← h.offered_eq,
-    familySize_step h.unfinished]
-  have hrest := Finset.prod_congr (s₁ := Finset.univ.erase m.owner) rfl
-    (fun k hk ↦ congrArg (familySize n) (Function.update_of_ne (Finset.ne_of_mem_erase hk)
-      (m.offered + 1) s.offered))
-  rw [hrest]
-  ac_rfl
+  change (∏ i, (familySize n ∘ s.offered) i) = _ *
+    ∏ i, (familySize n ∘ Function.update s.offered m.owner (m.offered + 1)) i
+  rw [Function.comp_update, Finset.prod_update_of_mem (Finset.mem_univ _),
+    Finset.prod_eq_mul_prod_sdiff_singleton_of_mem (Finset.mem_univ m.owner),
+    Function.comp_apply, ← h.offered_eq, familySize_step h.unfinished, mul_assoc]
 
 public theorem participants_perm (order : Fin n → List (Fin n)) (distinct : DistinctOrders order)
     (k : Fin n) : (participants order k).Perm (List.finRange n) := by
-  unfold participants
-  apply (List.perm_ext_iff_of_nodup ?_ (List.nodup_finRange n)).mpr
-  · intro i
-    simp only [List.mem_append, List.mem_finRange, iff_true]
-    by_cases h : i ∈ k :: order k
-    · exact Or.inl h
-    · exact Or.inr (List.mem_filter.mpr ⟨List.mem_finRange _, by simpa using h⟩)
-  · rw [List.nodup_append]
-    refine ⟨distinct k, (List.nodup_finRange n).filter _, ?_⟩
-    rintro i hi _ mem rfl
-    simpa [hi] using (List.mem_filter.mp mem).2
+  have sub : k :: order k ⊆ List.finRange n := fun _ _ ↦ List.mem_finRange _
+  have perm := List.subperm_append_diff_self_of_count_le
+    (List.subperm_ext_iff.mp ((distinct k).subperm sub))
+  simpa [participants, (List.nodup_finRange n).sdiff_eq_filter] using perm
 
 @[simp] public theorem length_participants {order : Fin n → List (Fin n)}
     (distinct : DistinctOrders order) (owner : Fin n) : (participants order owner).length = n :=

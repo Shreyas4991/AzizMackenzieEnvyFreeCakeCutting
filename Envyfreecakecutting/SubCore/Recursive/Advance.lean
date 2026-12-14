@@ -149,8 +149,7 @@ private theorem outsider_on_unused
   by_cases outside : p.1 ∈ out
   · exact rightmost_exists (List.mem_filter.mpr ⟨hd, decide_eq_true outside⟩) (hdl.trans hpl)
   have winner : p.1 ∈ W := by simp [W, sub member, outside]
-  have unowned (q) (hq : q ∈ r.awards) : q.2.label ≠ m.label := fun eq ↦
-    Bool.false_ne_true (unused.symm.trans (reserved_iff.mpr (List.mem_map.mpr ⟨q,hq,eq⟩)))
+  have unowned := reserved_eq_false.mp unused
   have lost := promo.lt_old_of_unallocated p_mem winner fun i hi eq ↦
     unowned _ (newMem i hi) (eq.trans ((congrArg Entry.label p_own).trans hpl))
   apply Option.ne_none_iff_exists'.mp

@@ -53,9 +53,7 @@ public theorem extractor_orders {s : Snapshot n} {round : Core.Result n} {cutter
   have distinct : DistinctOrders s.order := by
     intro k
     obtain ⟨p, _, _, perm⟩ := marked k
-    apply List.nodup_cons.mpr
-    refine ⟨fun h ↦ (mem_markers.mp (perm.mem_iff.mp h)).1 rfl, perm.nodup_iff.mpr ?_⟩
-    exact List.Nodup.filter _ (by simp [List.nodup_finRange])
+    exact (perm.cons k).nodup_iff.mpr (by simp)
   refine ⟨distinct, distinct.length_le, ?_⟩
   obtain ⟨k, hk, bonus⟩ := snap.exists_cutter_bonus hn
   obtain ⟨p, hp, sub, perm⟩ := marked k

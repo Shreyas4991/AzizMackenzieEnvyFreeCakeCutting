@@ -162,10 +162,15 @@ private theorem markAgents_spec (agents : List (Fin n)) (target : Fin n → ℝ)
     refine ⟨v', o', c'.trans c, t'.trans t, ?_⟩
     exact (p'.trans (p.append_left agents)).trans List.perm_middle
 
-@[simp] public theorem mem_markers {round : Core.Result n} {owner agent : Fin n} {piece : Piece n}
+@[simp, grind =]
+public theorem mem_markers {round : Core.Result n} {owner agent : Fin n} {piece : Piece n}
     {fraction : ℝ} : agent ∈ markers round owner piece fraction ↔
       agent ≠ owner ∧ round.bonus agent owner < fraction * piece.value agent := by
   simp [markers]
+
+@[simp] public theorem nodup_markers (round : Core.Result n) (owner : Fin n) (piece : Piece n)
+    (fraction : ℝ) : (markers round owner piece fraction).Nodup :=
+  List.Nodup.filter _ (by simp [List.nodup_finRange])
 
 /-- Every eligible agent marks once, and their measured prefix equals their saved bonus.
 The strips and the leftover cake are ordered, cover the residue, and preserve its value. -/

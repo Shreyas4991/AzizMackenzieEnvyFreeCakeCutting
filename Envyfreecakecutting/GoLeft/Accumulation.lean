@@ -64,13 +64,11 @@ private theorem measureReal_awards (μ : Measure UnitI) [IsFiniteMeasure μ]
   | cons B awards ih =>
     have eq : (⋃ A ∈ B :: awards, A.alloc k) = B.alloc k ∪ ⋃ A ∈ awards, A.alloc k := by
       ext x
-      simp only [Set.mem_iUnion, List.mem_cons, Set.mem_union]
-      grind
+      simp
     have sep := List.pairwise_cons.mp dis
     have meas : MeasurableSet (⋃ A ∈ awards, A.alloc k) :=
       awards.finite_toSet.measurableSet_biUnion (fun A _ ↦ A.allocMeasurable k)
-    rw [eq, measureReal_union (Set.disjoint_iUnion_right.mpr (fun A ↦
-      Set.disjoint_iUnion_right.mpr (sep.1 A))) meas, ih sep.2]
+    rw [eq, measureReal_union (Set.disjoint_iUnion₂_right.mpr sep.1) meas, ih sep.2]
     rfl
 
 /-- A physical attachment preserves the required advantage. Disjointness concerns the

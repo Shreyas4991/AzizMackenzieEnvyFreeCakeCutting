@@ -56,14 +56,11 @@ private theorem required_update (s : Snapshot n) (i j k : Fin n) (offered : Fin 
     let req := GoLeft.required (s.prefixValue k i) (s.round.bonus i k) (rank s.order k j)
     s.required i j (Function.update offered k (offered k + 1)) - s.required i j offered =
       req (offered k + 1) - req (offered k) := by
-  unfold Snapshot.required
-  rw [← Finset.sum_erase_add _ _ (Finset.mem_univ k),
-    ← Finset.sum_erase_add _ (fun t ↦ GoLeft.required (s.prefixValue t i) (s.round.bonus i t)
-      (rank s.order t j) (offered t)) (Finset.mem_univ k), Function.update_self]
-  have eq := Finset.sum_congr (s₁ := Finset.univ.erase k) rfl (fun t ht ↦
-    congrArg (GoLeft.required (s.prefixValue t i) (s.round.bonus i t) (rank s.order t j))
-      (Function.update_of_ne (Finset.ne_of_mem_erase ht) (offered k + 1) offered))
-  linarith
+  rw [Snapshot.required, Snapshot.required, ← Finset.sum_sub_distrib,
+    Finset.sum_eq_single_of_mem k (Finset.mem_univ _)]
+  · simp
+  · intro l _ ne
+    simp [ne]
 
 /-- Conditions on one family's bonus at the next strip. They follow from the marked prefix
 for an extractor and from the large bonus for a nonextractor. -/
